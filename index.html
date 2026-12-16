@@ -5759,6 +5759,180 @@ function deleteSelection() {
   K.solve(sk);
   commit(before);
 }
+
+/* ---------- copy, cut and paste ----------
+   Copy takes the selected geometry with the relations and dimensions
+   between its own entities, plus the selected notes and pictures. Fix,
+   and relations or dimensions to anything left behind (the origin, other
+   geometry), are not copied, so a pasted copy is free to move. The copy
+   goes on the system clipboard as text, so it also pastes into another
+   drawing tab or another Croquis window. */
+let clipText = null;
+function clipFragment() {
+  const src = app.sk, top = new Set();
+  for (const id of selEnts()) { const t = src.topOf(id), e = src.get(t); if (e && !e.origin) top.add(t); }
+  const noteIds = new Set(selNotes()), picIds = new Set(selPictures());
+  if (!top.size && !noteIds.size && !picIds.size) return null;
+  const inside = new Set();
+  for (const id of top) { inside.add(id); for (const p of src.ownedPoints(id)) inside.add(p); }
+  // Notes attached to geometry that is not copied keep their place, unattached.
+  const S = src.clone();
+  S._freeNoteRefs(new Set([...S.ents.keys()].filter((id) => !inside.has(id))));
+  const j = S.toJSON();
+  const entities = j.entities.filter((o) => top.has(o.id));
+  const constraints = j.constraints.filter((c) => c.type !== 'fix' && c.refs.every((r) => inside.has(r)));
+  const notes = j.notes.filter((n) => noteIds.has(n.id));
+  const groupIds = new Set([...entities, ...constraints].map((o) => o.group).filter(Boolean));
+  const layerIds = new Set(notes.map((n) => n.layer));
+  return {
+    format: 'croquis-clip', version: 1, src: tabs.active || '',
+    entities, constraints, notes,
+    groups: j.groups.filter((g) => groupIds.has(g.id)),
+    layers: j.layers.filter((l) => layerIds.has(l.id)),
+    pictures: (j.pictures || []).filter((p) => picIds.has(p.id)),
+  };
+}
+/* Copies the selection; returns the clipboard text, or null. */
+function copySelection(cut) {
+  const frag = clipFragment();
+  if (!frag) {
+    toast(selCons().length ? 'Select the geometry too: relations and dimensions are copied with the entities they control.' : 'Select something to ' + (cut ? 'cut' : 'copy') + ' first.');
+    return null;
+  }
+  clipText = JSON.stringify(frag);
+  const n = frag.entities.length + frag.notes.length + frag.pictures.length;
+  if (cut) deleteSelection();
+  toast((cut ? 'Cut ' : 'Copied ') + n + (n === 1 ? ' item' : ' items') + '. Ctrl+V pastes at the pointer.');
+  return clipText;
+}
+/* Pastes copied text with its middle at `at` (world), or in the middle of
+   the view; with `by` ({x, y}, world), moved that far from where it was
+   copied instead. Returns false when the text is not a Croquis copy. */
+function pasteClip(text, at, by) {
+  let F, same;
+  try {
+    const j = JSON.parse(text);
+    if (!j || j.format !== 'croquis-clip') return false;
+    F = K.Sketch.fromJSON(j);
+    same = !!j.src && j.src === tabs.active;
+  } catch (e) { return false; }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (p) => { if (!p) return; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); };
+  if ([...F.ents.values()].some((e) => !e.origin)) { const b = F.bbox(); if (b) { add({ x: b.x0, y: b.y0 }); add({ x: b.x1, y: b.y1 }); } }
+  for (const n of F.notes.values()) for (const k of K.NOTE_ANCHORS[n.type] || []) add(F.anchorPos(n[k]));
+  for (const p of F.pictures.values()) add(p);
+  if (!Number.isFinite(x0)) return false;
+  const c = at || { x: app.V.cx, y: app.V.cy };
+  let dx = c.x - (x0 + x1) / 2, dy = c.y - (y0 + y1) / 2;
+  if (by) { dx = by.x; dy = by.y; }
+  else if (app.snapGrid && app.gridStep > 0) { const st = app.gridStep; dx = Math.round(dx / st) * st; dy = Math.round(dy / st) * st; }
+
+  if (app.tool !== 'select') setTool('select');
+  if (app.gesture) cancelGesture();
+  if (app.modify) closeModify();
+  hideCtx();
+  const sk = app.sk, before = snapshot(), keys = [], ids = new Map(), groups = new Map();
+  const groupOf = (gid) => {
+    if (!gid) return 0;
+    if (!groups.has(gid)) {
+      const g = F.groups.get(gid), mine = sk.groups.get(gid);
+      groups.set(gid, !g ? 0 : mine && mine.name === g.name ? gid : sk.addGroup(g.name, g.color));
+    }
+    return groups.get(gid);
+  };
+  const at2 = (id) => { const p = F.P(id); return [p.x + dx, p.y + dy]; };
+  for (const e of F.ents.values()) {
+    if (e.origin || (e.type === 'point' && e.owner)) continue;
+    const o = { construction: e.construction };
+    let id = 0;
+    if (e.type === 'point') id = sk.addPoint(...at2(e.id), o);
+    else if (e.type === 'line') id = sk.addLine(...at2(e.p1), ...at2(e.p2), o);
+    else if (e.type === 'circle') id = sk.addCircle(...at2(e.c), F.X[e.r], o);
+    else if (e.type === 'arc') id = sk.addArc(...at2(e.c), ...at2(e.p1), ...at2(e.p2), o);
+    if (!id) continue;
+    const ne = sk.get(id);
+    ids.set(e.id, id);
+    for (const r of ['p1', 'p2', 'c']) if (e[r] && ne[r]) ids.set(e[r], ne[r]);
+    if (e.style) ne.style = JSON.parse(JSON.stringify(e.style));
+    const g = groupOf(e.group);
+    if (g) ne.group = g;
+    keys.push(keyE(id));
+  }
+  const names = new Map(), exprs = [];
+  for (const c of F.cons.values()) {
+    const refs = c.refs.map((r) => ids.get(r));
+    if (c.type === 'fix' || refs.some((r) => !r)) continue;
+    const id = sk.addCon(c.type, refs, { data: Object.assign({}, c.data), implicit: c.implicit, value: c.value, driven: c.driven, label: c.label ? Object.assign({}, c.label) : null });
+    if (!c.dim) continue;
+    const n = sk.cons.get(id);
+    n.name = sk.nextDimName();
+    if (c.name) names.set(c.name.toLowerCase(), n.name);
+    if (c.hidden) n.hidden = true;
+    const g = groupOf(c.group);
+    if (g) n.group = g;
+    if (c.expr) exprs.push([n, c.expr]);
+    keys.push(keyC(id));
+  }
+  // Equations follow the copied dimensions they use. Names from elsewhere
+  // only make sense in the drawing they were copied from: in another one,
+  // the dimension keeps its value instead.
+  let lost = 0;
+  const newNames = new Set([...names.values()].map((s) => s.toLowerCase()));
+  for (const [n, expr] of exprs) {
+    const out = String(expr).replace(/(^|[^A-Za-z0-9_@.])([A-Za-z_][A-Za-z0-9_@]*)/g, (m, pre, nm) => pre + (names.get(nm.toLowerCase()) || nm));
+    let ok = same;
+    if (!ok) { try { ok = [...K.exprNames(K.parseExpr(out))].every((k) => newNames.has(k)); } catch (e) { ok = false; } }
+    if (ok) n.expr = out; else lost++;
+  }
+  if (exprs.length) {
+    const ev = K.evaluateEquations(sk);
+    for (const [n] of exprs) if (n.expr && ev.errors.has(n.name.toLowerCase())) { n.expr = null; lost++; }
+    if (K.propagate(sk).status !== 'ok') for (const [n] of exprs) if (n.expr) { n.expr = null; lost++; }
+  }
+  for (const n of F.notes.values()) {
+    const o = JSON.parse(JSON.stringify(n));
+    for (const k of K.NOTE_ANCHORS[n.type] || []) {
+      const a = o[k];
+      if (!a) continue;
+      if (a.k === 'free' || !ids.has(a.id)) { const p = F.anchorPos(a) || { x: 0, y: 0 }; o[k] = { k: 'free', x: p.x + dx, y: p.y + dy }; }
+      else a.id = ids.get(a.id);
+    }
+    if (o.dir && o.dir.ref) o.dir = ids.has(o.dir.ref) ? { ang: o.dir.ang, ref: ids.get(o.dir.ref) } : { ang: F.dirAngle(n.dir), ref: 0 };
+    const L = F.layers.get(n.layer), mine = sk.layers.get(n.layer);
+    const byName = L ? [...sk.layers.values()].find((l) => l.name.toLowerCase() === L.name.toLowerCase()) : null;
+    o.layer = L && mine && mine.name === L.name ? n.layer : byName ? byName.id : sk.ensureLayer();
+    keys.push(keyN(sk.addNote(n.type, o)));
+  }
+  for (const p of F.pictures.values()) {
+    const id = sk._id();
+    sk.pictures.set(id, Object.assign({}, p, { id, x: p.x + dx, y: p.y + dy }));
+    keys.push('p' + id);
+  }
+  if (F.pictures.size) ensureAssets(sk);
+  if (!keys.length) { restoreSnap(before); return false; }
+  K.solve(sk);
+  commit(before);
+  setSel(keys);
+  if (lost) toast('Pasted. Equations using dimensions or variables that were not copied became plain values.');
+  return true;
+}
+function pasteFromMenu(at) {
+  if (!clipText || !pasteClip(clipText, at)) toast('Nothing to paste: select something and press Ctrl+C first.');
+}
+/* Ctrl+D: a copy of the selection just below and to the right of it, by a
+   whole number of grid steps (at least 20 px on screen), so it lines up
+   with the grid. The copy is selected, so pressing Ctrl+D again makes the
+   next one a step further. The clipboard is left alone. */
+function duplicateSelection() {
+  const frag = clipFragment();
+  if (!frag) {
+    toast(selCons().length ? 'Select the geometry too: relations and dimensions are duplicated with the entities they control.' : 'Select something to duplicate first.');
+    return;
+  }
+  const st = app.gridStep > 0 ? app.gridStep : 1 / app.V.s;
+  const d = st * Math.max(1, Math.ceil(20 / (st * app.V.s)));
+  pasteClip(JSON.stringify(frag), null, { x: d, y: -d });
+}
 function toggleConstruction() {
   const sk = app.sk;
   const ids = [...new Set(selEnts().map((id) => { const e = sk.get(id); return e.type === 'point' && e.owner ? e.owner : id; }))]
@@ -5977,7 +6151,8 @@ function pmSketch(out) {
     tip('Organize.', kbd('Ctrl+G'), ' groups the selection. ', kbd('H'), ' hides the selected groups and shows them again; ', kbd('Shift+H'), ' shows everything.'),
     tip('Annotate.', 'The Notes tab adds text, forces, torques and supports that stay attached to the geometry.'),
     tip('Move.', 'Drag anything blue. Black geometry is fully defined.'),
-    tip('View.', 'Wheel zooms, middle or right drag pans, ', kbd('F'), ' fits the sketch.'))));
+    tip('Copy.', kbd('Ctrl+C'), ' copies the selection with its relations and dimensions; ', kbd('Ctrl+V'), ' pastes it at the pointer. ', kbd('Ctrl+D'), ' duplicates it next to itself.'),
+    tip('View.', 'Wheel zooms, middle or right drag pans, ', kbd('F'), ' fits the sketch. ', kbd('Shift+R'), ' and ', kbd('Shift+D'), ' hide relations and dimensions.'))));
 }
 function relationsFor(ids) {
   const sk = app.sk, set = new Set(ids);
@@ -6428,6 +6603,12 @@ function showCtx(ev) {
       items.push('-');
       items.push(['Construction geometry', toggleConstruction]);
     }
+    if (ents.length || selNotes().length || selPictures().length) {
+      if (items.length) items.push('-');
+      items.push(['Copy (Ctrl+C)', () => { const t = copySelection(false); if (t && navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {}); }]);
+      items.push(['Duplicate (Ctrl+D)', duplicateSelection]);
+    }
+    if (clipText) items.push(['Paste here (Ctrl+V)', () => pasteFromMenu({ x: ev.x, y: ev.y })]);
     if (ents.length || dims.length) items.push(['Group (Ctrl+G)', () => groupSelection(app.sel.slice())]);
     if (app.sel.length) items.push(['Hide (H)', hideToggle]);
     if (app.sel.length) items.push(['Delete', deleteSelection]);
@@ -7042,7 +7223,20 @@ function wireCanvas() {
   cv.addEventListener('pointerup', finish);
   cv.addEventListener('pointercancel', finish);
   cv.addEventListener('dblclick', (e) => { if (app.readonly) { zoomFit(); return; } const T = TOOLS[app.tool]; if (T.dbl) T.dbl(evFrom(e)); });
-  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+  /* No browser menu over the drawing: the canvas has its own. On Windows the
+     contextmenu event comes after the button is released, when our menu (or,
+     after a right-drag pan, any other element) is under the pointer, so it is
+     caught for the whole page after a right press on the canvas. Text fields
+     keep the browser menu (spelling suggestions). */
+  let rightPress = false;
+  document.addEventListener('pointerdown', () => { rightPress = false; }, true);
+  cv.addEventListener('pointerdown', (e) => { if (e.button === 2) rightPress = true; });
+  document.addEventListener('contextmenu', (e) => {
+    const t = e.target, typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+    const fromCanvas = rightPress;
+    rightPress = false;
+    if (t === cv || (!typing && (fromCanvas || (t && t.closest && t.closest('#stage'))))) e.preventDefault();
+  }, true);
   cv.addEventListener('wheel', (e) => {
     e.preventDefault();
     const ev = evFrom(e);
@@ -7063,6 +7257,8 @@ function onKeyDown(e) {
   if (mod) {
     const k = e.key.toLowerCase();
     if (k === 'g') { e.preventDefault(); if (e.shiftKey) ungroupSelection(); else groupSelection(app.sel.slice()); return; }
+    // Ctrl+D would otherwise bookmark the page.
+    if (k === 'd' && !e.shiftKey) { e.preventDefault(); duplicateSelection(); return; }
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
     else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
     else if (k === 'o') { e.preventDefault(); openLibrary(); }
@@ -7075,6 +7271,8 @@ function onKeyDown(e) {
   if (e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 'h') { e.preventDefault(); if (e.shiftKey) showAllHidden(); else hideToggle(); return; }
+  if (k === 'r' && e.shiftKey) { e.preventDefault(); setShowRel(!app.showRel); toast(app.showRel ? 'Relations shown.' : 'Relations hidden. Shift+R shows them again.'); return; }
+  if (k === 'd' && e.shiftKey) { e.preventDefault(); setShowDims(!app.showDims); toast(app.showDims ? 'Dimensions shown.' : 'Dimensions hidden. Shift+D shows them again.'); return; }
   if (k === 'n' && !e.shiftKey) { setTool('ntext'); return; }
   if (k === 'l' && e.shiftKey) { setTool('centerline'); return; }
   const map = { l: 'line', r: 'rect', c: 'circle', a: 'arc', p: 'point', d: 'dim', t: 'trim', e: 'fillet', m: 'mirror', o: 'offset' };
@@ -8473,8 +8671,8 @@ function showSection() {
   };
   return el('section', { class: 'sb-sec', 'aria-label': 'Show' }, sectionHead('Show'),
     el('ul', { class: 'sb-list' },
-      row('i-relation', 'Relations', app.showRel, setShowRel, 'Relation badges (horizontal, tangent, coincident…)'),
-      row('i-dim', 'Dimensions', app.showDims, setShowDims, 'Dimensions and their values')));
+      row('i-relation', 'Relations', app.showRel, setShowRel, 'Relation badges (horizontal, tangent, coincident…). Shift+R shows or hides them.'),
+      row('i-dim', 'Dimensions', app.showDims, setShowDims, 'Dimensions and their values. Shift+D shows or hides them.')));
 }
 function sectionHead(title, ...tools) { return el('header', { class: 'sb-h' }, el('h3', { text: title }), ...tools); }
 function groupsSection() {
@@ -9178,7 +9376,9 @@ function openShortcuts() {
     ['Q', 'Toggle construction'], ['H / Shift+H', 'Hide or show the selection / show everything'], ['Ctrl+G', 'Group the selection'],
     ['G', 'Snap to grid'], ['F', 'Zoom to fit'], ['Ctrl', 'Hold while sketching to skip automatic relations'],
     ['Ctrl+Z / Ctrl+Y', 'Undo / redo'], ['Ctrl+S', 'Save (Shift for a copy)'], ['Ctrl+O', 'Open a saved sketch'], ['Ctrl+A', 'Select all'],
-    ['Ctrl+V', 'Paste a picture to trace'], ['Del', 'Delete the selection'], ['Esc', 'Cancel, then back to Select'],
+    ['Ctrl+C / Ctrl+X', 'Copy / cut the selection'], ['Ctrl+V', 'Paste at the pointer, or paste a picture to trace'],
+    ['Ctrl+D', 'Duplicate the selection (again to repeat)'],
+    ['Shift+R / Shift+D', 'Show or hide relations / dimensions'], ['Del', 'Delete the selection'], ['Esc', 'Cancel, then back to Select'],
     ['Wheel', 'Zoom'], ['Middle or right drag, Space+drag', 'Pan'],
   ];
   const t = el('table', { class: 'keys-table' }, el('tbody', {}, rows.map(([k, v]) => el('tr', {}, el('td', {}, ...k.split(' / ').flatMap((x, i) => (i ? [' / ', el('kbd', { text: x })] : [el('kbd', { text: x })]))), el('td', { text: v })))));
@@ -9289,14 +9489,32 @@ function wireExtras() {
   });
   for (const b of document.querySelectorAll('.tb[data-act="picture"]')) b.addEventListener('click', choosePicture);
   $('pictureInput').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) insertPictureFile(f); });
-  document.addEventListener('paste', (e) => {
-    if (app.readonly || !$('dlg').hidden) return;
-    const t = e.target, tag = (t && t.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-    const item = [...((e.clipboardData && e.clipboardData.items) || [])].find((i) => i.kind === 'file' && /^image\//.test(i.type));
-    if (!item) return;
+  const editable = (t) => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+  /* Ctrl+C / Ctrl+X: the selected sketch items, unless text on the page is
+     selected outside the canvas (then the browser copies that text). */
+  const onCopy = (cut) => (e) => {
+    if (app.readonly || !$('dlg').hidden || editable(e.target)) return;
+    const s = window.getSelection && window.getSelection();
+    if (s && String(s) && document.activeElement !== app.cv) return;
+    const text = copySelection(cut);
+    if (!text) return;
     e.preventDefault();
-    insertPictureFile(item.getAsFile(), app.mouse.inside ? { x: app.mouse.x, y: app.mouse.y } : null);
+    if (e.clipboardData) e.clipboardData.setData('text/plain', text);
+  };
+  document.addEventListener('copy', onCopy(false));
+  document.addEventListener('cut', onCopy(true));
+  document.addEventListener('paste', (e) => {
+    if (app.readonly || !$('dlg').hidden || editable(e.target)) return;
+    const at = app.mouse.inside ? { x: app.mouse.x, y: app.mouse.y } : null;
+    const cd = e.clipboardData;
+    const item = [...((cd && cd.items) || [])].find((i) => i.kind === 'file' && /^image\//.test(i.type));
+    if (item) { e.preventDefault(); insertPictureFile(item.getAsFile(), at); return; }
+    const text = cd ? cd.getData('text/plain') : '';
+    e.preventDefault();
+    if (text && pasteClip(text, at)) return;
+    // The clipboard holds no Croquis copy (empty, or blocked): use the last copy made here.
+    if (!text && clipText && pasteClip(clipText, at)) return;
+    toast('Nothing to paste: select sketch items and press Ctrl+C first, or paste a picture to trace.');
   });
   const stage = $('stage');
   const hint = el('div', { class: 'drop-hint', hidden: true, text: 'Drop a picture to trace over it, or a .json / .dxf file to open it' });

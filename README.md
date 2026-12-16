@@ -37,6 +37,7 @@ npx github:Bare-Metal-Foundry/croquis build spec.json --svg figure.svg --pdf fig
 
 **Modify**
 - Fillet, Trim (click or drag across), Mirror (stays symmetric), Construction geometry.
+- **Copy and paste** (Ctrl+C / Ctrl+X / Ctrl+V): the selection is pasted at the pointer with the relations and dimensions between its own entities, in the same drawing, another tab or another window. **Duplicate** (Ctrl+D) makes the copy right next to the selection, a grid step away; press it again to repeat.
 - **Offset**: point at an outline, move to the side you want and click. The whole chain is copied at a distance, sharp corners are extended or trimmed, smooth joints stay tangent, and one *Offset* dimension drives the copy (bi-directional and "make the original construction" options included).
 
 **Annotate** — text notes with leaders, forces, torques, distributed loads, supports (fixed, pinned, roller), springs, dampers, coordinate frames and centers of mass. Notes stay attached to the geometry and live on layers you can hide and lock.
@@ -91,9 +92,11 @@ The drawing travels inside the link itself, after the `#`, compressed. There is 
 | `P` | Point | `N` | Text note |
 | `Q` | Toggle construction | `H` / `Shift+H` | Hide selection / show all |
 | `Ctrl+G` | Group | `G` | Snap to grid |
-| `F` | Zoom to fit | `Ctrl+V` | Paste a picture to trace |
-| `Ctrl+Z` / `Ctrl+Y` | Undo / redo | `Ctrl+S` | Save |
-| `Esc` | Cancel, back to Select | `Ctrl` (hold) | Sketch without automatic relations |
+| `F` | Zoom to fit | `Shift+R` / `Shift+D` | Show or hide relations / dimensions |
+| `Ctrl+C` / `Ctrl+X` | Copy / cut the selection | `Ctrl+V` | Paste at the pointer (or a picture to trace) |
+| `Ctrl+D` | Duplicate the selection | `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
+| `Ctrl+S` | Save | `Esc` | Cancel, back to Select |
+| `Ctrl` (hold) | Sketch without automatic relations | | |
 
 Wheel to zoom; middle or right drag (or Space + drag) to pan. The unit switch, grid, snap and fit buttons and the zoom sit at the foot of the toolbar; the open drawings are listed at the bottom of the left panel. Help › Keyboard shortcuts shows this list in the app.
 
