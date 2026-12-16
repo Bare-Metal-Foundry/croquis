@@ -3647,7 +3647,7 @@ const app = {
   undo: [], redo: [],
   doc: { id: null, name: '', dirty: false, where: null, example: false },
   glyphs: [], dimBoxes: new Map(),
-  gesture: null, pan: null, rpan: null, pinch: null, space: false,
+  gesture: null, pan: null, rpan: null, pinch: null, space: false, placing: null,
   inf: null, hud: null, modify: null, noInfer: false, touch: false,
 };
 
@@ -3803,6 +3803,9 @@ function refresh() {
   requestRender();
 }
 function commit(before) {
+  // A pasted copy still following the pointer is put down first, so it stays
+  // its own undo step before this change.
+  if (app.placing) placeNow();
   if (before !== undefined && before !== null) {
     if (snapshot() === before) { refresh(); return false; }
     app.undo.push(before);
@@ -3814,6 +3817,7 @@ function commit(before) {
   return true;
 }
 function undo() {
+  if (app.placing) { cancelPlacing(); return; }
   if (!app.undo.length) return;
   cancelTransient();
   app.redo.push(snapshot());
@@ -5661,6 +5665,7 @@ function confirmDiscard() {
 /* ---------- tool switching ---------- */
 function setTool(name) {
   if (!TOOLS[name]) return;
+  if (app.placing) placeNow();
   const prev = TOOLS[app.tool];
   if (app.gesture) cancelGesture();
   if (prev && prev.cancel && app.tool !== name) prev.cancel();
@@ -5826,12 +5831,18 @@ function pasteClip(text, at, by) {
   let dx = c.x - (x0 + x1) / 2, dy = c.y - (y0 + y1) / 2;
   if (by) { dx = by.x; dy = by.y; }
   else if (app.snapGrid && app.gridStep > 0) { const st = app.gridStep; dx = Math.round(dx / st) * st; dy = Math.round(dy / st) * st; }
+  // The point that holds the copy while it is placed: its middle for a paste,
+  // so it jumps under the pointer; the pointer for a duplicate, so it keeps
+  // its step from the original until the mouse moves.
+  let ref = { x: (x0 + x1) / 2 + dx, y: (y0 + y1) / 2 + dy };
+  if (by && app.mouse.sx >= 0) { const [mx, my] = toW(app.mouse.sx, app.mouse.sy); ref = { x: mx, y: my }; }
 
+  if (app.placing) placeNow();
   if (app.tool !== 'select') setTool('select');
   if (app.gesture) cancelGesture();
   if (app.modify) closeModify();
   hideCtx();
-  const sk = app.sk, before = snapshot(), keys = [], ids = new Map(), groups = new Map();
+  const sk = app.sk, before = snapshot(), prevSel = app.sel.slice(), keys = [], ids = new Map(), groups = new Map();
   const groupOf = (gid) => {
     if (!gid) return 0;
     if (!groups.has(gid)) {
@@ -5911,18 +5922,84 @@ function pasteClip(text, at, by) {
   if (F.pictures.size) ensureAssets(sk);
   if (!keys.length) { restoreSnap(before); return false; }
   K.solve(sk);
-  commit(before);
+  refresh();
   setSel(keys);
-  if (lost) toast('Pasted. Equations using dimensions or variables that were not copied became plain values.');
+  startPlacing(before, prevSel, keys, ref);
+  toast((lost ? 'Equations using dimensions or variables that were not copied became plain values. ' : '') + 'Click to place the copy, Esc to cancel.');
   return true;
+}
+
+/* ---------- placing a pasted or duplicated copy ----------
+   The copy follows the pointer until a click puts it down, and only then
+   becomes one undo step. It moves as one rigid piece: its relations and
+   dimensions only tie it to itself, so moving every one of its points by
+   the same amount keeps them all satisfied without solving. Esc, Ctrl+Z
+   or a right click take the copy away again. Clicking anywhere else on
+   the page, or a key that does something to the sketch, puts it down
+   where it is first. */
+function startPlacing(before, prevSel, keys, ref) {
+  const sk = app.sk, xs = new Set(), ys = new Set(), notes = [], pics = [];
+  for (const k of keys) {
+    const id = +k.slice(1);
+    if (k[0] === 'e') {
+      const e = sk.get(id);
+      if (!e) continue;
+      for (const p of e.type === 'point' ? [id] : sk.ownedPoints(id)) { const q = sk.get(p); xs.add(q.x); ys.add(q.y); }
+    } else if (k[0] === 'n') notes.push(id);
+    else if (k[0] === 'p') pics.push(id);
+  }
+  app.placing = { sk, before, prevSel, xs: [...xs], ys: [...ys], notes, pics, ref, dx: 0, dy: 0 };
+  app.hover = null;
+  app.cv.style.cursor = 'move';
+}
+/* Moves the copy so it keeps its place relative to the pointer (world
+   point p), by whole grid steps when snapping to the grid. */
+function movePlacing(p) {
+  const P = app.placing;
+  if (!P || P.sk !== app.sk) { app.placing = null; return; }
+  let dx = p.x - P.ref.x, dy = p.y - P.ref.y;
+  if (app.snapGrid && app.gridStep > 0) { const st = app.gridStep; dx = Math.round(dx / st) * st; dy = Math.round(dy / st) * st; }
+  const mx = dx - P.dx, my = dy - P.dy;
+  if (!mx && !my) return;
+  P.dx = dx; P.dy = dy;
+  const sk = P.sk;
+  for (const i of P.xs) sk.X[i] += mx;
+  for (const i of P.ys) sk.X[i] += my;
+  for (const id of P.notes) {
+    const n = sk.notes.get(id);
+    if (n) for (const k of sk.noteAnchors(n)) { const a = n[k]; if (a && a.k === 'free') { a.x += mx; a.y += my; } }
+  }
+  for (const id of P.pics) { const q = sk.pictures.get(id); if (q) { q.x += mx; q.y += my; } }
+  requestRender();
+}
+function endPlacing() {
+  const P = app.placing;
+  app.placing = null;
+  if (app.cv) app.cv.style.cursor = app.tool === 'select' ? 'default' : 'crosshair';
+  return P && P.sk === app.sk ? P : null;
+}
+/* Puts the copy down where it is. */
+function placeNow() {
+  const P = endPlacing();
+  if (P) commit(P.before);
+}
+/* Takes the copy away and gives back the selection from before. */
+function cancelPlacing() {
+  const P = endPlacing();
+  if (!P) return;
+  restoreSnap(P.before);
+  app.sel = P.prevSel;
+  refresh();
+  toast('Copy cancelled.');
 }
 function pasteFromMenu(at) {
   if (!clipText || !pasteClip(clipText, at)) toast('Nothing to paste: select something and press Ctrl+C first.');
 }
 /* Ctrl+D: a copy of the selection just below and to the right of it, by a
    whole number of grid steps (at least 20 px on screen), so it lines up
-   with the grid. The copy is selected, so pressing Ctrl+D again makes the
-   next one a step further. The clipboard is left alone. */
+   with the grid. The copy then follows the pointer until a click places
+   it; pressing Ctrl+D again instead places it and makes the next one a
+   step further. The clipboard is left alone. */
 function duplicateSelection() {
   const frag = clipFragment();
   if (!frag) {
@@ -6151,7 +6228,7 @@ function pmSketch(out) {
     tip('Organize.', kbd('Ctrl+G'), ' groups the selection. ', kbd('H'), ' hides the selected groups and shows them again; ', kbd('Shift+H'), ' shows everything.'),
     tip('Annotate.', 'The Notes tab adds text, forces, torques and supports that stay attached to the geometry.'),
     tip('Move.', 'Drag anything blue. Black geometry is fully defined.'),
-    tip('Copy.', kbd('Ctrl+C'), ' copies the selection with its relations and dimensions; ', kbd('Ctrl+V'), ' pastes it at the pointer. ', kbd('Ctrl+D'), ' duplicates it next to itself.'),
+    tip('Copy.', kbd('Ctrl+C'), ' copies the selection with its relations and dimensions; ', kbd('Ctrl+V'), ' pastes it and ', kbd('Ctrl+D'), ' duplicates it. The copy follows the mouse until you click; ', kbd('Esc'), ' cancels it.'),
     tip('View.', 'Wheel zooms, middle or right drag pans, ', kbd('F'), ' fits the sketch. ', kbd('Shift+R'), ' and ', kbd('Shift+D'), ' hide relations and dimensions.'))));
 }
 function relationsFor(ids) {
@@ -7193,6 +7270,8 @@ function wireCanvas() {
     if (e.button === 1 || (e.button === 0 && (app.space || app.readonly))) { e.preventDefault(); app.pan = { sx: ev.sx, sy: ev.sy, V: Object.assign({}, app.V) }; return; }
     if (e.button === 2) { app.rpan = { sx: ev.sx, sy: ev.sy, V: Object.assign({}, app.V), moved: false }; return; }
     if (e.button !== 0) return;
+    // A pasted copy is put down where the click (or tap) is.
+    if (app.placing) { movePlacing(ev); placeNow(); return; }
     if (app.modify) closeModify();
     const T = TOOLS[app.tool];
     if (T.down) T.down(ev);
@@ -7207,6 +7286,7 @@ function wireCanvas() {
     const panWith = (p) => { app.V.cx = p.V.cx - (ev.sx - p.sx) / app.V.s; app.V.cy = p.V.cy + (ev.sy - p.sy) / app.V.s; requestRender(); };
     if (app.pan) { panWith(app.pan); return; }
     if (app.rpan) { if (!app.rpan.moved && hyp(ev.sx - app.rpan.sx, ev.sy - app.rpan.sy) > 4) app.rpan.moved = true; if (app.rpan.moved) panWith(app.rpan); return; }
+    if (app.placing) { movePlacing(ev); return; }
     const T = TOOLS[app.tool];
     if (T.move) T.move(ev); else updateHover(ev);
     if (app.tool !== 'select' && !app.gesture) requestRender();
@@ -7215,7 +7295,12 @@ function wireCanvas() {
     pointers.delete(e.pointerId);
     if (app.pinch) { if (pointers.size < 2) app.pinch = null; return; }
     if (app.pan) { app.pan = null; return; }
-    if (app.rpan) { const r = app.rpan; app.rpan = null; if (!r.moved && e.type === 'pointerup' && !app.readonly) showCtx(evFrom(e)); return; }
+    if (app.rpan) {
+      const r = app.rpan;
+      app.rpan = null;
+      if (!r.moved && e.type === 'pointerup' && !app.readonly) { if (app.placing) cancelPlacing(); else showCtx(evFrom(e)); }
+      return;
+    }
     if (e.type !== 'pointerup' || e.button !== 0) { if (e.type === 'pointercancel') cancelGesture(); return; }
     const T = TOOLS[app.tool];
     if (T.up) T.up(evFrom(e));
@@ -7229,7 +7314,11 @@ function wireCanvas() {
      caught for the whole page after a right press on the canvas. Text fields
      keep the browser menu (spelling suggestions). */
   let rightPress = false;
-  document.addEventListener('pointerdown', () => { rightPress = false; }, true);
+  document.addEventListener('pointerdown', (e) => {
+    rightPress = false;
+    // Clicking a button, a panel or a tab first puts a pasted copy down where it is.
+    if (app.placing && e.target !== cv) placeNow();
+  }, true);
   cv.addEventListener('pointerdown', (e) => { if (e.button === 2) rightPress = true; });
   document.addEventListener('contextmenu', (e) => {
     const t = e.target, typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
@@ -7251,6 +7340,14 @@ function onKeyDown(e) {
   const mod = e.ctrlKey || e.metaKey;
   if (!$('dlg').hidden) { if (e.key === 'Escape') { e.preventDefault(); hideDialog(); } return; }
   if (app.readonly) { if (!typing && !mod && (e.key === 'f' || e.key === 'F')) zoomFit(); return; }
+  if (app.placing && !typing) {
+    const k = e.key.toLowerCase();
+    if (k === 'escape' || (mod && k === 'z' && !e.shiftKey)) { e.preventDefault(); cancelPlacing(); return; }
+    // Keys that only change the view or the snapping leave the copy floating;
+    // anything else (another paste or duplicate included) puts it down first.
+    const viewKey = ['control', 'meta', 'shift', 'alt', ' '].includes(k) || (!mod && !e.altKey && (k === 'g' || k === 'f' || (e.shiftKey && (k === 'r' || k === 'd'))));
+    if (!viewKey) placeNow();
+  }
   if (e.key === 'Control' || e.key === 'Meta') { if (!app.noInfer) { app.noInfer = true; requestRender(); } }
   if (mod && (e.key === 's' || e.key === 'S')) { e.preventDefault(); saveDoc(e.shiftKey); return; }
   if (typing) return;
@@ -9376,8 +9473,8 @@ function openShortcuts() {
     ['Q', 'Toggle construction'], ['H / Shift+H', 'Hide or show the selection / show everything'], ['Ctrl+G', 'Group the selection'],
     ['G', 'Snap to grid'], ['F', 'Zoom to fit'], ['Ctrl', 'Hold while sketching to skip automatic relations'],
     ['Ctrl+Z / Ctrl+Y', 'Undo / redo'], ['Ctrl+S', 'Save (Shift for a copy)'], ['Ctrl+O', 'Open a saved sketch'], ['Ctrl+A', 'Select all'],
-    ['Ctrl+C / Ctrl+X', 'Copy / cut the selection'], ['Ctrl+V', 'Paste at the pointer, or paste a picture to trace'],
-    ['Ctrl+D', 'Duplicate the selection (again to repeat)'],
+    ['Ctrl+C / Ctrl+X', 'Copy / cut the selection'], ['Ctrl+V', 'Paste: the copy follows the pointer until you click (Esc cancels), or paste a picture to trace'],
+    ['Ctrl+D', 'Duplicate: the copy follows the pointer until you click (Ctrl+D again places it and makes the next one)'],
     ['Shift+R / Shift+D', 'Show or hide relations / dimensions'], ['Del', 'Delete the selection'], ['Esc', 'Cancel, then back to Select'],
     ['Wheel', 'Zoom'], ['Middle or right drag, Space+drag', 'Pan'],
   ];
