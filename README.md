@@ -26,6 +26,7 @@ npx github:Bare-Metal-Foundry/croquis build spec.json --svg figure.svg --pdf fig
 **Sketch**
 - Line, centerline, rectangle (corner, center, 3‑point), circle, arc (centerpoint, tangent, 3‑point), slot, polygon, point.
 - Relations are added as you draw (horizontal, vertical, coincident, midpoint, tangent…), shown as small badges you can select and delete.
+- **Grid steps**: hold the snap button (or right-click it, or click the step under it) to choose 0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5 or 1, in the units of the drawing, or an automatic step that follows the zoom. `N` and `Shift+N` go up and down the list. A step too fine for the zoom still snaps; only some of its lines are drawn.
 - Under-defined geometry is blue and can be dragged; fully defined geometry turns black; conflicts turn red. The Properties panel counts the degrees of freedom left.
 - **Millimetres or inches**, per drawing (the unit button in the footer). Type `2in` or `50 mm` anywhere to mix units.
 - **Fills**: give a circle or any closed outline a fill colour and transparency (select one edge, pick a colour under *Line format*). Fill a hole with the same colour to cut it out of the shape around it.
@@ -93,14 +94,14 @@ The drawing travels inside the link itself, after the `#`, compressed. There is 
 | `R` | Rectangle; with a selection, turn it 90° | `T` | Trim |
 | `C` | Circle | `M` | Mirror |
 | `A` | Arc | `O` | Offset |
-| `P` | Point | `N` | Text note |
+| `P` | Point | `Shift+T` | Text note |
 | `Q` | Toggle construction | `H` / `Shift+H` | Hide selection / show all |
 | `Ctrl+G` | Group | `G` | Snap to grid |
 | `F` | Zoom to fit | `Shift+R` / `Shift+D` | Show or hide relations / dimensions |
 | `Ctrl+C` / `Ctrl+X` | Copy / cut the selection | `Ctrl+V` | Paste: the copy follows the pointer until you click (or paste a picture to trace) |
 | `Ctrl+D` | Duplicate: the copy follows the pointer until you click | `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
 | `Ctrl+S` | Save | `Esc` | Cancel, back to Select |
-| `Ctrl` (hold) | Sketch without automatic relations | | |
+| `Ctrl` (hold) | Sketch without automatic relations | `N` / `Shift+N` | Larger / smaller grid step |
 
 Wheel to zoom; middle or right drag (or Space + drag) to pan. The unit switch, grid, snap and fit buttons and the zoom sit at the foot of the toolbar; the open drawings are listed at the bottom of the left panel. Help › Keyboard shortcuts shows this list in the app.
 

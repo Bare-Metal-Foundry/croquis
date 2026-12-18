@@ -351,9 +351,16 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .fbtn:hover { background: var(--hover-bg); color: var(--ink); }
 .fbtn[aria-pressed="true"] { background: var(--active-bg); color: var(--select-ink); }
 .fbtn svg { width: 16px; height: 16px; }
+/* The corner mark says that holding the button opens a list. */
+#btnSnap { position: relative; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#btnSnap::after { content: ""; position: absolute; right: 2px; bottom: 2px; border: 2.5px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; opacity: 0.75; }
+#gridLbl { border: 0; background: transparent; cursor: pointer; }
+#gridLbl:hover { color: var(--ink); text-decoration: underline; }
+.grid-menu button { justify-content: flex-start; }
+.grid-menu button::before { content: ""; flex: none; width: 12px; }
+.grid-menu button[aria-checked="true"]::before { content: "✓"; color: var(--select-ink); }
 .fbtn.funits { width: auto; height: 22px; padding: 0 6px; font: 12px var(--font-num); color: var(--ink); border: 1px solid var(--rule); }
 .dirty-star { margin-left: -4px; font-weight: 600; font-size: 17px; color: var(--hover); cursor: help; }
-.fview .zoom { min-width: 76px; padding-left: 6px; text-align: right; }
 
 .modify {
   position: absolute; z-index: 20; width: 232px; padding: 8px; display: grid; gap: 6px;
@@ -845,7 +852,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
           </div>
           <div class="grp">
             <div class="grp-btns">
-              <button class="tb" data-tool="ntext" title="Text note (N): click to place, or drag from a point to add a leader"><svg class="i"><use href="#i-text"/></svg>Text</button>
+              <button class="tb" data-tool="ntext" title="Text note (Shift+T): click to place, or drag from a point to add a leader"><svg class="i"><use href="#i-text"/></svg>Text</button>
             </div>
             <div class="grp-label">Annotate</div>
           </div>
@@ -884,8 +891,9 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       <div class="fview" role="group" aria-label="View">
         <button class="fbtn funits" id="btnUnits" type="button" title="Units of this drawing: click to switch between millimetres and inches">mm</button>
       <button class="fbtn" id="btnGrid" type="button" aria-pressed="true" title="Show or hide the grid" aria-label="Grid"><svg class="i sm"><use href="#i-gridlines"/></svg></button>
-      <button class="fbtn" id="btnSnap" type="button" aria-pressed="false" title="Snap to grid (G)" aria-label="Snap to grid"><svg class="i sm"><use href="#i-grid"/></svg></button>
+      <button class="fbtn" id="btnSnap" type="button" aria-pressed="false" title="Snap to grid (G)" aria-label="Snap to grid" aria-haspopup="menu"><svg class="i sm"><use href="#i-grid"/></svg></button>
       <button class="fbtn" id="btnFit" type="button" title="Zoom to fit (F)" aria-label="Zoom to fit"><svg class="i sm"><use href="#i-fit"/></svg></button>
+        <button class="zoom" id="gridLbl" type="button" aria-label="Grid step" aria-haspopup="menu"></button>
         <span class="zoom" id="zoomLbl" title="Zoom: screen pixels per millimetre"></span>
       </div>
     </div>
@@ -3881,7 +3889,14 @@ function fmt(v, dp = 2) {
 const unitK = () => (app.sk && app.sk.units === 'in' ? 25.4 : 1);
 const unitName = () => (unitK() === 1 ? 'mm' : 'in');
 const lenDp = () => (unitK() === 1 ? 2 : 3);
-const fmtL = (v, dp) => fmt(v / unitK(), dp === undefined ? lenDp() : dp);
+/* With no dp given, one more decimal when the length stops exactly there
+   (0.125 on a fine grid, not 33.333…). */
+function fmtL(v, dp) {
+  const x = v / unitK();
+  if (dp !== undefined) return fmt(x, dp);
+  const d = lenDp(), t = x * Math.pow(10, d + 1);
+  return fmt(x, Math.abs(t - Math.round(t)) < 1e-4 ? d + 1 : d);
+}
 const dimK = (c) => (c.type === 'angle' ? 1 : unitK());
 /* A typed length: a plain number is in the drawing unit; an explicit
    unit (25 mm, 2in, 1") or a name (D1/2) is already in millimetres. */
@@ -3963,7 +3978,8 @@ const app = {
   sel: [], hover: null, hoverCon: null, hot: new Set(),
   selGroups: [], hoverGroup: 0, hideMemo: null,
   mouse: { sx: -100, sy: -100, x: 0, y: 0, inside: false },
-  showRel: true, showDims: true, snapGrid: false, gridStep: 1,
+  showRel: true, showDims: true, snapGrid: false,
+  gridSize: { mm: 0, in: 0 }, gridStep: 1, gridShown: 1, // chosen step per unit (0: follows the zoom), then in mm the one to snap to and the one drawn
   colorMode: 'style', showNames: false, side: true, tab: 'sketch',
   noteBoxes: [], pmFields: [],
   undo: [], redo: [],
@@ -4190,9 +4206,10 @@ function sizeCanvas() {
   if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
   app.W = W; app.H = H; app.dpr = dpr;
 }
+const MAX_ZOOM = 20000; // px per mm: 20 px between the lines of the finest grid
 function zoomAt(sx, sy, k) {
   const [wx, wy] = toW(sx, sy);
-  app.V.s = clamp(app.V.s * k, 0.005, 5000);
+  app.V.s = clamp(app.V.s * k, 0.005, MAX_ZOOM);
   app.V.cx = wx - (sx - app.W / 2) / app.V.s;
   app.V.cy = wy + (sy - app.H / 2) / app.V.s;
   requestRender();
@@ -4233,6 +4250,7 @@ function render() {
   drawScene(R);
   drawOverlay(R);
   $('zoomLbl').textContent = fmtZoom();
+  $('gridLbl').textContent = 'grid ' + fmt(app.gridStep / unitK(), 4);
 }
 function hotSet() {
   const s = new Set();
@@ -4264,15 +4282,27 @@ function drawScene(R) {
   drawNotes(R);
   if (!R.exp && app.showRel) drawGlyphs(R);
 }
-function drawGrid(R) {
-  const { ctx, W, H } = R, uk = unitK(), s = R.s * uk;
-  let step = Math.pow(10, Math.floor(Math.log10(10 / s)));
-  let lead = 10;
-  for (const m of [1, 2, 5]) if (step * m * s >= 10) { lead = m; break; }
-  step *= lead * uk;
+/* Grid steps to choose from, in the unit of the drawing. */
+const GRID_STEPS = [0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1];
+const gridSize = () => app.gridSize[unitName()];
+/* Sets the grid at s px per mm: the step to snap to (gridStep) and the one
+   drawn (gridShown), in mm. Lines stay at least 10 px apart: a finer chosen
+   step is drawn every 1, 2 or 5 × 10ⁿ, always a multiple of it. Returns how
+   many lines make a strong one. */
+function setGridAt(s) {
+  const uk = unitK(), own = gridSize();
+  let step = Math.pow(10, Math.floor(Math.log10(10 / (s * uk)))), lead = 10;
+  for (const m of [1, 2, 5]) if (step * m * s * uk >= 10) { lead = m; break; }
+  step *= lead;
   if (lead === 10) lead = 1;
-  const ratio = lead === 1 ? 10 : lead === 2 ? 5 : 2;
-  if (!app.showGrid) { app.gridStep = step; return; }
+  if (own && own > step * 0.999) { step = own; lead = own / Math.pow(10, Math.floor(Math.log10(own) + 1e-9)); }
+  app.gridShown = step * uk;
+  app.gridStep = (own || step) * uk;
+  return Math.round(10 / lead);
+}
+function drawGrid(R) {
+  const { ctx, W, H } = R, ratio = setGridAt(R.s), step = app.gridShown;
+  if (!app.showGrid) return;
   const [x0, y1] = R.toW(0, 0), [x1, y0] = R.toW(W, H);
   const pass = (major) => {
     ctx.beginPath();
@@ -4290,7 +4320,6 @@ function drawGrid(R) {
     ctx.lineWidth = 1; ctx.setLineDash([]); ctx.stroke();
   };
   pass(false); pass(true);
-  app.gridStep = step;
 }
 function drawOrigin(R) {
   const ctx = R.ctx;
@@ -6557,7 +6586,7 @@ function pasteFromMenu(at) {
   if (!clipText || !pasteClip(clipText, at)) toast('Nothing to paste: select something and press Ctrl+C first.');
 }
 /* Ctrl+D: a copy of the selection just below and to the right of it, by a
-   whole number of grid steps (at least 20 px on screen), so it lines up
+   whole number of the grid steps drawn (at least 20 px), so it lines up
    with the grid. When the mouse moves, the copy jumps under the pointer and
    follows it until a click places it; pressing Ctrl+D again instead places
    it and makes the next one a step further. The clipboard is left alone. */
@@ -6567,7 +6596,7 @@ function duplicateSelection() {
     toast(selCons().length ? 'Select the geometry too: relations and dimensions are duplicated with the entities they control.' : 'Select something to duplicate first.');
     return;
   }
-  const st = app.gridStep > 0 ? app.gridStep : 1 / app.V.s;
+  const st = app.gridShown > 0 ? app.gridShown : 1 / app.V.s;
   const d = st * Math.max(1, Math.ceil(20 / (st * app.V.s)));
   pasteClip(JSON.stringify(frag), null, { x: d, y: -d });
 }
@@ -6789,6 +6818,7 @@ function pmSketch(out) {
     tip('Link.', 'Select two dimensions and use Link Values: changing one changes both.'),
     tip('Format.', 'Select lines or points to set their color, line style and thickness.'),
     tip('Organize.', kbd('Ctrl+G'), ' groups the selection. ', kbd('H'), ' hides the selected groups and shows them again; ', kbd('Shift+H'), ' shows everything.'),
+    tip('Grid.', kbd('G'), ' snaps to the grid. ', kbd('N'), ' and ', kbd('Shift+N'), ' change its step; hold the snap button for the list.'),
     tip('Annotate.', 'The Notes tab adds text, forces, torques and supports that stay attached to the geometry.'),
     tip('Place a text.', 'Its four corners and its middle are points: drag one onto the geometry, or use them in relations and dimensions.'),
     tip('Move.', 'Drag anything blue. Black geometry is fully defined.'),
@@ -7780,7 +7810,7 @@ async function onFilePicked(f) {
 function savePrefs() {
   if (app.readonly) return;
   lsSet(LS_PREFS, JSON.stringify({
-    opts: app.opts, showRel: app.showRel, showDims: app.showDims, snapGrid: app.snapGrid,
+    opts: app.opts, showRel: app.showRel, showDims: app.showDims, snapGrid: app.snapGrid, gridSize: app.gridSize,
     colorMode: app.colorMode, showNames: app.showNames, side: app.sidePref, tab: app.tab, showGrid: app.showGrid, showHelp: app.showHelp, showOrigin: app.showOrigin,
   }));
 }
@@ -7793,6 +7823,7 @@ function loadPrefs() {
     if (typeof p.showRel === 'boolean') app.showRel = p.showRel;
     if (typeof p.showDims === 'boolean') app.showDims = p.showDims;
     if (typeof p.snapGrid === 'boolean') app.snapGrid = p.snapGrid;
+    if (p.gridSize) for (const u of ['mm', 'in']) if (GRID_STEPS.includes(p.gridSize[u])) app.gridSize[u] = p.gridSize[u];
     if (p.colorMode === 'status' || p.colorMode === 'style') app.colorMode = p.colorMode;
     if (typeof p.showNames === 'boolean') app.showNames = p.showNames;
     if (typeof p.showGrid === 'boolean') app.showGrid = p.showGrid;
@@ -7834,7 +7865,7 @@ function movePinch() {
   app.V = Object.assign({}, p.V);
   const [wx, wy] = toW(p.mx - r.left, p.my - r.top);
   const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
-  app.V.s = clamp(p.V.s * d / p.d0, 0.005, 5000);
+  app.V.s = clamp(p.V.s * d / p.d0, 0.005, MAX_ZOOM);
   app.V.cx = wx - (mx - app.W / 2) / app.V.s;
   app.V.cy = wy + (my - app.H / 2) / app.V.s;
   requestRender();
@@ -7933,7 +7964,7 @@ function onKeyDown(e) {
     if (k === 'r' && !mod && !e.shiftKey && !e.altKey) { e.preventDefault(); turnPlacing(); return; }
     // Keys that only change the view or the snapping leave the copy floating;
     // anything else (another paste or duplicate included) puts it down first.
-    const viewKey = ['control', 'meta', 'shift', 'alt', ' '].includes(k) || (!mod && !e.altKey && (k === 'g' || k === 'f' || (e.shiftKey && (k === 'r' || k === 'd'))));
+    const viewKey = ['control', 'meta', 'shift', 'alt', ' '].includes(k) || (!mod && !e.altKey && (k === 'g' || k === 'n' || k === 'f' || (e.shiftKey && (k === 'r' || k === 'd'))));
     if (!viewKey) placeNow();
   }
   if (e.key === 'Control' || e.key === 'Meta') { if (!app.noInfer) { app.noInfer = true; requestRender(); } }
@@ -7958,7 +7989,8 @@ function onKeyDown(e) {
   if (k === 'h') { e.preventDefault(); if (e.shiftKey) showAllHidden(); else hideToggle(); return; }
   if (k === 'r' && e.shiftKey) { e.preventDefault(); setShowRel(!app.showRel); toast(app.showRel ? 'Relations shown.' : 'Relations hidden. Shift+R shows them again.'); return; }
   if (k === 'd' && e.shiftKey) { e.preventDefault(); setShowDims(!app.showDims); toast(app.showDims ? 'Dimensions shown.' : 'Dimensions hidden. Shift+D shows them again.'); return; }
-  if (k === 'n' && !e.shiftKey) { setTool('ntext'); return; }
+  if (k === 'n') { stepGrid(e.shiftKey ? -1 : 1); return; }
+  if (k === 't' && e.shiftKey) { setTool('ntext'); return; }
   if (k === 'l' && e.shiftKey) { setTool('centerline'); return; }
   // R turns the selection; with nothing to turn, it draws a rectangle.
   if (k === 'r' && app.tool === 'select' && app.sel.length) { e.preventDefault(); if (turnSelection()) return; }
@@ -8034,7 +8066,7 @@ function wireUI() {
   $('docName').addEventListener('input', fitDocName);
   $('docName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('docName').blur(); } e.stopPropagation(); });
   $('btnFit').addEventListener('click', zoomFit);
-  $('btnSnap').addEventListener('click', () => setSnap(!app.snapGrid));
+  wireSnapButton();
   $('modOk').addEventListener('click', applyModify);
   $('modCancel').addEventListener('click', closeModify);
   $('modInput').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); applyModify(); } else if (e.key === 'Escape') { e.preventDefault(); closeModify(); } });
@@ -10730,9 +10762,9 @@ function openShortcuts() {
   hideMenus();
   const rows = [
     ['L', 'Line'], ['Shift+L', 'Centerline'], ['R', 'Rectangle; with a selection, or a copy being placed, turn it 90°'], ['C', 'Circle'], ['A', 'Arc'], ['P', 'Point'],
-    ['D', 'Smart Dimension'], ['E', 'Fillet'], ['T', 'Trim'], ['M', 'Mirror'], ['O', 'Offset'], ['N', 'Text note'],
+    ['D', 'Smart Dimension'], ['E', 'Fillet'], ['T', 'Trim'], ['M', 'Mirror'], ['O', 'Offset'], ['Shift+T', 'Text note'],
     ['Q', 'Toggle construction'], ['H / Shift+H', 'Hide or show the selection / show everything'], ['Ctrl+G', 'Group the selection'],
-    ['G', 'Snap to grid'], ['F', 'Zoom to fit'], ['Ctrl', 'Hold while sketching to skip automatic relations'],
+    ['G', 'Snap to grid'], ['N / Shift+N', 'Larger / smaller grid step (or hold the snap button)'], ['F', 'Zoom to fit'], ['Ctrl', 'Hold while sketching to skip automatic relations'],
     ['Ctrl+Z / Ctrl+Y', 'Undo / redo'], ['Ctrl+S', 'Save (Shift for a copy)'], ['Ctrl+O', 'Open a saved sketch'], ['Ctrl+A', 'Select all'],
     ['Ctrl+C / Ctrl+X', 'Copy / cut the selection'], ['Ctrl+V', 'Paste: the copy follows the pointer until you click (Esc cancels), or paste a picture to trace'],
     ['Ctrl+D', 'Duplicate: the copy follows the pointer until you click (Ctrl+D again places it and makes the next one)'],
@@ -10750,6 +10782,7 @@ function updateUnitsUI() {
   if (b) { b.textContent = unitName(); b.title = 'This drawing is in ' + (unitK() === 1 ? 'millimetres' : 'inches') + '. Click to switch to ' + (unitK() === 1 ? 'inches' : 'millimetres') + '.'; }
   const z = $('zoomLbl');
   if (z && app.sk) z.textContent = fmtZoom();
+  updateGridUI();
 }
 function setUnits(u) {
   if (app.readonly || !app.sk || (app.sk.units || 'mm') === u) return;
@@ -10762,6 +10795,66 @@ function setUnits(u) {
 }
 
 /* ---------- grid, tutorial texts, full screen ---------- */
+function setGridSize(v) {
+  app.gridSize[unitName()] = v;
+  hidePop();
+  savePrefs();
+  setGridAt(app.V.s);
+  updateGridUI();
+  requestRender();
+  const u = ' ' + unitName();
+  toast((v ? 'Grid: ' + v + u + '.' : 'Grid: automatic, follows the zoom.')
+    + (v && app.showGrid && app.gridShown > app.gridStep * 1.001 ? ' Drawn every ' + fmt(app.gridShown / unitK(), 4) + u + ' at this zoom.' : '')
+    + (app.snapGrid ? '' : ' Press G to snap to it.'));
+}
+/* N and Shift+N: the next step up or down the list. From the automatic
+   grid, the next one after the step it has at this zoom. */
+function stepGrid(dir) {
+  const now = gridSize() || app.gridStep / unitK(), n = GRID_STEPS.length;
+  const next = dir > 0 ? GRID_STEPS.find((v) => v > now * 1.001) : GRID_STEPS.slice().reverse().find((v) => v < now * 0.999);
+  if (!next && gridSize()) { toast(now + ' ' + unitName() + ' is the ' + (dir > 0 ? 'largest' : 'smallest') + ' grid step.'); return; }
+  setGridSize(next || GRID_STEPS[dir > 0 ? n - 1 : 0]);
+}
+function updateGridUI() {
+  const v = gridSize(), now = v ? v + ' ' + unitName() : 'automatic';
+  $('btnSnap').title = 'Snap to grid (G). Hold to choose the grid step (N, Shift+N). Now: ' + now;
+  $('gridLbl').title = 'Grid step: ' + now + '. Click to change it (N, Shift+N)';
+}
+function openGridMenu(anchor) {
+  const cur = gridSize();
+  const row = (v, label) => el('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(v === cur), text: label, onclick: () => setGridSize(v) });
+  openPop(anchor, [el('div', { class: 'pop-menu grid-menu', role: 'menu' },
+    row(0, 'Automatic (follows the zoom)'), el('hr'), GRID_STEPS.map((v) => row(v, v + ' ' + unitName())))], 'Grid step', true);
+  const on = $('pop').querySelector('[aria-checked="true"]');
+  if (on) on.focus({ preventScroll: true });
+}
+/* The snap button: a click turns snapping on or off; a long press (or a
+   right click) opens the steps. The press can also be held, moved onto a
+   step and released there. */
+function wireSnapButton() {
+  const b = $('btnSnap');
+  let timer = 0, held = false, picking = false, x = 0, y = 0;
+  const stop = () => { clearTimeout(timer); timer = 0; };
+  b.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    stop(); x = e.clientX; y = e.clientY;
+    timer = setTimeout(() => { timer = 0; held = true; openGridMenu(b); }, 450);
+  });
+  b.addEventListener('pointerleave', stop);
+  // The click that ends a long press must neither toggle snapping nor close the menu.
+  document.addEventListener('pointerdown', () => { held = false; }, true);
+  document.addEventListener('click', (e) => { if (held && !picking) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  document.addEventListener('pointerup', (e) => {
+    stop();
+    if (!held || hyp(e.clientX - x, e.clientY - y) < 6) return;
+    const t = document.elementFromPoint(e.clientX, e.clientY), it = t && t.closest('.grid-menu button');
+    if (it) { picking = true; it.click(); picking = false; }
+  }, true);
+  document.addEventListener('pointercancel', stop, true);
+  b.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!held) { stop(); openGridMenu(b); } });
+  b.addEventListener('click', () => setSnap(!app.snapGrid));
+  $('gridLbl').addEventListener('click', (e) => { e.stopPropagation(); if ($('pop').hidden) openGridMenu($('gridLbl')); else hidePop(); });
+}
 function setShowGrid(v) { app.showGrid = !!v; $('btnGrid').setAttribute('aria-pressed', String(app.showGrid)); savePrefs(); renderPM(); requestRender(); }
 function setShowHelp(v) {
   app.showHelp = !!v;
