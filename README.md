@@ -27,7 +27,7 @@ npx github:Bare-Metal-Foundry/croquis build spec.json --svg figure.svg --pdf fig
 - Line, centerline, rectangle (corner, center, 3‑point), circle, arc (centerpoint, tangent, 3‑point), slot, polygon, point.
 - Relations are added as you draw (horizontal, vertical, coincident, midpoint, tangent…), shown as small badges you can select and delete.
 - **Grid steps**: hold the snap button (or right-click it, or click the step under it) to choose 0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5 or 1, in the units of the drawing, or an automatic step that follows the zoom. `N` and `Shift+N` go up and down the list. A step too fine for the zoom still snaps; only some of its lines are drawn.
-- Under-defined geometry is blue and can be dragged; fully defined geometry turns black; conflicts turn red. The Properties panel counts the degrees of freedom left.
+- Under-defined geometry is blue and can be dragged; fully defined geometry turns black; conflicts turn red. With several items selected, dragging one of them moves them all, each keeping its shape and size; what is fixed or tied to the origin stays. The Properties panel counts the degrees of freedom left.
 - **Millimetres or inches**, per drawing (the unit button in the footer). Type `2in` or `50 mm` anywhere to mix units.
 - **Fills**: give a circle or any closed outline a fill colour and transparency (select one edge, pick a colour under *Line format*). Fill a hole with the same colour to cut it out of the shape around it.
 
