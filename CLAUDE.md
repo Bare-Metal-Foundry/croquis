@@ -1,0 +1,40 @@
+# Croquis: notes for Claude
+
+Constrained 2D sketcher (SolidWorks-style relations and dimensions) that runs in the browser, plus a headless CLI. See README.md for features and docs/API.md for the JSON format.
+
+## Layout
+
+- `index.html` (~12k lines) is the whole web app: HTML, CSS and JS in one file, no build step, no dependencies.
+  - The solver kernel is an IIFE that sets `window.SketchCore` (sketch model, equations, solver, analysis, relations, expressions). The UI uses it as `K` (`const K = window.SketchCore`).
+  - The UI follows, in parts marked `/* ---- Croquis UI, part N: … ---- */`: 1 state and rendering, 2 picking and tools, 3 tools, PropertyManager, menus, 4 storage, export/import, input wiring, 5 notes, 6 Browser panel (groups, layers, variables), 7 tabs, share links, embeds, 8 sheet, offset, pictures, 9 PDF/SVG/TikZ exports, 10 quarter turns (R) and templates.
+  - Top-level `const`/`function`s are not on `window`. For debugging in the browser use `window.Croquis` (sketch, view, state, tabs, app, buildPDFBytes, buildTikz…).
+- `croquis.mjs` is the Node CLI and library. It loads the code from `index.html` with `CROQUIS_HEADLESS = true` and uses `window.CroquisHeadless` (`headlessApi()` in index.html). Any change to the kernel or the renderer changes the CLI too. Keep new kernel behaviour opt-in when the CLI should not get it (as `addRelation(…, { replace: true })`, used only by the UI).
+- `docs/API.md` (headless format), `docs/examples/` (specs and SVGs), `llms.txt`, `README.md` (features and the keyboard shortcut table).
+
+## Things worth knowing
+
+- Model: entities (points, lines, circles, arcs; lines/arcs/circles own their points), constraints (`dim: true` for dimensions), notes (annotations anchored to geometry: `a.k` is `free`, `pt`, `mid` or `on`), groups, note layers, pictures. Coordinates are mm, y up; screen y is down (`toS`/`toW`).
+- Undo: `snapshot()` before a change, `commit(before)` after. `refresh()` re-analyses and redraws.
+- Redundancy: `K.isRedundant` refuses a constraint if any of its equations repeats existing ones. `impliedRelations` lets the relation buttons add a relation that is only partly implied, by removing the relations it makes redundant.
+- Copy, paste and duplicate (`clipFragment`, `pasteClip`, `duplicateSelection`): the copy then floats under the pointer until a click (`startPlacing`, `movePlacing`, `placeNow`, `cancelPlacing`). It is held by `drawnMiddle` (a text note by its text).
+- Templates (`sk.templates`, part 10): a template keeps the part it was made from (`frag`, clipboard format) and its `params`. An instance is a group with `tpl`; its members carry `tk`, the id of the item they come from in `frag`. A shared dimension has `expr` set to the template's variable (`params[].v`), so the usual equation machinery updates every instance; shared texts are kept equal in `syncTemplateTexts`, run by `commit()`. Clicking a member selects the whole instance (`clickSel`), dragging moves it (`startInstDrag`). Copy carries the template (`clipFragment` → `templates` with `vals`), and paste maps it by name or creates it.
+- R (`turnQuarter`) rotates points, free notes and pictures 90° about a point, swaps horizontal/vertical relations and h/v distance dimensions inside the selection, then solves with the turned points held; if that fails it lets them slide and refuses unless they only moved as a whole.
+- Text notes: `n.mm` is the size in mm of the drawing (specs built by the CLI keep `size` in px, with no `mm` or `box`; `fitTexts` converts them in the web app). `n.box` holds the width, height, padding and the ids of five point entities (`tl`, `tr`, `br`, `bl`, `mid`, each with `owner` = the note and `role`). `K.heldTexts` gives the texts held by constraints: their `off` comes from their points; for the others the points come from anchor + `off` (`syncTexts`).
+  - `solve()` solves the geometry first, then the texts with the geometry held, and both together only if that fails. Texts do not count in the degrees of freedom.
+  - Use `sk.removeNote(id)` to delete a note, `K.moveText` to move one, and `fitTexts()` after changing a text or its size (`commit()` runs it). Code that loops over points should skip the ones of texts (`sk.textOf(id)`) when it means geometry.
+- Text has no background box. Dimension lines are clipped around their value (`drawDim` → `silentCtx`, `clipOut`, `dimText`). Export contexts (`SvgCtx`, `PdfCtx`, `TikzCtx`) implement the canvas calls the renderer uses, `clip()` included. Keep them in step when the renderer uses a new canvas call.
+- When adding a shortcut, also update the shortcut list (`openShortcuts`), the sidebar tips (`pmSketch`) and the README table.
+
+## Testing
+
+- No test suite, and Node is not installed in this WSL. Test in the user's Chrome with the Claude-in-Chrome tools:
+  - Serve the folder: `python3 -m http.server 8765 --bind 127.0.0.1` (run it in the background and stop it afterwards).
+  - Open `http://localhost:8765/index.html` in a new tab, check with `window.Croquis` and screenshots, read the console for errors, then close the tab.
+  - Test drawings stay in that origin's localStorage. Use a "New drawing" tab rather than changing the example.
+- The browser window is large (about 2880 CSS px wide); screenshot coordinates differ from client coordinates. Pick by what the screenshot shows.
+
+## Workflow
+
+- The user writes in English or French. Answer in their language; commit messages stay in English.
+- The user works straight on `main`. To commit, make a short-lived branch, commit, then fast-forward `main` (`git merge --ff-only`) when asked ("Commit and merge"). Never push: the user pushes.
+- End commit messages with the `Co-Authored-By` line from the system reminder.
