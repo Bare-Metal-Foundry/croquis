@@ -38,9 +38,13 @@ npx github:Bare-Metal-Foundry/croquis build spec.json --svg figure.svg --pdf fig
 **Modify**
 - Fillet, Trim (click or drag across), Mirror (stays symmetric), Construction geometry.
 - **Copy and paste** (Ctrl+C / Ctrl+X / Ctrl+V): the selection is pasted with the relations and dimensions between its own entities, in the same drawing, another tab or another window. **Duplicate** (Ctrl+D) makes the copy right next to the selection, a grid step away; press it again to repeat. A pasted or duplicated copy follows the mouse until you click to place it (on the grid when snapping is on); Esc or a right click cancels it.
+- **Turn** (R): turns the selection a quarter turn, or a pasted copy while you place it. Horizontal and vertical relations and dimensions inside it turn too, and lines attached to it follow. With nothing selected, R draws a rectangle.
+- **Templates**: select a part (a connector outline with its dimensions and a reference text, say), then right-click › *Make a template*. Place it again from the Browser, or copy and paste an instance (into another drawing too). Each instance is ordinary geometry, selected, moved and turned as one piece. A dimension shared by all instances (*All*) changes every instance at once, from any of them or from the Browser; one set *Each* instance, like the reference text (J1, J2…, counting up for each new instance), stays its own.
 - **Offset**: point at an outline, move to the side you want and click. The whole chain is copied at a distance, sharp corners are extended or trimmed, smooth joints stay tangent, and one *Offset* dimension drives the copy (bi-directional and "make the original construction" options included).
 
 **Annotate** — text notes with leaders, forces, torques, distributed loads, supports (fixed, pinned, roller), springs, dampers, coordinate frames and centers of mass. Notes stay attached to the geometry and live on layers you can hide and lock.
+- **Text size** is set in the units of the drawing, so a text keeps its proportion to the geometry at any zoom and in every export.
+- **Text points**: the four corners and the middle of a text are points. Drag one onto a point or a line to tie the text there, or use it in relations and dimensions like any other point. The text moves to satisfy them; the geometry stays where it is.
 
 **Drawing sheets** (optional, for when a framed print is needed) — A4, A3, A2, A1, A0, US Letter and Tabloid, landscape or portrait, at a standard scale (50:1 to 1:1000, or custom). The sheet has an ISO 5457 frame with grid reference zones and centering marks, and an ISO 7200-style title block: company, title, subtitle, drawing number, revision, date, drawn / checked / approved by, material, general tolerances, sheet number, scale, size and the first- or third-angle projection symbol. *Fit drawing* picks the largest standard scale that fits.
 
@@ -86,7 +90,7 @@ The drawing travels inside the link itself, after the `#`, compressed. There is 
 | --- | --- | --- | --- |
 | `L` | Line | `D` | Smart Dimension |
 | `Shift+L` | Centerline | `E` | Fillet |
-| `R` | Rectangle | `T` | Trim |
+| `R` | Rectangle; with a selection, turn it 90° | `T` | Trim |
 | `C` | Circle | `M` | Mirror |
 | `A` | Arc | `O` | Offset |
 | `P` | Point | `N` | Text note |
