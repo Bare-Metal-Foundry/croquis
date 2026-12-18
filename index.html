@@ -2106,6 +2106,55 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     return false;
   }
 
+  /* Constraint `cid` (already added) is redundant, but maybe only in part:
+     Collinear on two lines that are both already horizontal repeats their
+     direction but not their offset. Returns the ids of nearby relations
+     that `cid` makes wholly redundant, so that dropping them leaves `cid`
+     free of repetition with no freedom given back; or null when `cid` adds
+     nothing new, or when no such set exists. Only relations on the same
+     entities (or their points) may go, never dimensions, Fix or Merge, and
+     those on the `keep` entities are kept in preference. */
+  function impliedRelations(sk, cid, keep = []) {
+    const c = sk.cons.get(cid);
+    if (!c) return null;
+    const family = (id) => {
+      const e = sk.ents.get(id);
+      const top = e && e.type === 'point' && e.owner ? e.owner : id;
+      return [top, ...sk.ownedPoints(top)];
+    };
+    const near = new Set(c.refs.flatMap(family)), kept = new Set(keep.flatMap(family));
+    const cands = [...sk.cons.values()].filter((o) => o.id !== cid && !o.dim && o.type !== 'fix' && o.type !== 'coincident' && o.refs.some((r) => near.has(r)));
+    if (!cands.length) return null;
+    // Later candidates are dropped first: relations off the kept entities,
+    // and among them the ones on a single entity (Horizontal before Parallel).
+    const rank = (o) => (o.refs.some((r) => kept.has(r)) ? 0 : 2) + (o.refs.length > 1 ? 0 : 1);
+    cands.sort((a, b) => rank(a) - rank(b));
+    const order = new Map(cands.map((o, i) => [o.id, i]));
+    const eqs = buildEquations(sk);
+    const { clusters, fixedOnly } = groupEquations(eqs, fixedParams(sk), sk.X.length);
+    if (fixedOnly.some((q) => q.cid === cid)) return null;
+    const dep = new Set(), drop = new Set();
+    let fresh = 0;
+    for (const cl of clusters) {
+      if (!cl.eqs.some((q) => q.cid === cid)) continue;
+      const rest = cl.eqs.filter((q) => q.cid !== cid && !order.has(q.cid));
+      const mine = cl.eqs.filter((q) => q.cid === cid);
+      // What `cid` adds when it comes after everything that is already there.
+      fresh += mine.length - orthoRows(sk.X, cl.eqs.filter((q) => q.cid !== cid).concat(mine), cl.cols).dep.filter((q) => q.cid === cid).length;
+      const theirs = cl.eqs.filter((q) => order.has(q.cid)).sort((a, b) => order.get(a.cid) - order.get(b.cid));
+      const r = orthoRows(sk.X, rest.concat(mine, theirs), cl.cols);
+      if (r.dep.some((q) => q.cid === cid)) return null;
+      // Relations that already repeated others before `cid` came are not its doing.
+      const was = new Set(orthoRows(sk.X, rest.concat(theirs), cl.cols).dep);
+      for (const q of r.dep) { dep.add(q); if (order.has(q.cid) && !was.has(q)) drop.add(q.cid); }
+    }
+    // A relation that adds nothing at all is refused, not swapped for its twin.
+    if (!fresh || !drop.size) return null;
+    // A relation goes whole: every one of its equations must be redundant.
+    for (const id of drop) if (eqs.some((q) => q.cid === id && !dep.has(q))) return null;
+    return [...drop];
+  }
+
   /* ------------------------------------------------------------------
      Relation and dimension data taken from the current geometry
      ------------------------------------------------------------------ */
@@ -2251,16 +2300,31 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     if (keep) for (const id of keep) for (const p of sk.paramsOf(id)) W.set(p, w);
     return W;
   }
-  /* High-level: add a relation and move geometry to satisfy it. */
+  /* High-level: add a relation and move geometry to satisfy it. With
+     opts.replace, a relation that is only partly implied is still added,
+     and the relations it makes redundant are removed (listed in `replaced`). */
   function addRelation(sk, type, refs, opts = {}) {
     const snap = sk.X.slice();
     const degen = degenerateSet(sk);
-    const id = addRel(sk, type, refs, opts);
+    let id = addRel(sk, type, refs, opts), replaced = [];
+    if (!id && opts.replace && type !== 'fix') {
+      id = addRel(sk, type, refs, Object.assign({}, opts, { force: true }));
+      const drop = id ? impliedRelations(sk, id, opts.keep) : null;
+      if (drop) {
+        replaced = drop.map((cid) => sk.cons.get(cid));
+        for (const o of replaced) sk.cons.delete(o.id);
+        if (isRedundant(sk, id)) { for (const o of replaced) sk.cons.set(o.id, o); replaced = []; sk.cons.delete(id); id = 0; }
+      } else if (id) { sk.cons.delete(id); id = 0; }
+    }
     if (!id) return { status: 'redundant' };
     if (type === 'fix') return { status: 'ok', id };
     const r = solve(sk, { weights: keepWeights(sk, opts.keep) });
-    if (!r.ok || collapsed(sk, degen)) { sk.X = snap; sk.cons.delete(id); return { status: 'failed', collapse: r.ok }; }
-    return { status: 'ok', id };
+    if (!r.ok || collapsed(sk, degen)) {
+      sk.X = snap; sk.cons.delete(id);
+      for (const o of replaced) sk.cons.set(o.id, o);
+      return { status: 'failed', collapse: r.ok };
+    }
+    return { status: 'ok', id, replaced };
   }
   function addDimension(sk, type, refs, opts = {}) {
     const data = Object.assign(relData(sk, type, refs, opts), opts.data || {});
@@ -5726,9 +5790,11 @@ function applyRelations(entry) {
   const sk = app.sk, before = snapshot();
   const keep = selEnts().slice(0, 1);
   let added = 0, redundant = 0, failed = null;
+  const replaced = [];
   for (const [type, refs] of entry.cons) {
-    const r = K.addRelation(sk, type, refs, { keep });
-    if (r.status === 'ok') added++;
+    // A relation that is only partly implied replaces the ones it makes redundant.
+    const r = K.addRelation(sk, type, refs, { keep, replace: true });
+    if (r.status === 'ok') { added++; replaced.push(...r.replaced || []); }
     else if (r.status === 'redundant') redundant++;
     else { failed = r; break; }
   }
@@ -5739,7 +5805,13 @@ function applyRelations(entry) {
   }
   if (!added) { refresh(); toast('This would over-define the sketch: existing relations and dimensions already control this geometry.', 'err'); return; }
   commit(before);
-  if (redundant) toast(redundant + ' of ' + (added + redundant) + ' skipped: existing relations already control them.');
+  const msgs = [];
+  if (replaced.length) {
+    const list = replaced.map((c) => relLabel(c.type) + ' (' + c.refs.map((r) => sk.nameOf(r)).join(', ') + ')').join(', ');
+    msgs.push(list + (replaced.length === 1 ? ' was' : ' were') + ' removed: ' + relLabel(entry.cons[0][0]) + ' now implies ' + (replaced.length === 1 ? 'it.' : 'them.'));
+  }
+  if (redundant) msgs.push(redundant + ' of ' + (added + redundant) + ' skipped: existing relations already control them.');
+  if (msgs.length) toast(msgs.join(' '));
 }
 function deleteCons(ids) {
   const before = snapshot();
