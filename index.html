@@ -472,7 +472,7 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .pop-menu button:hover, .pop-menu button:focus-visible { background: var(--hover-bg); }
 .pop-menu button.danger:hover { color: var(--over); }
 .pop-menu hr { border: 0; border-top: 1px solid var(--rule); margin: 4px 2px; }
-.pop.menu { width: auto; min-width: 200px; padding: 4px; }
+.pop.menu { width: max-content; min-width: 200px; max-width: 320px; padding: 4px; }
 .sw.custom { background: conic-gradient(#e5484d, #f5a524, #46a758, #0091ff, #8e4ec6, #e5484d); }
 .sw.custom input { position: absolute; inset: -4px; width: 32px; height: 32px; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 .optgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
@@ -4132,21 +4132,49 @@ function extLine(ctx, x0, y0, x1, y1) {
    dimension line (direction ang, screen radians), as in CAD drawings. A
    box in the sheet color masks the line behind the text. Returns the
    axis-aligned box used for picking. */
+/* A dimension's value, with no box behind it: the fill and the grid show
+   through, and drawDim keeps the dimension's own lines out of its box.
+   While dimTextHold is set it only says where the value goes, and keeps
+   its arguments in dimTextLast so drawDim can draw it afterwards. */
+let dimTextHold = false, dimTextLast = null;
 function dimText(R, text, x, y, col, ang) {
   const ctx = R.ctx, mark = dimMarkNow, a = uprightAngle(ang || 0), c = Math.cos(a), s = Math.sin(a);
   ctx.font = '13px ' + FONT_NUM;
   const tw = ctx.measureText(text).width, h = 17, mw = mark ? 14 : 0, w = tw + mw, W = w + 8;
   const at = (lx, ly) => [x + lx * c - ly * s, y + lx * s + ly * c];
   const corners = [at(-W / 2, -h / 2), at(W / 2, -h / 2), at(W / 2, h / 2), at(-W / 2, h / 2)];
-  ctx.fillStyle = R.pal.sheet;
-  ctx.beginPath(); corners.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath(); ctx.fill();
+  const xs = corners.map((q) => q[0]), ys = corners.map((q) => q[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys);
+  const box = { x: x0, y: y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0, corners };
+  if (dimTextHold) { dimTextLast = [text, x, y, col, ang]; return box; }
   ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const [px, py] = at(mw / 2, 1);
   fillTextAt(ctx, text, px, py, a);
   if (mark) { const [mx, my] = at(-W / 2 + 10, 0); drawDimMark(ctx, mx, my, mark, col, a); }
-  const xs = corners.map((q) => q[0]), ys = corners.map((q) => q[1]);
-  const x0 = Math.min(...xs), y0 = Math.min(...ys);
-  return { x: x0, y: y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0 };
+  return box;
+}
+/* A context that draws nothing but measures text with `ctx`, to run
+   drawing code only to learn where things go. */
+function silentCtx(ctx) {
+  const st = {}, none = () => {};
+  return new Proxy(st, {
+    get(_, k) { if (k === 'measureText') return (t) => { if (st.font) ctx.font = st.font; return ctx.measureText(t); }; return k in st ? st[k] : none; },
+    set(_, k, v) { st[k] = v; return true; },
+  });
+}
+/* Clips what follows to everything but the polygon `pts` (screen points):
+   an outline round the page one way, the polygon the other way, which
+   leaves a hole under the nonzero rule that every context uses. */
+function clipOut(R, pts) {
+  const ctx = R.ctx, m = 1000, outline = [[-m, -m], [R.W + m, -m], [R.W + m, R.H + m], [-m, R.H + m]];
+  const turn = (P) => P.reduce((sum, [x, y], i) => { const [u, v] = P[(i + 1) % P.length]; return sum + x * v - u * y; }, 0);
+  const hole = Math.sign(turn(pts)) === Math.sign(turn(outline)) ? pts.slice().reverse() : pts;
+  const ext = ctx.ext ? ctx.ext.slice() : null;
+  ctx.beginPath();
+  for (const P of [outline, hole]) { P.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); }
+  ctx.clip();
+  // The outline is not part of the drawing: exports measure the page from what is drawn.
+  if (ext) ctx.ext = ext;
 }
 function linearFrame(c) {
   const sk = app.sk;
@@ -4221,11 +4249,26 @@ function drawDim(R, c, preview) {
   ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1; ctx.setLineDash([]);
   try {
     const text = fmtDim(c);
-    if (isLinearDim(c)) box = drawLinearDim(R, c, text, col);
-    else if (c.type === 'offset') box = drawOffsetDim(R, c, text, col);
-    else if (c.type === 'diameter' || c.type === 'radius') box = drawRadialDim(R, c, text, col);
-    else if (c.type === 'angle') box = drawAngleDim(R, c, text, col);
-  } catch (err) { box = null; }
+    const draw = (RR) => {
+      if (isLinearDim(c)) return drawLinearDim(RR, c, text, col);
+      if (c.type === 'offset') return drawOffsetDim(RR, c, text, col);
+      if (c.type === 'diameter' || c.type === 'radius') return drawRadialDim(RR, c, text, col);
+      if (c.type === 'angle') return drawAngleDim(RR, c, text, col);
+      return null;
+    };
+    // Where the value goes, learnt without drawing; then the lines, kept
+    // out of the value's box; then the value itself, on top.
+    dimTextHold = true;
+    const at = draw(Object.assign({}, R, { ctx: silentCtx(ctx) }));
+    if (at) {
+      ctx.save();
+      clipOut(R, at.corners);
+      draw(R);
+      ctx.restore();
+      dimTextHold = false;
+      box = dimTextLast ? dimText(R, ...dimTextLast) : null;
+    }
+  } catch (err) { box = null; } finally { dimTextHold = false; dimTextLast = null; }
   ctx.restore();
   if (box && R.record && !preview) app.dimBoxes.set(c.id, box);
 }
@@ -5903,11 +5946,6 @@ function pasteClip(text, at, by) {
   let dx = c.x - (x0 + x1) / 2, dy = c.y - (y0 + y1) / 2;
   if (by) { dx = by.x; dy = by.y; }
   else if (app.snapGrid && app.gridStep > 0) { const st = app.gridStep; dx = Math.round(dx / st) * st; dy = Math.round(dy / st) * st; }
-  // The point that holds the copy while it is placed: its middle, so the
-  // copy is centred under the pointer as soon as the mouse moves. Until
-  // then a duplicate stays one step from the original.
-  const ref = { x: (x0 + x1) / 2 + dx, y: (y0 + y1) / 2 + dy };
-
   if (app.placing) placeNow();
   if (app.tool !== 'select') setTool('select');
   if (app.gesture) cancelGesture();
@@ -5995,7 +6033,12 @@ function pasteClip(text, at, by) {
   K.solve(sk);
   refresh();
   setSel(keys);
-  startPlacing(before, prevSel, keys, ref);
+  // The copy is held by the middle of what it draws, so it is centred under
+  // the pointer: a paste at once, a duplicate (one step from the original
+  // until then) as soon as the mouse moves.
+  const mid = drawnMiddle(keys) || { x: (x0 + x1) / 2 + dx, y: (y0 + y1) / 2 + dy };
+  startPlacing(before, prevSel, keys, mid);
+  if (!by) movePlacing(c);
   toast((lost ? 'Equations using dimensions or variables that were not copied became plain values. ' : '') + 'Click to place the copy, Esc to cancel.');
   return true;
 }
@@ -6022,6 +6065,41 @@ function startPlacing(before, prevSel, keys, ref) {
   app.placing = { sk, before, prevSel, xs: [...xs], ys: [...ys], notes, pics, ref, dx: 0, dy: 0 };
   app.hover = null;
   app.cv.style.cursor = 'move';
+}
+/* Middle (world) of the box around what the items look like at the
+   current zoom: their geometry, notes as drawn (a note's anchor can be far
+   from its text; a text note counts by its text alone), and pictures. */
+function drawnMiddle(keys) {
+  const sk = app.sk;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (x, y) => { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; };
+  const R = makeRC(textMeasurer(), { V: app.V, W: app.W, H: app.H });
+  R.record = false;
+  for (const k of keys) {
+    const id = +k.slice(1);
+    if (k[0] === 'e') {
+      const e = sk.get(id);
+      if (!e) continue;
+      if (e.type === 'point') { const p = sk.P(id); add(p.x, p.y); }
+      else if (e.type === 'line') for (const q of [e.p1, e.p2]) { const p = sk.P(q); add(p.x, p.y); }
+      else if (e.type === 'circle') { const c = sk.P(e.c), r = sk.X[e.r]; add(c.x - r, c.y - r); add(c.x + r, c.y + r); }
+      else if (e.type === 'arc') {
+        const g = sk.arcGeom(e);
+        for (let i = 0; i <= 24; i++) { const a = g.a1 + g.sweep * i / 24; add(g.c.x + g.r * Math.cos(a), g.c.y + g.r * Math.sin(a)); }
+      }
+    } else if (k[0] === 'n') {
+      // A text note is its text: its leader can be long, so it is left out.
+      const n = sk.notes.get(id), dl = n && noteDL(R, n), L = dl && n.type === 'text' && dl.label;
+      const bb = L ? { x0: L.x, y0: L.y, x1: L.x + L.w, y1: L.y + L.h } : dl && dlBBox(dl);
+      if (!bb) continue;
+      const [ax, ay] = R.toW(bb.x0, bb.y0), [qx, qy] = R.toW(bb.x1, bb.y1);
+      add(ax, ay); add(qx, qy);
+    } else if (k[0] === 'p') {
+      const p = sk.pictures.get(id);
+      if (p) for (const q of Object.values(pictureCorners(p))) add(q.x, q.y);
+    }
+  }
+  return Number.isFinite(x0) ? { x: (x0 + x1) / 2, y: (y0 + y1) / 2 } : null;
 }
 /* Moves the copy so it keeps its place relative to the pointer (world
    point p), by whole grid steps when snapping to the grid. */
@@ -6936,8 +7014,21 @@ class SvgCtx {
   get textAlign() { return this.st.textAlign; } set textAlign(v) { this.st.textAlign = v; }
   get textBaseline() { return this.st.textBaseline; } set textBaseline(v) { this.st.textBaseline = v; }
   get lineCap() { return this.st.lineCap; } set lineCap(v) { this.st.lineCap = v; }
-  save() { this.stack.push(Object.assign({}, this.st, { dash: this.st.dash.slice() })); }
-  restore() { if (this.stack.length) this.st = this.stack.pop(); }
+  save() { this.stack.push(Object.assign({}, this.st, { dash: this.st.dash.slice(), open: this.open || 0 })); }
+  restore() {
+    if (!this.stack.length) return;
+    const s = this.stack.pop();
+    // Close the clipped groups opened since the matching save.
+    for (; (this.open || 0) > s.open; this.open--) this.parts.push('</g>');
+    delete s.open;
+    this.st = s;
+  }
+  clip() {
+    if (!this.d) return;
+    const id = 'crq-clip' + (this.clips = (this.clips || 0) + 1);
+    this.parts.push('<clipPath id="' + id + '"><path d="' + this.d + '"/></clipPath><g clip-path="url(#' + id + ')">');
+    this.open = (this.open || 0) + 1;
+  }
   setLineDash(d) { this.st.dash = d.slice(); }
   setTransform() {} translate() {}
   _pt(x, y) { const e = this.ext; if (x < e[0]) e[0] = x; if (y < e[1]) e[1] = y; if (x > e[2]) e[2] = x; if (y > e[3]) e[3] = y; }
@@ -7877,13 +7968,9 @@ function drawDL(R, dl, col) {
         ctx.lineWidth = Math.min(it.w, 1.6); ctx.setLineDash([]); ctx.stroke();
       }
     } else if (it.t === 'text') {
+      // No box behind the text, so fills and the grid show through it.
       const pad = it.pad || 2;
-      if (it.bg || it.frame) {
-        ctx.fillStyle = R.pal.sheet;
-        ctx.fillRect(it.x - pad, it.y - pad, it.w + 2 * pad, it.h + 2 * pad);
-        ctx.fillStyle = col;
-        if (it.frame) { ctx.lineWidth = 1; ctx.setLineDash([]); ctx.strokeRect(it.x - pad, it.y - pad, it.w + 2 * pad, it.h + 2 * pad); }
-      }
+      if (it.frame) { ctx.lineWidth = 1; ctx.setLineDash([]); ctx.strokeRect(it.x - pad, it.y - pad, it.w + 2 * pad, it.h + 2 * pad); }
       ctx.font = it.font; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
       it.lines.forEach((ln, i) => ctx.fillText(ln, it.x, it.y + i * it.lh + (it.lh - it.size) / 2));
     }
