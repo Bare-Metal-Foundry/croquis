@@ -3118,6 +3118,51 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     return r2;
   }
 
+  /* Moves bodies, sets of points that keep their shape, by (dx, dy) from
+     where they started: each body is a list of { x, y, x0, y0 }, two
+     parameters and their starting values. `hold` lists parameters that must
+     not change (the radii of the circles moved). The other geometry follows.
+     When relations do not let them all go that far, each body shifts as near
+     as it can, still in one piece: one tied to the origin stays, one on a
+     line slides along it. Returns the shift of each body; the sketch is left
+     as it was when there is no solution. */
+  function moveBodies(sk, bodies, hold, dx, dy) {
+    const fixed = fixedParams(sk), X0 = sk.X.slice(), N = X0.length, degen = degenerateSet(sk);
+    const own = new Map();
+    bodies.forEach((b, i) => { for (const p of b) { own.set(p.x, { t: N + 2 * i, v: p.x0 }); own.set(p.y, { t: N + 2 * i + 1, v: p.y0 }); } });
+    const hard = new Set([...fixed, ...hold, ...own.keys()]), back = () => { for (let i = 0; i < N; i++) sk.X[i] = X0[i]; };
+    const o = { fixed: hard, focus: new Set([...own.keys(), ...hold]), tol: 1e-8, maxIter: 25 };
+    if (![...own.keys()].some((p) => fixed.has(p))) {
+      for (const b of bodies) for (const p of b) { sk.X[p.x] = p.x0 + dx; sk.X[p.y] = p.y0 + dy; }
+      if (solve(sk, o).ok && !collapsed(sk, degen)) return { ok: true, shift: bodies.map(() => ({ x: dx, y: dy })) };
+      back();
+    }
+    // The shifts become the unknowns, in place of the points of the bodies.
+    const still = new Set([...fixed, ...hold]), W = new Map(), texts = textParams(sk, heldTexts(sk));
+    for (const [p, u] of own) { if (fixed.has(p)) still.add(u.t); W.set(u.t, 0.01); }
+    const eqs = buildEquations(sk);
+    // As in solve(): without the texts first, then with them.
+    for (const all of texts.size ? [false, true] : [true]) {
+      const X = X0.concat(bodies.flatMap((_, i) => [still.has(N + 2 * i) ? 0 : dx, still.has(N + 2 * i + 1) ? 0 : dy])), list = [];
+      for (const q of eqs) {
+        if (!all && q.p.some((p) => texts.has(p))) continue;
+        const at = q.p.map((p) => own.get(p));
+        if (!at.some(Boolean)) { list.push(q); continue; }
+        // Within one body, nothing changes.
+        if (at.every((u) => u && (u.t - N) >> 1 === (at[0].t - N) >> 1)) continue;
+        const r = new Eq(q.cid, q.ent), v = new Float64Array(q.p.length), k = q.p.map((p, i) => r.s(at[i] ? at[i].t : p));
+        r.f = (w) => { for (let i = 0; i < v.length; i++) v[i] = at[i] ? at[i].v + w[k[i]] : w[k[i]]; return q.f(v); };
+        list.push(r);
+      }
+      if (!solveEqs({ X }, list, still, { weights: W, tol: 1e-8, maxIter: 40 }).ok) continue;
+      for (let i = 0; i < N; i++) { const u = own.get(i); sk.X[i] = u ? u.v + X[u.t] : X[i]; }
+      if (solve(sk, o).ok && !collapsed(sk, degen)) return { ok: true, shift: bodies.map((_, i) => ({ x: X[N + 2 * i], y: X[N + 2 * i + 1] })) };
+      back();
+    }
+    syncTexts(sk);
+    return { ok: false, shift: null };
+  }
+
   /* Which relations make sense for a selection (SolidWorks rules). Each
      entry lists the constraints to add. */
   function availableRelations(sk, ids) {
@@ -3843,7 +3888,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     REL_INFO, DIM_INFO, isDimType,
     buildEquations, solve, analyze, isRedundant, fixedParams, degenerateSet,
     relData, angleData, angleVertex, measureDim, lineDir, sdistPt, reflectPt, lineIntersection,
-    addRel, addRelation, addDimension, setDimValue, dragTo, keepWeights, availableRelations,
+    addRel, addRelation, addDimension, setDimValue, dragTo, moveBodies, keepWeights, availableRelations,
     makeRect, makeCenterRect, make3ptRect, makeSlot, makePolygon, linkChain,
     curveOf, onArc, closestOnCurve, intersectCurves, curveParam, circumcenter,
     trimPlan, trimEntity, cornerAt, filletPreview, filletCorner, mirrorEntities,
@@ -5887,6 +5932,108 @@ function endEntityDrag(g) {
   app.inf = null;
   commit(g.before);
 }
+/* ---------- dragging a selection of several items ----------
+   Each entity keeps its shape and its size (K.moveBodies); notes and
+   pictures go along. Entities merged together make one body. */
+function dragSet(keys) {
+  const sk = app.sk, ents = new Set(), notes = new Set(), pics = [];
+  for (const k of keys) {
+    const id = +k.slice(1);
+    if (k[0] === 'e') { const e = sk.get(id), n = e && sk.textOf(id); if (n) notes.add(n.id); else if (e && !e.origin) ents.add(id); }
+    else if (k[0] === 'n') { if (sk.notes.has(id)) notes.add(id); }
+    else if (k[0] === 'p') { const p = sk.pictures.get(id); if (p && !p.locked) pics.push(id); }
+  }
+  for (const id of notes) if (noteLocked(sk.notes.get(id))) notes.delete(id);
+  // The end of a selected line is moved by the line.
+  for (const id of ents) { const e = sk.get(id); if (e.type === 'point' && e.owner && ents.has(e.owner)) ents.delete(id); }
+  const body = new Map(), hold = [];
+  for (const id of ents) {
+    const e = sk.get(id), b = new Set(e.type === 'point' ? [id] : sk.ownedPoints(id));
+    for (const p of b) body.set(p, b);
+    if (e.type === 'circle') hold.push(e.r);
+  }
+  for (const c of sk.cons.values()) {
+    if (c.type !== 'coincident') continue;
+    const a = body.get(c.refs[0]), b = body.get(c.refs[1]);
+    if (a && b && a !== b) for (const p of b) { a.add(p); body.set(p, a); }
+  }
+  return { ents, notes, pics, body, bodies: [...new Set(body.values())], hold, count: ents.size + notes.size + pics.length };
+}
+/* The body of the drag set that holds entity `id`, if any. */
+function bodyOf(S, id) {
+  const e = app.sk.get(id);
+  if (!e) return null;
+  if (e.type !== 'point') return S.ents.has(id) ? S.body.get(app.sk.ownedPoints(id)[0]) : null;
+  for (const p of coincidentGroup(id)) if (S.body.has(p)) return S.body.get(p);
+  return null;
+}
+/* What a press on `hit` drags when it is part of a selection of several
+   items, or null. An instance of a template alone (gi) has its own drag. */
+function selDragOf(hit, gi) {
+  if (app.sel.length < 2 || hit.glyph || hit.handle) return null;
+  const k = hit.kind + hit.id;
+  if (gi && app.sel.includes(k)) { const m = new Set(instMembers(gi)); if (app.sel.every((x) => m.has(x))) return null; }
+  const S = dragSet(app.sel), tn = hit.kind === 'e' ? app.sk.textOf(hit.id) : null;
+  const on = hit.kind === 'n' ? S.notes.has(hit.id) : hit.kind === 'p' ? S.pics.includes(hit.id) : tn ? S.notes.has(tn.id)
+    : hit.kind === 'e' ? !!bodyOf(S, hit.id) : !!gi && app.sel.includes(k);
+  return on && S.count > 1 ? S : null;
+}
+function startSelDrag(g, S) {
+  const sk = app.sk, before = snapshot(), tied = K.heldTexts(sk);
+  let bodies = S.bodies.map((b) => [...b].map((id) => { const e = sk.get(id); return { x: e.x, y: e.y, x0: sk.X[e.x], y0: sk.X[e.y] }; }));
+  if (bodies.length) {
+    // Geometry that can shift neither way (the links of a mechanism) is dragged by the part under the pointer.
+    const X0 = sk.X.slice(), t = 12 / app.V.s;
+    const can = [[t, 0], [0, t]].some(([dx, dy]) => {
+      const r = K.moveBodies(sk, bodies, S.hold, dx, dy);
+      for (let i = 0; i < X0.length; i++) sk.X[i] = X0[i];
+      K.syncTexts(sk);
+      return r.ok && r.shift.some((v) => hyp(v.x, v.y) > t * 1e-3);
+    });
+    if (!can) { if (g.hit.kind === 'e' && !sk.textOf(g.hit.id)) return false; bodies = []; }
+  }
+  const free0 = [], texts = [];
+  for (const id of S.notes) {
+    const n = sk.notes.get(id);
+    for (const k of sk.noteAnchors(n)) { const a = n[k]; if (a && a.k === 'free') free0.push({ id, k, x: a.x, y: a.y }); }
+    // A text hung on something that stays moves around it; a text held by relations goes as far as they allow.
+    const a = n.a, hung = a && a.k !== 'free' && !(sk.get(a.id) && bodyOf(S, a.id));
+    if (n.box && (hung || tied.has(n))) texts.push({ id, p: sk.P(n.box.mid) });
+  }
+  const pics0 = S.pics.map((id) => { const p = sk.pictures.get(id); return { id, x: p.x, y: p.y }; });
+  if (!bodies.length && !free0.length && !texts.length && !pics0.length) return false;
+  Object.assign(g, {
+    kind: 'seldrag', before, bodies, hold: S.hold, lead: g.hit.kind === 'e' ? S.bodies.indexOf(bodyOf(S, g.hit.id)) : -1,
+    shift: bodies.map(() => ({ x: 0, y: 0 })), free0, texts, pics0, lastGood: sk.X.slice(),
+  });
+  return true;
+}
+function selDragMove(g, ev) {
+  const sk = app.sk;
+  let v = { x: ev.x - g.x, y: ev.y - g.y };
+  if (app.snapGrid && app.gridStep > 0) { const st = app.gridStep; v = { x: Math.round(v.x / st) * st, y: Math.round(v.y / st) * st }; }
+  for (let i = 0; i < g.lastGood.length; i++) sk.X[i] = g.lastGood[i];
+  if (g.bodies.length) {
+    const r = K.moveBodies(sk, g.bodies, g.hold, v.x, v.y);
+    if (r.ok) g.shift = r.shift;
+    // Notes and pictures go as far as what is under the pointer, or what went furthest.
+    const far = (a, b) => (hyp(b.x, b.y) > hyp(a.x, a.y) + 1e-9 ? b : a), own = g.shift[g.lead];
+    v = own && hyp(own.x, own.y) > 1e-9 ? own : g.shift.reduce(far, { x: 0, y: 0 });
+  }
+  for (const f of g.free0) { const n = sk.notes.get(f.id); if (n) n[f.k] = { k: 'free', x: f.x + v.x, y: f.y + v.y }; }
+  for (const q of g.pics0) { const p = sk.pictures.get(q.id); if (p) { p.x = q.x + v.x; p.y = q.y + v.y; } }
+  K.syncTexts(sk);
+  for (const t of g.texts) { const n = sk.notes.get(t.id); if (n) K.moveText(sk, n, 'mid', t.p.x + v.x, t.p.y + v.y); }
+  g.lastGood = sk.X.slice();
+  requestRender();
+  schedulePMValues();
+}
+function endSelDrag(g) {
+  K.solve(app.sk);
+  if (!commit(g.before)) return;
+  const still = g.shift.filter((v) => hyp(v.x, v.y) < 1e-6).length;
+  if (still && still < g.shift.length) toast('Part of the selection stayed in place: it is fixed, or tied to the origin or to geometry that is not selected.');
+}
 function dimLabelDrag(g, ev) {
   const c = app.sk.cons.get(g.hit.id);
   if (!c) return;
@@ -5968,7 +6115,9 @@ const SelectTool = {
     if (!g.moved && hyp(ev.sx - g.sx, ev.sy - g.sy) > 4) {
       g.moved = true;
       const gi = g.hit && !g.add && !g.hit.glyph ? instDragOf(g.hit) : 0;
-      if (gi) startInstDrag(g, gi);
+      const set = g.hit && !g.add ? selDragOf(g.hit, gi) : null;
+      if (set && startSelDrag(g, set)) { /* the whole selection moves */ }
+      else if (gi) startInstDrag(g, gi);
       else if (g.kind === 'dimpress') { g.kind = 'dimdrag'; g.before = snapshot(); }
       else if (g.kind === 'notepress' && !g.add) { if (!startNoteDrag(g)) g.kind = 'none'; }
       else if (g.kind === 'picpress' && !g.add) startPictureDrag(g);
@@ -5977,6 +6126,7 @@ const SelectTool = {
       else g.kind = 'none';
     }
     if (g.kind === 'drag') entityDragMove(g, ev);
+    else if (g.kind === 'seldrag') selDragMove(g, ev);
     else if (g.kind === 'instdrag') instDragMove(g, ev);
     else if (g.kind === 'dimdrag') dimLabelDrag(g, ev);
     else if (g.kind === 'notedrag') noteDragMove(g, ev);
@@ -5995,6 +6145,7 @@ const SelectTool = {
       return;
     }
     if (g.kind === 'drag') endEntityDrag(g);
+    else if (g.kind === 'seldrag') endSelDrag(g);
     else if (g.kind === 'instdrag') endInstDrag(g);
     else if (g.kind === 'dimdrag') commit(g.before);
     else if (g.kind === 'notedrag') endNoteDrag(g);
@@ -6168,7 +6319,7 @@ function updateToolbar() {
 function cancelGesture() {
   const g = app.gesture;
   app.gesture = null;
-  if (g && (g.kind === 'drag' || g.kind === 'dimdrag' || g.kind === 'notedrag' || g.kind === 'picdrag') && g.before) { restoreSnap(g.before); refresh(); }
+  if (g && (g.kind === 'drag' || g.kind === 'seldrag' || g.kind === 'instdrag' || g.kind === 'dimdrag' || g.kind === 'notedrag' || g.kind === 'picdrag') && g.before) { restoreSnap(g.before); refresh(); }
   app.inf = null;
   requestRender();
 }
@@ -6821,7 +6972,7 @@ function pmSketch(out) {
     tip('Grid.', kbd('G'), ' snaps to the grid. ', kbd('N'), ' and ', kbd('Shift+N'), ' change its step; hold the snap button for the list.'),
     tip('Annotate.', 'The Notes tab adds text, forces, torques and supports that stay attached to the geometry.'),
     tip('Place a text.', 'Its four corners and its middle are points: drag one onto the geometry, or use them in relations and dimensions.'),
-    tip('Move.', 'Drag anything blue. Black geometry is fully defined.'),
+    tip('Move.', 'Drag anything blue. Black geometry is fully defined. With several items selected, dragging one moves them all.'),
     tip('Copy.', kbd('Ctrl+C'), ' copies the selection with its relations and dimensions; ', kbd('Ctrl+V'), ' pastes it and ', kbd('Ctrl+D'), ' duplicates it. The copy follows the mouse until you click; ', kbd('Esc'), ' cancels it.'),
     tip('Turn.', kbd('R'), ' turns the selection 90°, or a copy while you place it. With nothing selected, ', kbd('R'), ' draws a rectangle.'),
     tip('Templates.', 'Select a part with its dimensions and texts, then right-click › Make a template. Place it again from the Browser: its instances share their sizes, and each keeps its own texts (J1, J2…).'),
