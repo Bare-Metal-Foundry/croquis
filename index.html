@@ -5831,11 +5831,10 @@ function pasteClip(text, at, by) {
   let dx = c.x - (x0 + x1) / 2, dy = c.y - (y0 + y1) / 2;
   if (by) { dx = by.x; dy = by.y; }
   else if (app.snapGrid && app.gridStep > 0) { const st = app.gridStep; dx = Math.round(dx / st) * st; dy = Math.round(dy / st) * st; }
-  // The point that holds the copy while it is placed: its middle for a paste,
-  // so it jumps under the pointer; the pointer for a duplicate, so it keeps
-  // its step from the original until the mouse moves.
-  let ref = { x: (x0 + x1) / 2 + dx, y: (y0 + y1) / 2 + dy };
-  if (by && app.mouse.sx >= 0) { const [mx, my] = toW(app.mouse.sx, app.mouse.sy); ref = { x: mx, y: my }; }
+  // The point that holds the copy while it is placed: its middle, so the
+  // copy is centred under the pointer as soon as the mouse moves. Until
+  // then a duplicate stays one step from the original.
+  const ref = { x: (x0 + x1) / 2 + dx, y: (y0 + y1) / 2 + dy };
 
   if (app.placing) placeNow();
   if (app.tool !== 'select') setTool('select');
@@ -5997,9 +5996,9 @@ function pasteFromMenu(at) {
 }
 /* Ctrl+D: a copy of the selection just below and to the right of it, by a
    whole number of grid steps (at least 20 px on screen), so it lines up
-   with the grid. The copy then follows the pointer until a click places
-   it; pressing Ctrl+D again instead places it and makes the next one a
-   step further. The clipboard is left alone. */
+   with the grid. When the mouse moves, the copy jumps under the pointer and
+   follows it until a click places it; pressing Ctrl+D again instead places
+   it and makes the next one a step further. The clipboard is left alone. */
 function duplicateSelection() {
   const frag = clipFragment();
   if (!frag) {
