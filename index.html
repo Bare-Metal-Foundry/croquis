@@ -2384,26 +2384,53 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     const eqs = buildEquations(sk);
     const { clusters, fixedOnly } = groupEquations(eqs, fixedParams(sk), sk.X.length);
     if (fixedOnly.some((q) => q.cid === cid)) return null;
-    const dep = new Set(), drop = new Set();
-    let fresh = 0;
-    for (const cl of clusters) {
-      if (!cl.eqs.some((q) => q.cid === cid)) continue;
-      const rest = cl.eqs.filter((q) => q.cid !== cid && !order.has(q.cid));
-      const mine = cl.eqs.filter((q) => q.cid === cid);
-      // What `cid` adds when it comes after everything that is already there.
-      fresh += mine.length - orthoRows(sk.X, cl.eqs.filter((q) => q.cid !== cid).concat(mine), cl.cols).dep.filter((q) => q.cid === cid).length;
-      const theirs = cl.eqs.filter((q) => order.has(q.cid)).sort((a, b) => order.get(a.cid) - order.get(b.cid));
-      const r = orthoRows(sk.X, rest.concat(mine, theirs), cl.cols);
-      if (r.dep.some((q) => q.cid === cid)) return null;
-      // Relations that already repeated others before `cid` came are not its doing.
-      const was = new Set(orthoRows(sk.X, rest.concat(theirs), cl.cols).dep);
-      for (const q of r.dep) { dep.add(q); if (order.has(q.cid) && !was.has(q)) drop.add(q.cid); }
-    }
-    // A relation that adds nothing at all is refused, not swapped for its twin.
-    if (!fresh || !drop.size) return null;
+    const sets = clusters.filter((cl) => cl.eqs.some((q) => q.cid === cid)).map((cl) => ({
+      cols: cl.cols, mine: cl.eqs.filter((q) => q.cid === cid),
+      rest: cl.eqs.filter((q) => q.cid !== cid && !order.has(q.cid)), theirs: cl.eqs.filter((q) => order.has(q.cid)),
+    }));
+    // A relation that adds nothing at all, coming after everything that is
+    // already there, is refused, not swapped for its twin.
+    if (!sets.some((s) => orthoRows(sk.X, s.rest.concat(s.theirs, s.mine), s.cols).dep.filter((q) => q.cid === cid).length < s.mine.length)) return null;
     // A relation goes whole: every one of its equations must be redundant.
-    for (const id of drop) if (eqs.some((q) => q.cid === id && !dep.has(q))) return null;
-    return [...drop];
+    // One that would go only in part (another Collinear) is put before the
+    // others, and the search starts again: one of them goes instead.
+    for (let top = 0; ;) {
+      const dep = new Set(), drop = new Set();
+      for (const s of sets) {
+        const theirs = s.theirs.sort((a, b) => order.get(a.cid) - order.get(b.cid));
+        const r = orthoRows(sk.X, s.rest.concat(s.mine, theirs), s.cols);
+        if (r.dep.some((q) => q.cid === cid)) return null;
+        // Relations that already repeated others before `cid` came are not its doing.
+        const was = new Set(orthoRows(sk.X, s.rest.concat(theirs), s.cols).dep);
+        for (const q of r.dep) { dep.add(q); if (order.has(q.cid) && !was.has(q)) drop.add(q.cid); }
+      }
+      if (!drop.size) return null;
+      const part = [...drop].filter((id) => eqs.some((q) => q.cid === id && !dep.has(q)));
+      if (!part.length) return [...drop];
+      const next = part.filter((id) => order.get(id) >= 0);
+      if (!next.length) return null;
+      for (const id of next) order.set(id, --top);
+    }
+  }
+  /* Collinear on two lines whose direction (or one common point) is already
+     settled by relations that cannot go: one end of the second line on the
+     first is then all that is missing. Returns the id of that relation, or
+     0 when it would not amount to Collinear. */
+  function collinearRest(sk, [a, b]) {
+    const l = sk.get(b);
+    for (const p of [l.p1, l.p2]) {
+      const id = addRel(sk, 'pointOnLine', [p, a]);
+      if (!id) continue;
+      const all = addRel(sk, 'collinear', [a, b], { force: true }), eqs = buildEquations(sk);
+      const same = groupEquations(eqs, fixedParams(sk), sk.X.length).clusters.every((cl) => {
+        const mine = cl.eqs.filter((q) => q.cid === all);
+        return !mine.length || orthoRows(sk.X, cl.eqs.filter((q) => q.cid !== all).concat(mine), cl.cols).dep.filter((q) => q.cid === all).length === mine.length;
+      });
+      sk.cons.delete(all);
+      if (same) return id;
+      sk.cons.delete(id);
+    }
+    return 0;
   }
 
   /* ------------------------------------------------------------------
@@ -2553,7 +2580,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   }
   /* High-level: add a relation and move geometry to satisfy it. With
      opts.replace, a relation that is only partly implied is still added,
-     and the relations it makes redundant are removed (listed in `replaced`). */
+     and the relations it makes redundant are removed (listed in `replaced`);
+     `as` is the type of the relation added in place of `type`, if any. */
   function addRelation(sk, type, refs, opts = {}) {
     const snap = sk.X.slice();
     const degen = degenerateSet(sk);
@@ -2566,6 +2594,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         for (const o of replaced) sk.cons.delete(o.id);
         if (isRedundant(sk, id)) { for (const o of replaced) sk.cons.set(o.id, o); replaced = []; sk.cons.delete(id); id = 0; }
       } else if (id) { sk.cons.delete(id); id = 0; }
+      if (!id && type === 'collinear') id = collinearRest(sk, refs);
     }
     if (!id) return { status: 'redundant' };
     if (type === 'fix') return { status: 'ok', id };
@@ -2575,7 +2604,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       for (const o of replaced) sk.cons.set(o.id, o);
       return { status: 'failed', collapse: r.ok };
     }
-    return { status: 'ok', id, replaced };
+    const as = sk.cons.get(id).type;
+    return { status: 'ok', id, replaced, as: as === type ? null : as };
   }
   function addDimension(sk, type, refs, opts = {}) {
     const data = Object.assign(relData(sk, type, refs, opts), opts.data || {});
@@ -6353,10 +6383,11 @@ function applyRelations(entry) {
   const keep = selEnts().slice(0, 1);
   let added = 0, redundant = 0, failed = null;
   const replaced = [];
+  let as = null;
   for (const [type, refs] of entry.cons) {
     // A relation that is only partly implied replaces the ones it makes redundant.
     const r = K.addRelation(sk, type, refs, { keep, replace: true });
-    if (r.status === 'ok') { added++; replaced.push(...r.replaced || []); }
+    if (r.status === 'ok') { added++; as = as || r.as; replaced.push(...r.replaced || []); }
     else if (r.status === 'redundant') redundant++;
     else { failed = r; break; }
   }
@@ -6372,6 +6403,7 @@ function applyRelations(entry) {
     const list = replaced.map((c) => relLabel(c.type) + ' (' + c.refs.map((r) => sk.nameOf(r)).join(', ') + ')').join(', ');
     msgs.push(list + (replaced.length === 1 ? ' was' : ' were') + ' removed: ' + relLabel(entry.cons[0][0]) + ' now implies ' + (replaced.length === 1 ? 'it.' : 'them.'));
   }
+  if (as) msgs.push('Added as ' + relLabel(as) + ': existing relations already give the rest of ' + relLabel(entry.cons[0][0]) + '.');
   if (redundant) msgs.push(redundant + ' of ' + (added + redundant) + ' skipped: existing relations already control them.');
   if (msgs.length) toast(msgs.join(' '));
 }
