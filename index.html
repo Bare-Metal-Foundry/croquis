@@ -658,6 +658,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 4l8.5 4.5L12 13 3.5 8.5z"/><path d="M3.5 12.5L12 17l8.5-4.5M3.5 16.5L12 21l8.5-4.5"/></symbol>
     <symbol id="i-gridlines" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16" opacity=".7"/></symbol>
+    <symbol id="i-points" viewBox="0 0 24 24"><path d="M6 6.5h12v11H6z" opacity=".7"/><g fill="currentColor" stroke="none"><circle cx="6" cy="6.5" r="2.5"/><circle cx="18" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><circle cx="18" cy="17.5" r="2.5"/></g></symbol>
     <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
     <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.8"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"/></symbol>
@@ -892,6 +893,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         <button class="fbtn funits" id="btnUnits" type="button" title="Units of this drawing: click to switch between millimetres and inches">mm</button>
       <button class="fbtn" id="btnGrid" type="button" aria-pressed="true" title="Show or hide the grid" aria-label="Grid"><svg class="i sm"><use href="#i-gridlines"/></svg></button>
       <button class="fbtn" id="btnSnap" type="button" aria-pressed="false" title="Snap to grid (G)" aria-label="Snap to grid" aria-haspopup="menu"><svg class="i sm"><use href="#i-grid"/></svg></button>
+      <button class="fbtn" id="btnPoints" type="button" aria-pressed="true" title="Show or hide the points at corners, line ends and centers" aria-label="Corner points"><svg class="i sm"><use href="#i-points"/></svg></button>
       <button class="fbtn" id="btnFit" type="button" title="Zoom to fit (F)" aria-label="Zoom to fit"><svg class="i sm"><use href="#i-fit"/></svg></button>
         <button class="zoom" id="gridLbl" type="button" aria-label="Grid step" aria-haspopup="menu"></button>
         <span class="zoom" id="zoomLbl" title="Zoom: screen pixels per millimetre"></span>
@@ -4465,6 +4467,8 @@ function drawEntities(R) {
   for (const e of sk.ents.values()) {
     if (e.type !== 'point' || e.origin || sk.textOf(e.id) || !sk.entVisible(e.id)) continue;
     if (R.exp && (e.owner || e.construction)) continue;
+    // Hidden ends and centers still show under the pointer and when selected.
+    if (e.owner && !app.showPoints && !isSelE(e.id) && !app.hot.has(e.id)) continue;
     const owner = e.owner ? sk.get(e.owner) : null;
     const st = (owner ? null : e.style) || {};
     let col = lookColor(R, e, owner || e);
@@ -6765,9 +6769,6 @@ function cancelPlacing() {
   refresh();
   toast('Copy cancelled.');
 }
-function pasteFromMenu(at) {
-  if (!clipText || !pasteClip(clipText, at)) toast('Nothing to paste: select something and press Ctrl+C first.');
-}
 /* Ctrl+D: a copy of the selection just below and to the right of it, by a
    whole number of the grid steps drawn (at least 20 px), so it lines up
    with the grid. When the mouse moves, the copy jumps under the pointer and
@@ -7467,7 +7468,6 @@ function showCtx(ev) {
       items.push(['Duplicate (Ctrl+D)', duplicateSelection]);
       items.push(['Turn 90° (R)', turnSelection]);
     }
-    if (clipText) items.push(['Paste here (Ctrl+V)', () => pasteFromMenu({ x: ev.x, y: ev.y })]);
     if (ents.length || dims.length) items.push(['Group (Ctrl+G)', () => groupSelection(app.sel.slice())]);
     const insts = [...new Set(app.sel.map(instOf).filter(Boolean))];
     if (insts.length === 1) items.push(['Detach from its template', () => detachInstanceUI(insts[0])]);
@@ -7994,7 +7994,7 @@ function savePrefs() {
   if (app.readonly) return;
   lsSet(LS_PREFS, JSON.stringify({
     opts: app.opts, showRel: app.showRel, showDims: app.showDims, snapGrid: app.snapGrid, gridSize: app.gridSize,
-    colorMode: app.colorMode, showNames: app.showNames, side: app.sidePref, tab: app.tab, showGrid: app.showGrid, showHelp: app.showHelp, showOrigin: app.showOrigin,
+    colorMode: app.colorMode, showNames: app.showNames, side: app.sidePref, tab: app.tab, showGrid: app.showGrid, showPoints: app.showPoints, showHelp: app.showHelp, showOrigin: app.showOrigin,
   }));
 }
 function loadPrefs() {
@@ -8010,6 +8010,7 @@ function loadPrefs() {
     if (p.colorMode === 'status' || p.colorMode === 'style') app.colorMode = p.colorMode;
     if (typeof p.showNames === 'boolean') app.showNames = p.showNames;
     if (typeof p.showGrid === 'boolean') app.showGrid = p.showGrid;
+    if (typeof p.showPoints === 'boolean') app.showPoints = p.showPoints;
     if (typeof p.showOrigin === 'boolean') app.showOrigin = p.showOrigin;
     if (typeof p.showHelp === 'boolean') app.showHelp = p.showHelp;
     if (typeof p.side === 'boolean') app.sidePref = p.side;
@@ -10449,6 +10450,7 @@ const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) { /* ignore
 Object.assign(app.opts, { offsetD: 5, offsetBoth: false, offsetChain: true, offsetBase: false, scaleFirst: true });
 app.readonly = false;
 app.showGrid = true;
+app.showPoints = true;
 app.showOrigin = false;
 app.selLayer = 0;
 app.showHelp = true;
@@ -11039,6 +11041,7 @@ function wireSnapButton() {
   $('gridLbl').addEventListener('click', (e) => { e.stopPropagation(); if ($('pop').hidden) openGridMenu($('gridLbl')); else hidePop(); });
 }
 function setShowGrid(v) { app.showGrid = !!v; $('btnGrid').setAttribute('aria-pressed', String(app.showGrid)); savePrefs(); renderPM(); requestRender(); }
+function setShowPoints(v) { app.showPoints = !!v; $('btnPoints').setAttribute('aria-pressed', String(app.showPoints)); savePrefs(); requestRender(); }
 function setShowHelp(v) {
   app.showHelp = !!v;
   document.body.classList.toggle('no-help', !app.showHelp);
@@ -11091,6 +11094,8 @@ function applyTheme(t, save) {
 function wireExtras() {
   $('btnGrid').addEventListener('click', () => setShowGrid(!app.showGrid));
   $('btnGrid').setAttribute('aria-pressed', String(app.showGrid));
+  $('btnPoints').addEventListener('click', () => setShowPoints(!app.showPoints));
+  $('btnPoints').setAttribute('aria-pressed', String(app.showPoints));
   setShowHelp(app.showHelp);
   $('btnFull').addEventListener('click', toggleFullscreen);
   document.addEventListener('fullscreenchange', syncFullscreen);
