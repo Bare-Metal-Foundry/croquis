@@ -34,6 +34,7 @@ Constrained 2D sketcher (SolidWorks-style relations and dimensions) that runs in
   - Serve the folder: `python3 -m http.server 8765 --bind 127.0.0.1` (run it in the background and stop it afterwards).
   - Open `http://localhost:8765/index.html` in a new tab, check with `window.Croquis` and screenshots, read the console for errors, then close the tab.
   - Test drawings stay in that origin's localStorage. Use a "New drawing" tab rather than changing the example.
+- If the Chrome extension is not connected, the Windows Chrome works headless from WSL (`chrome.exe --headless=new --user-data-dir=<new folder in the Windows temp> --virtual-time-budget=30000 --dump-dom` or `--screenshot`) on a small page that drives `index.html` in an iframe. In such a page, replace `requestAnimationFrame` by a timer before reading canvas pixels. Delete the folder afterwards.
 - The browser window is large (about 2880 CSS px wide); screenshot coordinates differ from client coordinates. Pick by what the screenshot shows.
 
 ## Workflow
