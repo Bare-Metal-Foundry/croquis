@@ -4571,16 +4571,25 @@ function linearFrame(c) {
   }
   const pl = c.type === 'pointLineDistance';
   const line = sk.get(pl ? c.refs[1] : c.refs[0]);
-  let P;
+  let P, segA = null;
   if (pl) P = sk.P(c.refs[0]);
-  else { const l2 = sk.get(c.refs[1]); const a2 = sk.P(l2.p1), b2 = sk.P(l2.p2); P = { x: (a2.x + b2.x) / 2, y: (a2.y + b2.y) / 2 }; }
+  else { const l2 = sk.get(c.refs[1]); const a2 = sk.P(l2.p1), b2 = sk.P(l2.p2); P = { x: (a2.x + b2.x) / 2, y: (a2.y + b2.y) / 2 }; segA = [a2, b2]; }
   const a = sk.P(line.p1), b = sk.P(line.p2);
   const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy || 1e-300, ln = Math.sqrt(L2);
   const t = ((P.x - a.x) * dx + (P.y - a.y) * dy) / L2;
   const F = { x: a.x + t * dx, y: a.y + t * dy };
   const d = hyp(F.x - P.x, F.y - P.y);
   const u = d > 1e-9 ? { x: (F.x - P.x) / d, y: (F.y - P.y) / d } : { x: -dy / ln, y: dx / ln };
-  return { A: P, B: F, u, n: { x: -u.y, y: u.x }, foot: { a, b, F, t } };
+  return { A: P, B: F, u, n: { x: -u.y, y: u.x }, segA, segB: [a, b] };
+}
+/* Where the extension line starts on a side that is a line (`seg`, its two
+   ends), for a dimension line at the height `o` along n from M: at the
+   nearer end, or nowhere (null) when the dimension line meets the line
+   itself. A and B of the frame are no help here: they are the middle of one
+   line and its foot on the other, which may be far from both ends. */
+function extFrom(seg, M, n, o) {
+  const [ha, hb] = seg.map((q) => (q.x - M.x) * n.x + (q.y - M.y) * n.y - o);
+  return ha * hb <= 0 ? null : Math.abs(ha) < Math.abs(hb) ? seg[0] : seg[1];
 }
 function angleGeom(c) {
   const sk = app.sk, d = c.data || {};
@@ -4664,10 +4673,11 @@ function drawLinearDim(R, c, text, col) {
   const pa = (A.x - M.x) * u.x + (A.y - M.y) * u.y, pb = (B.x - M.x) * u.x + (B.y - M.y) * u.y;
   const bx = M.x + n.x * o, by = M.y + n.y * o;
   const at = (s) => R.toS(bx + u.x * s, by + u.y * s);
-  const [sAx, sAy] = R.toS(A.x, A.y), [sBx, sBy] = R.toS(B.x, B.y);
   const [dAx, dAy] = at(pa), [dBx, dBy] = at(pb), [tx, ty] = at(t);
-  extLine(ctx, ...clearOfText(R, c, A, sAx, sAy, dAx, dAy), dAx, dAy);
-  extLine(ctx, ...clearOfText(R, c, B, sBx, sBy, dBx, dBy), dBx, dBy);
+  for (const [P, seg, dx, dy] of [[A, g.segA, dAx, dAy], [B, g.segB, dBx, dBy]]) {
+    const Q = seg ? extFrom(seg, M, n, o) : P;
+    if (Q) extLine(ctx, ...clearOfText(R, c, Q, ...R.toS(Q.x, Q.y), dx, dy), dx, dy);
+  }
   const [l0x, l0y] = at(Math.min(pa, pb, t)), [l1x, l1y] = at(Math.max(pa, pb, t));
   ctx.beginPath(); ctx.moveTo(l0x, l0y); ctx.lineTo(l1x, l1y); ctx.stroke();
   const sl = hyp(dBx - dAx, dBy - dAy);
@@ -4682,11 +4692,6 @@ function drawLinearDim(R, c, text, col) {
     ctx.moveTo(dAx - ux * 18, dAy - uy * 18); ctx.lineTo(dAx, dAy);
     ctx.moveTo(dBx, dBy); ctx.lineTo(dBx + ux * 18, dBy + uy * 18);
     ctx.stroke();
-  }
-  if (g.foot && (g.foot.t < 0 || g.foot.t > 1)) {
-    const E = g.foot.t < 0 ? g.foot.a : g.foot.b;
-    const [ex, ey] = R.toS(E.x, E.y), [fx, fy] = R.toS(g.foot.F.x, g.foot.F.y);
-    ctx.save(); ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(fx, fy); ctx.stroke(); ctx.restore();
   }
   return dimText(R, text, tx, ty, col, Math.atan2(dBy - dAy, dBx - dAx) || Math.atan2(-u.y, u.x));
 }
