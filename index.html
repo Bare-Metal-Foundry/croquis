@@ -1955,8 +1955,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   }
   /* Keeps a text and its points together: a held text goes where its points
      are, the points of any other go where the text is. */
-  function syncTexts(sk) {
-    let held = null;
+  function syncTexts(sk, held = null) {
     for (const n of sk.notes.values()) {
       const b = n.box;
       if (!b) continue;
@@ -2012,7 +2011,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     return true;
   }
 
-  function buildEquations(sk) {
+  function buildEquations(sk, held = heldTexts(sk)) {
     const out = [];
     for (const e of sk.ents.values()) {
       if (e.type !== 'arc') continue;
@@ -2021,7 +2020,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       q.f = (v) => hyp(v[A[0]] - v[C[0]], v[A[1]] - v[C[1]]) - hyp(v[B[0]] - v[C[0]], v[B[1]] - v[C[1]]);
       out.push(q);
     }
-    boxEquations(sk, heldTexts(sk), out);
+    boxEquations(sk, held, out);
     const topo = buildTopo(sk);
     for (const c of sk.cons.values()) {
       if (c.dim && c.driven) continue;
@@ -2055,13 +2054,13 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   /* Union-find over unknown parameters: equations that share unknowns
      form one cluster; clusters are solved independently. */
   function groupEquations(eqs, fixed, N) {
-    const parent = new Int32Array(N);
-    for (let i = 0; i < N; i++) parent[i] = i;
+    const parent = new Int32Array(N), held = new Uint8Array(N), seen = new Uint8Array(N);
+    for (let i = 0; i < N; i++) { parent[i] = i; if (fixed.has(i)) held[i] = 1; }
     const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
     for (const q of eqs) {
       let first = -1;
       for (const p of q.p) {
-        if (fixed.has(p)) continue;
+        if (held[p]) continue;
         if (first < 0) first = p; else { const a = find(first), b = find(p); if (a !== b) parent[a] = b; }
       }
     }
@@ -2069,36 +2068,67 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     const fixedOnly = [];
     for (const q of eqs) {
       let root = -1;
-      for (const p of q.p) if (!fixed.has(p)) { root = find(p); break; }
+      for (const p of q.p) if (!held[p]) { root = find(p); break; }
       if (root < 0) { fixedOnly.push(q); continue; }
       let g = byRoot.get(root);
-      if (!g) { g = { eqs: [], cols: new Set() }; byRoot.set(root, g); }
+      if (!g) { g = { eqs: [], cols: [] }; byRoot.set(root, g); }
       g.eqs.push(q);
-      for (const p of q.p) if (!fixed.has(p)) g.cols.add(p);
+      for (const p of q.p) if (!held[p] && !seen[p]) { seen[p] = 1; g.cols.push(p); }
     }
-    const clusters = [];
-    for (const g of byRoot.values()) clusters.push({ eqs: g.eqs, cols: [...g.cols] });
-    return { clusters, fixedOnly };
+    return { clusters: [...byRoot.values()], fixedOnly };
   }
 
-  function cholSolve(M, m, b, x) {
-    for (let j = 0; j < m; j++) {
-      const rj = j * m;
-      let s = M[rj + j];
-      for (let k = 0; k < j; k++) s -= M[rj + k] * M[rj + k];
-      if (!(s > 1e-300)) return false;
-      const dj = Math.sqrt(s);
-      M[rj + j] = dj;
-      for (let i = j + 1; i < m; i++) {
-        const ri = i * m;
-        let t = M[ri + j];
-        for (let k = 0; k < j; k++) t -= M[ri + k] * M[rj + k];
-        M[ri + j] = t / dj;
+  /* Cholesky factor L of a matrix with few entries per row, grown one row at
+     a time. An equation reads a few parameters and has nothing in common
+     with most others, so L is kept as lists of (row, value) per column and
+     the work follows the entries that are there. A new row is first written
+     in `x`, from its first entry on; sweep() then eliminates it. */
+  class Chol {
+    constructor() { this.n = 0; this.d = []; this.r = []; this.v = []; this.own = []; this.x = new Float64Array(64); this.ti = []; this.tv = []; this.k = 0; }
+    /* Room for one more row than now. */
+    room() { if (this.x.length <= this.n + 1) this.x = new Float64Array(2 * this.n + 64); return this.x; }
+    /* Solves L t = x and clears x. Returns the sum of the squares of t. */
+    sweep(lo) {
+      const { x, n, d, r, v, ti, tv } = this;
+      let k = 0, s = 0;
+      for (let i = lo; i < n; i++) {
+        const xi = x[i];
+        if (xi === 0) continue;
+        x[i] = 0;
+        const t = xi / d[i], R = r[i], V = v[i];
+        ti[k] = i; tv[k++] = t; s += t * t;
+        for (let p = 0; p < R.length; p++) x[R[p]] -= V[p] * t;
       }
+      this.k = k;
+      return s;
     }
-    for (let i = 0; i < m; i++) { let s = b[i]; const ri = i * m; for (let k = 0; k < i; k++) s -= M[ri + k] * x[k]; x[i] = s / M[ri + i]; }
-    for (let i = m - 1; i >= 0; i--) { let s = x[i]; for (let k = i + 1; k < m; k++) s -= M[k * m + i] * x[k]; x[i] = s / M[i * m + i]; }
-    return true;
+    /* Keeps the row just swept; `piv` is its diagonal less that sum. */
+    push(piv) {
+      const n = this.n++, own = this.ti.slice(0, this.k);
+      for (let p = 0; p < own.length; p++) { this.r[own[p]].push(n); this.v[own[p]].push(this.tv[p]); }
+      this.own[n] = own; this.d[n] = Math.sqrt(piv); this.r[n] = []; this.v[n] = [];
+    }
+    /* Back to the first m rows. */
+    cut(m) { while (this.n > m) for (const i of this.own[--this.n]) { this.r[i].pop(); this.v[i].pop(); } }
+    /* Solves L L^T y = b. */
+    solve(b, y) {
+      const { n, d, r, v } = this;
+      for (let i = 0; i < n; i++) y[i] = b[i];
+      for (let i = 0; i < n; i++) { const t = (y[i] /= d[i]), R = r[i], V = v[i]; if (t !== 0) for (let p = 0; p < R.length; p++) y[R[p]] -= V[p] * t; }
+      for (let i = n - 1; i >= 0; i--) { let t = y[i]; const R = r[i], V = v[i]; for (let p = 0; p < R.length; p++) t -= V[p] * y[R[p]]; y[i] = t / d[i]; }
+    }
+  }
+  /* Adds to x the dot products of a row (columns J, values V, weights w) with
+     the rows before row n; `by` lists the entries of each column, by row.
+     Returns the first row it meets. */
+  function rowDots(by, J, V, w, n, x) {
+    let lo = n;
+    for (let k = 0; k < J.length; k++) {
+      const { r, v } = by[J[k]], c = w ? V[k] * w[J[k]] : V[k];
+      for (let p = 0; p < r.length && r[p] < n; p++) x[r[p]] += c * v[p];
+      if (r.length && r[0] < lo) lo = r[0];
+    }
+    return lo;
   }
 
   /* Damped Newton with weighted minimum-norm steps:
@@ -2114,7 +2144,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     const vb = eqs.map((q) => new Float64Array(q.p.length));
     const g = new Float64Array(m);
     let err2 = 0, errMax = 0;
-    const evalAll = () => {
+    // Past `limit`, a step is refused whatever the other equations say.
+    const evalAll = (limit = Infinity) => {
       let s = 0, mx = 0;
       for (let i = 0; i < m; i++) {
         const q = eqs[i], v = vb[i];
@@ -2123,51 +2154,50 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         g[i] = r; s += r * r;
         const a = Math.abs(r);
         if (!(a <= mx)) mx = a;
+        if (s >= limit && mx >= tol) break;
       }
       err2 = Number.isFinite(s) ? s : Infinity;
       errMax = Number.isFinite(mx) ? mx : Infinity;
     };
     evalAll();
-    const rowsIdx = new Array(m), rowsVal = new Array(m);
-    const Jd = new Float64Array(m * n);
-    const A = new Float64Array(m * m), M = new Float64Array(m * m);
+    const rowsIdx = new Array(m), rowsVal = new Array(m), diag = new Float64Array(m);
+    const by = cols.map(() => ({ r: [], v: [] })), L = new Chol();
     const y = new Float64Array(m), delta = new Float64Array(n), X0 = new Float64Array(n);
     let lambda = 1e-10;
     for (let it = 0; it < maxIter; it++) {
       if (errMax < tol) return { ok: true, err: errMax, it };
-      Jd.fill(0);
+      for (const c of by) { c.r.length = 0; c.v.length = 0; }
+      let tr = 0;
       for (let i = 0; i < m; i++) {
-        const q = eqs[i], v = vb[i], L = loc[i];
+        const q = eqs[i], v = vb[i], at = loc[i];
         for (let k = 0; k < q.p.length; k++) v[k] = X[q.p[k]];
         const idx = [], val = [];
-        for (let k = 0; k < L.length; k++) {
-          const j = L[k];
+        let s = 0;
+        for (let k = 0; k < at.length; k++) {
+          const j = at[k];
           if (j < 0) continue;
           const x0 = v[k], h = 1e-7 * Math.max(1, Math.abs(x0));
           v[k] = x0 + h; const f1 = q.f(v);
           v[k] = x0 - h; const f2 = q.f(v);
           v[k] = x0;
           const dv = (f1 - f2) / (2 * h);
-          if (dv !== 0 && Number.isFinite(dv)) { idx.push(j); val.push(dv); Jd[i * n + j] = dv; }
+          if (dv !== 0 && Number.isFinite(dv)) { idx.push(j); val.push(dv); by[j].r.push(i); by[j].v.push(dv); s += dv * w[j] * dv; }
         }
-        rowsIdx[i] = idx; rowsVal[i] = val;
-      }
-      let tr = 0;
-      for (let i = 0; i < m; i++) {
-        const I = rowsIdx[i], V = rowsVal[i];
-        for (let j = 0; j <= i; j++) {
-          let s = 0; const off = j * n;
-          for (let k = 0; k < I.length; k++) s += V[k] * w[I[k]] * Jd[off + I[k]];
-          A[i * m + j] = s; A[j * m + i] = s;
-        }
-        tr += A[i * m + i];
+        rowsIdx[i] = idx; rowsVal[i] = val; diag[i] = s;
+        tr += s;
       }
       tr = tr / Math.max(m, 1) + 1e-30;
       let accepted = false;
       for (let attempt = 0; attempt < 7 && !accepted; attempt++) {
-        M.set(A);
-        for (let i = 0; i < m; i++) M[i * m + i] += lambda * tr;
-        if (!cholSolve(M, m, g, y)) { lambda = Math.max(lambda * 100, 1e-8); continue; }
+        // J W J^T + lambda I, row by row.
+        L.cut(0);
+        for (let i = 0; i < m; i++) {
+          const x = L.room(), piv = diag[i] + lambda * tr - L.sweep(rowDots(by, rowsIdx[i], rowsVal[i], w, i, x));
+          if (!(piv > 1e-300)) break;
+          L.push(piv);
+        }
+        if (L.n < m) { lambda = Math.max(lambda * 100, 1e-8); continue; }
+        L.solve(g, y);
         delta.fill(0);
         for (let i = 0; i < m; i++) {
           const I = rowsIdx[i], V = rowsVal[i], yi = y[i];
@@ -2178,7 +2208,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         let alpha = 1;
         for (let ls = 0; ls < 7; ls++) {
           for (let j = 0; j < n; j++) X[cols[j]] = X0[j] + alpha * delta[j];
-          evalAll();
+          evalAll(e0);
           if (err2 < e0 * (1 - 1e-4 * alpha) || errMax < tol) { accepted = true; break; }
           alpha *= 0.5;
         }
@@ -2195,21 +2225,27 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     return { ok: errMax < tol, err: errMax, it: maxIter };
   }
 
+  /* What solve() reads besides the positions; the same for several solves in
+     a row as long as no relation, dimension or text changes. */
+  function system(sk) { const held = heldTexts(sk); return { held, eqs: buildEquations(sk, held) }; }
+  /* opt.sys: a system() made before. opt.trial: the caller puts everything
+     back if it fails, so the texts are not tried when the geometry alone has
+     no solution: more equations cannot give it one. */
   function solve(sk, opt = {}) {
-    const eqs = buildEquations(sk);
+    const { held, eqs } = opt.sys || system(sk);
     const fixed = opt.fixed || fixedParams(sk);
-    const held = heldTexts(sk);
     let r = null;
     if (held.size) {
       // The geometry first, then the texts around it.
       const X0 = sk.X.slice(), only = textParams(sk, held), onText = (q) => q.p.some((p) => only.has(p));
       r = solveEqs(sk, eqs.filter((q) => !onText(q)), fixed, opt);
+      if (!r.ok && opt.trial) return r;
       const t = r.ok ? solveEqs(sk, eqs.filter(onText), { has: (p) => fixed.has(p) || !only.has(p) }, { tol: opt.tol, maxIter: opt.maxIter }) : r;
       if (t.ok) r.err = Math.max(r.err, t.err);
       else { for (let i = 0; i < X0.length; i++) sk.X[i] = X0[i]; r = null; }
     }
     if (!r) r = solveEqs(sk, eqs, fixed, opt);
-    syncTexts(sk);
+    syncTexts(sk, held);
     return r;
   }
   function solveEqs(sk, eqs, fixed, opt) {
@@ -2298,6 +2334,102 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     return { Q, dep };
   }
 
+  /* The same answer, much faster on a large sketch. Rows are taken in order
+     and each is compared with those kept before it through the Cholesky
+     factor of their dot products: the pivot of a row is the square of its
+     distance to the span of the others. A square keeps half the digits only,
+     so a pivot that is neither clearly zero nor clearly not is not trusted:
+     the distance itself is then measured (far). Should that fail too,
+     orthoRows decides (`sure` is false). */
+  class Span {
+    constructor(X, cols) {
+      this.X = X; this.cols = cols; this.all = []; this.sure = true; this.low = false; this.L = new Chol(); this.rows = new Map(); this.kept = [];
+      this.at = new Map(); cols.forEach((p, j) => this.at.set(p, j));
+      this.by = cols.map(() => ({ r: [], v: [] }));
+    }
+    /* The derivatives of an equation, scaled to a length of 1; null if none. */
+    row(q) {
+      let o = this.rows.get(q);
+      if (o !== undefined) return o;
+      const { X, at } = this, v = new Float64Array(q.p.length), J = [], V = [];
+      let s = 0;
+      for (let k = 0; k < v.length; k++) v[k] = X[q.p[k]];
+      for (let k = 0; k < v.length; k++) {
+        const j = at.get(q.p[k]);
+        if (j === undefined) continue;
+        const x0 = v[k], h = 1e-7 * Math.max(1, Math.abs(x0));
+        v[k] = x0 + h; const f1 = q.f(v);
+        v[k] = x0 - h; const f2 = q.f(v);
+        v[k] = x0;
+        const dv = (f1 - f2) / (2 * h);
+        if (dv !== 0 && Number.isFinite(dv)) { J.push(j); V.push(dv); s += dv * dv; }
+      }
+      s = Math.sqrt(s);
+      if (s > 1e-12) { for (let k = 0; k < V.length; k++) V[k] /= s; o = { J, V }; } else o = null;
+      this.rows.set(q, o);
+      return o;
+    }
+    /* Adds equations in order. Returns those that only repeat earlier ones. */
+    add(eqs) {
+      const { L, by, kept } = this, dep = [];
+      for (const q of eqs) this.all.push(q);
+      for (const q of eqs) {
+        if (!this.sure) break;
+        const o = this.row(q);
+        if (!o) { dep.push(q); continue; }
+        let piv = 1 - L.sweep(rowDots(by, o.J, o.V, null, L.n, L.room()));
+        if (!(piv > 1e-8)) {
+          // After a small pivot, the next ones are less exact too.
+          const d = Math.abs(piv) < 1e-13 && !this.low ? 0 : this.far(o.J, o.V);
+          if (d < 1e-6) { dep.push(q); continue; }
+          if (!(d >= 1e-6)) { this.sure = false; break; }
+          piv = d * d; this.low = true;
+        }
+        for (let k = 0; k < o.J.length; k++) { by[o.J[k]].r.push(L.n); by[o.J[k]].v.push(o.V[k]); }
+        L.push(piv); kept.push(o);
+      }
+      if (this.sure) return dep;
+      const slow = new Set(orthoRows(this.X, this.all, this.cols).dep);
+      return eqs.filter((q) => slow.has(q));
+    }
+    /* Distance of a vector (entries V in columns J) to the span of the rows
+       kept: its projection is taken away again until nothing changes. NaN
+       when it does not settle. */
+    far(J, V) {
+      const { L, kept } = this, r = new Float64Array(this.cols.length), b = new Float64Array(L.n), y = new Float64Array(L.n);
+      for (let k = 0; k < J.length; k++) r[J[k]] = V[k];
+      for (let pass = 0, last = 1; pass < 8; pass++) {
+        kept.forEach((o, i) => { let t = 0; for (let k = 0; k < o.J.length; k++) t += o.V[k] * r[o.J[k]]; b[i] = t; });
+        L.solve(b, y);
+        kept.forEach((o, i) => { if (y[i] !== 0) for (let k = 0; k < o.J.length; k++) r[o.J[k]] -= y[i] * o.V[k]; });
+        const d = vnorm(r);
+        if (pass && (d < 1e-8 || Math.abs(d - last) < 1e-4 * d)) return d;
+        last = d;
+      }
+      return NaN;
+    }
+    mark() { return { n: this.L.n, all: this.all.length, sure: this.sure, low: this.low }; }
+    back(m) {
+      this.L.cut(m.n); this.all.length = m.all; this.sure = m.sure; this.low = m.low;
+      while (this.kept.length > m.n) for (const j of this.kept.pop().J) { this.by[j].r.pop(); this.by[j].v.pop(); }
+    }
+    /* The parameters that the equations leave no freedom at all. */
+    pinned() {
+      const { L, by, cols } = this, out = [];
+      for (let j = 0; this.sure && j < cols.length; j++) {
+        const { r, v } = by[j], x = L.room();
+        if (!r.length) continue;
+        for (let p = 0; p < r.length; p++) x[r[p]] = v[p];
+        let free = 1 - L.sweep(r[0]);
+        if (!(free > 1e-5) && !(Math.abs(free) < 1e-9)) free = this.far([j], [1]) ** 2;
+        if (free < 1e-7) out.push(cols[j]); else if (!(free >= 1e-7)) this.sure = false;
+      }
+      if (this.sure) return out;
+      const { Q } = orthoRows(this.X, this.all, cols);
+      return cols.filter((p, j) => { let s = 0; for (const b of Q) s += b[j] * b[j]; return s > 1 - 1e-7; });
+    }
+  }
+
   function analyze(sk) {
     const eqs = buildEquations(sk);
     const fixed = fixedParams(sk);
@@ -2317,17 +2449,12 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     const held = heldTexts(sk), tp = held.size ? textParams(sk, held) : null;
     let rank = 0;
     for (const cl of clusters) {
-      const { Q, dep } = orthoRows(X, cl.eqs, cl.cols);
+      const span = new Span(X, cl.cols), dep = span.add(cl.eqs);
       for (const q of dep) mark(q);
-      rank += Q.length;
+      rank += cl.eqs.length - dep.length;
       const tc = tp ? cl.cols.filter((p) => tp.has(p)) : [];
-      if (tc.length) rank -= orthoRows(X, cl.eqs.filter((q) => q.p.some((p) => tp.has(p))), tc).Q.length;
-      const n = cl.cols.length;
-      for (let j = 0; j < n; j++) {
-        let s = 0;
-        for (const b of Q) s += b[j] * b[j];
-        if (s > 1 - 1e-7) determined.add(cl.cols[j]);
-      }
+      if (tc.length) { const te = cl.eqs.filter((q) => q.p.some((p) => tp.has(p))); rank -= te.length - new Span(X, tc).add(te).length; }
+      for (const p of span.pinned()) determined.add(p);
     }
     // The points of a text that nothing uses follow its middle.
     for (const n of held.keys()) {
@@ -2363,9 +2490,9 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     if (fixedOnly.some((q) => q.cid === cid)) return true;
     for (const cl of clusters) {
       if (!cl.eqs.some((q) => q.cid === cid)) continue;
-      const ordered = cl.eqs.filter((q) => q.cid !== cid).concat(cl.eqs.filter((q) => q.cid === cid));
-      const { dep } = orthoRows(sk.X, ordered, cl.cols);
-      if (dep.some((q) => q.cid === cid)) return true;
+      const span = new Span(sk.X, cl.cols);
+      span.add(cl.eqs.filter((q) => q.cid !== cid));
+      if (span.add(cl.eqs.filter((q) => q.cid === cid)).length) return true;
     }
     return false;
   }
@@ -2397,13 +2524,16 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     const eqs = buildEquations(sk);
     const { clusters, fixedOnly } = groupEquations(eqs, fixedParams(sk), sk.X.length);
     if (fixedOnly.some((q) => q.cid === cid)) return null;
-    const sets = clusters.filter((cl) => cl.eqs.some((q) => q.cid === cid)).map((cl) => ({
-      cols: cl.cols, mine: cl.eqs.filter((q) => q.cid === cid),
-      rest: cl.eqs.filter((q) => q.cid !== cid && !order.has(q.cid)), theirs: cl.eqs.filter((q) => order.has(q.cid)),
-    }));
+    // What is neither `cid` nor a candidate comes first in every test below.
+    const sets = clusters.filter((cl) => cl.eqs.some((q) => q.cid === cid)).map((cl) => {
+      const span = new Span(sk.X, cl.cols);
+      span.add(cl.eqs.filter((q) => q.cid !== cid && !order.has(q.cid)));
+      return { span, rest: span.mark(), mine: cl.eqs.filter((q) => q.cid === cid), theirs: cl.eqs.filter((q) => order.has(q.cid)) };
+    });
+    const after = (s, eqs) => { s.span.back(s.rest); return s.span.add(eqs); };
     // A relation that adds nothing at all, coming after everything that is
     // already there, is refused, not swapped for its twin.
-    if (!sets.some((s) => orthoRows(sk.X, s.rest.concat(s.theirs, s.mine), s.cols).dep.filter((q) => q.cid === cid).length < s.mine.length)) return null;
+    if (!sets.some((s) => after(s, s.theirs.concat(s.mine)).filter((q) => q.cid === cid).length < s.mine.length)) return null;
     // A relation goes whole: every one of its equations must be redundant.
     // One that would go only in part (another Collinear) is put before the
     // others, and the search starts again: one of them goes instead.
@@ -2411,11 +2541,11 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       const dep = new Set(), drop = new Set();
       for (const s of sets) {
         const theirs = s.theirs.sort((a, b) => order.get(a.cid) - order.get(b.cid));
-        const r = orthoRows(sk.X, s.rest.concat(s.mine, theirs), s.cols);
-        if (r.dep.some((q) => q.cid === cid)) return null;
+        const again = after(s, s.mine.concat(theirs));
+        if (again.some((q) => q.cid === cid)) return null;
         // Relations that already repeated others before `cid` came are not its doing.
-        const was = new Set(orthoRows(sk.X, s.rest.concat(theirs), s.cols).dep);
-        for (const q of r.dep) { dep.add(q); if (order.has(q.cid) && !was.has(q)) drop.add(q.cid); }
+        const was = new Set(after(s, theirs));
+        for (const q of again) { dep.add(q); if (order.has(q.cid) && !was.has(q)) drop.add(q.cid); }
       }
       if (!drop.size) return null;
       const part = [...drop].filter((id) => eqs.some((q) => q.cid === id && !dep.has(q)));
@@ -2437,7 +2567,10 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       const all = addRel(sk, 'collinear', [a, b], { force: true }), eqs = buildEquations(sk);
       const same = groupEquations(eqs, fixedParams(sk), sk.X.length).clusters.every((cl) => {
         const mine = cl.eqs.filter((q) => q.cid === all);
-        return !mine.length || orthoRows(sk.X, cl.eqs.filter((q) => q.cid !== all).concat(mine), cl.cols).dep.filter((q) => q.cid === all).length === mine.length;
+        if (!mine.length) return true;
+        const span = new Span(sk.X, cl.cols);
+        span.add(cl.eqs.filter((q) => q.cid !== all));
+        return span.add(mine).length === mine.length;
       });
       sk.cons.delete(all);
       if (same) return id;
@@ -3149,14 +3282,14 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     // Stage 1: hold the dragged parameters exactly at the cursor.
     const hard = new Set(fixed);
     for (const p of focus) hard.add(p);
-    const r = solve(sk, { fixed: hard, focus, tol: 1e-8, maxIter: 25 });
+    const sys = system(sk), r = solve(sk, { fixed: hard, focus, tol: 1e-8, maxIter: 25, sys, trial: true });
     if (r.ok && !collapsed(sk, degen)) return r;
     // Stage 2: the cursor is out of reach; follow it as closely as allowed.
     for (let i = 0; i < X0.length; i++) sk.X[i] = X0[i];
     for (const [p, v] of targets) if (focus.has(p)) sk.X[p] = v;
     const W = new Map();
     for (const p of keepParams || focus) W.set(p, 0.01);
-    const r2 = solve(sk, { weights: W, focus, tol: 1e-8, maxIter: 40 });
+    const r2 = solve(sk, { weights: W, focus, tol: 1e-8, maxIter: 40, sys });
     if (r2.ok && collapsed(sk, degen)) return { ok: false, err: 0 };
     return r2;
   }
@@ -3174,16 +3307,16 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     const own = new Map();
     bodies.forEach((b, i) => { for (const p of b) { own.set(p.x, { t: N + 2 * i, v: p.x0 }); own.set(p.y, { t: N + 2 * i + 1, v: p.y0 }); } });
     const hard = new Set([...fixed, ...hold, ...own.keys()]), back = () => { for (let i = 0; i < N; i++) sk.X[i] = X0[i]; };
-    const o = { fixed: hard, focus: new Set([...own.keys(), ...hold]), tol: 1e-8, maxIter: 25 };
+    const sys = system(sk), o = { fixed: hard, focus: new Set([...own.keys(), ...hold]), tol: 1e-8, maxIter: 25, sys, trial: true };
     if (![...own.keys()].some((p) => fixed.has(p))) {
       for (const b of bodies) for (const p of b) { sk.X[p.x] = p.x0 + dx; sk.X[p.y] = p.y0 + dy; }
       if (solve(sk, o).ok && !collapsed(sk, degen)) return { ok: true, shift: bodies.map(() => ({ x: dx, y: dy })) };
       back();
     }
     // The shifts become the unknowns, in place of the points of the bodies.
-    const still = new Set([...fixed, ...hold]), W = new Map(), texts = textParams(sk, heldTexts(sk));
+    const still = new Set([...fixed, ...hold]), W = new Map(), texts = textParams(sk, sys.held);
     for (const [p, u] of own) { if (fixed.has(p)) still.add(u.t); W.set(u.t, 0.01); }
-    const eqs = buildEquations(sk);
+    const eqs = sys.eqs;
     // As in solve(): without the texts first, then with them.
     for (const all of texts.size ? [false, true] : [true]) {
       const X = X0.concat(bodies.flatMap((_, i) => [still.has(N + 2 * i) ? 0 : dx, still.has(N + 2 * i + 1) ? 0 : dy])), list = [];
@@ -10609,9 +10742,14 @@ async function closeTab(id) {
   saveTabIndex();
   renderTabs();
 }
+let tabsShown = null;
 function renderTabs() {
   const bar = $('docTabs');
   if (!bar || app.readonly) return;
+  // Called after every change of the drawing, which seldom changes the bar.
+  const shown = [tabs.active, ...tabs.list.flatMap((t) => { const d = t.id === tabs.active ? app.doc : t.doc; return d ? [t, d.name, !!(d.dirty && !d.example)] : [t]; })];
+  if (tabsShown && shown.length === tabsShown.length && shown.every((v, i) => v === tabsShown[i])) return;
+  tabsShown = shown;
   const items = tabs.list.map((t) => {
     const doc = t.id === tabs.active ? app.doc : t.doc;
     if (!doc) return null;
