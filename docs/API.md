@@ -118,6 +118,7 @@ Optional `style` on any entity: `color` (`ink grey red orange amber green teal c
 | `coincident` | two points |
 | `on` | point + line, circle or arc |
 | `midpoint` | point + line |
+| `centered` | two parallel lines: their middles are kept square to each other. Add `parallel` as well if nothing else keeps them parallel |
 | `symmetric` | two entities of the same kind + the axis line |
 | `intersection` | point + two lines |
 | `fix` | one entity |

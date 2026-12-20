@@ -73,7 +73,7 @@ export function load() {
 /* Building a sketch from a description                                */
 /* ------------------------------------------------------------------ */
 const REL_ALIASES = {
-  horizontal: 'horizontal', vertical: 'vertical', parallel: 'parallel', perpendicular: 'perpendicular', collinear: 'collinear',
+  horizontal: 'horizontal', vertical: 'vertical', parallel: 'parallel', perpendicular: 'perpendicular', collinear: 'collinear', centered: 'centered',
   equal: 'equal', tangent: 'tangent', concentric: 'concentric', coradial: 'coradial', coincident: 'coincident', merge: 'coincident',
   on: 'on', pointon: 'on', midpoint: 'midpoint', symmetric: 'symmetric', intersection: 'intersection', fix: 'fix', fixed: 'fix',
 };
@@ -434,10 +434,10 @@ Description (JSON; lengths in "units", angles in degrees)
   Colors: ink grey red orange amber green teal cyan blue violet magenta brown, or #rrggbb.
 
   "relations": [ {"type":"horizontal|vertical|parallel|perpendicular|collinear|equal|tangent|
-                  concentric|coradial|coincident|on|midpoint|symmetric|intersection|fix",
+                  concentric|coradial|coincident|on|midpoint|centered|symmetric|intersection|fix",
                   "refs":[...]} ],
       coincident: two points · on: point + line/circle/arc · midpoint: point + line ·
-      symmetric: a, b, axis line · intersection: point, line, line · fix: one entity
+      centered: two parallel lines, middle to middle · symmetric: a, b, axis line · intersection: point, line, line · fix: one entity
   "dimensions": [ {"type":"length|distance|horizontal|vertical|radius|diameter|angle",
                    "refs":[...], "value":80, "driven":false, "side":"above", "offset":10} ],
       side: above|below|left|right puts the text on that side, "offset" mm away (default 10).

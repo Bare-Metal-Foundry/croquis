@@ -33,6 +33,7 @@ npx github:Bare-Metal-Foundry/croquis build spec.json --svg figure.svg --pdf fig
 - **Fills**: give a circle or any closed outline a fill colour and transparency (select one edge, pick a colour under *Line format*). Fill a hole with the same colour to cut it out of the shape around it.
 
 **Constrain**
+- **Centered**: select two parallel lines to centre one on the other: their middles stay aligned, whatever their lengths. The first one selected stays where it is; the second slides over with its whole shape. *Parallel* is added too if nothing else keeps them parallel.
 - Smart Dimension: lengths, distances, angles, radii and diameters. Double-click a dimension to type a new value.
 - Equations and global variables: type `=D1/2` or `=thickness*2 + 1` in any dimension. Units (`mm`, `cm`, `m`, `in`, `deg`) and functions (`sin`, `sqrt`, `min`…) work.
 - Link Values: several dimensions share one value.
