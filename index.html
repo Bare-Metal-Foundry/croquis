@@ -636,6 +636,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     <symbol id="r-symmetric" viewBox="0 0 16 16"><path d="M8 2.5v11" stroke-dasharray="1.6 1.4"/><circle cx="4" cy="8" r="1.5" fill="currentColor"/><circle cx="12" cy="8" r="1.5" fill="currentColor"/></symbol>
     <symbol id="r-intersection" viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/></symbol>
     <symbol id="r-collinear" viewBox="0 0 16 16"><path d="M2 10L6.6 7.8M9.4 6.4L14 4.2"/></symbol>
+    <symbol id="r-centered" viewBox="0 0 16 16"><path d="M2.5 4.5h11M5 11.5h6"/><path d="M8 1.8v12.4" stroke-dasharray="1.6 1.4"/></symbol>
     <symbol id="r-polygon" viewBox="0 0 16 16"><path d="M8 3l4.3 2.5v5L8 13l-4.3-2.5v-5z"/></symbol>
     <symbol id="r-equalSweep" viewBox="0 0 16 16"><path d="M3 11a5 5 0 0 1 10 0"/><path d="M5 13h6"/></symbol>
     <symbol id="i-text" viewBox="0 0 24 24"><path d="M5.5 5.5h13M12 5.5v13M9.5 18.5h5"/></symbol>
@@ -948,6 +949,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     parallel: { name: 'Parallel', glyph: 'parallel' },
     perpendicular: { name: 'Perpendicular', glyph: 'perpendicular' },
     collinear: { name: 'Collinear', glyph: 'collinear' },
+    centered: { name: 'Centered', glyph: 'centered' },
     equal: { name: 'Equal', glyph: 'equal' },
     tangent: { name: 'Tangent', glyph: 'tangent' },
     concentric: { name: 'Concentric', glyph: 'concentric' },
@@ -1768,6 +1770,15 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         break;
       }
       case 'collinear': onLine(E(R[1].p1), R[0]); onLine(E(R[1].p2), R[0]); break;
+      // Two parallel lines, the middle of one square to the middle of the other.
+      case 'centered': {
+        const q = mk(); const A = slotLine(q, sk, R[0]), B = slotLine(q, sk, R[1]);
+        q.f = (v) => {
+          const ux = v[A[2]] - v[A[0]], uy = v[A[3]] - v[A[1]];
+          return 0.5 * (ux * (v[B[0]] + v[B[2]] - v[A[0]] - v[A[2]]) + uy * (v[B[1]] + v[B[3]] - v[A[1]] - v[A[3]])) / (hyp(ux, uy) || 1e-12);
+        };
+        break;
+      }
       case 'equal': {
         if (R[0].type === 'line') { const q = mk(); const A = slotLine(q, sk, R[0]), B = slotLine(q, sk, R[1]); q.f = (v) => lenV(v, A) - lenV(v, B); }
         else eqRad(R[0], R[1]);
@@ -3196,7 +3207,9 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   }
 
   /* Which relations make sense for a selection (SolidWorks rules). Each
-     entry lists the constraints to add. */
+     entry lists the constraints to add; one marked true comes along only if
+     it is not implied yet (Parallel with Centered: the solver could
+     otherwise turn the lines to centre them). */
   function availableRelations(sk, ids) {
     const ents = ids.map((id) => sk.get(id)).filter(Boolean);
     const pts = ents.filter((e) => e.type === 'point');
@@ -3221,6 +3234,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       add('parallel', rest.map((l) => ['parallel', [l0.id, l.id]]));
       if (lines.length === 2) add('perpendicular', [['perpendicular', [l0.id, rest[0].id]]]);
       add('collinear', rest.map((l) => ['collinear', [l0.id, l.id]]));
+      const u = lineDir(sk, l0), par = (l) => { const w = lineDir(sk, l); return Math.abs(u.x * w.y - u.y * w.x) <= Math.sin(0.5 * DEG) * hyp(u.x, u.y) * hyp(w.x, w.y); };
+      if (rest.every(par)) add('centered', rest.flatMap((l) => [['parallel', [l0.id, l.id], true], ['centered', [l0.id, l.id]]]));
       add('equal', rest.map((l) => ['equal', [l0.id, l.id]]));
     }
     if (n === 2 && pts.length === 1 && lines.length === 1) {
@@ -4851,6 +4866,7 @@ function glyphSymbol(ctx, kind) {
     case 'symmetric': ctx.setLineDash([1.5, 1.4]); L([0, -5, 0, 5]); ctx.setLineDash([]); O(-3.6, 0, 1.4, true); O(3.6, 0, 1.4, true); break;
     case 'intersection': L([-3.6, -3.6, 3.6, 3.6]); L([-3.6, 3.6, 3.6, -3.6]); break;
     case 'collinear': L([-5.5, 2.5, -1.2, 0.5]); L([1.2, -0.5, 5.5, -2.5]); break;
+    case 'centered': L([-5, -3, 5, -3]); L([-2.7, 3, 2.7, 3]); ctx.setLineDash([1.5, 1.4]); L([0, -5.5, 0, 5.5]); ctx.setLineDash([]); break;
     case 'polygon':
       ctx.beginPath();
       for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + Math.PI / 6, px = 4.6 * Math.cos(a), py = 4.6 * Math.sin(a); if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
@@ -5998,6 +6014,11 @@ function dragSet(keys) {
   }
   return { ents, notes, pics, body, bodies: [...new Set(body.values())], hold, count: ents.size + notes.size + pics.length };
 }
+/* The bodies of a drag set, as K.moveBodies takes them. */
+function dragBodies(S) {
+  const sk = app.sk;
+  return S.bodies.map((b) => [...b].map((id) => { const e = sk.get(id); return { x: e.x, y: e.y, x0: sk.X[e.x], y0: sk.X[e.y] }; }));
+}
 /* The body of the drag set that holds entity `id`, if any. */
 function bodyOf(S, id) {
   const e = app.sk.get(id);
@@ -6019,7 +6040,7 @@ function selDragOf(hit, gi) {
 }
 function startSelDrag(g, S) {
   const sk = app.sk, before = snapshot(), tied = K.heldTexts(sk);
-  let bodies = S.bodies.map((b) => [...b].map((id) => { const e = sk.get(id); return { x: e.x, y: e.y, x0: sk.X[e.x], y0: sk.X[e.y] }; }));
+  let bodies = dragBodies(S);
   if (bodies.length) {
     // Geometry that can shift neither way (the links of a mechanism) is dragged by the part under the pointer.
     const X0 = sk.X.slice(), t = 12 / app.V.s;
@@ -6387,16 +6408,42 @@ function relLabel(key) {
   if (key === 'pointOnLine' || key === 'pointOnCircle') return 'Coincident';
   return (K.REL_INFO[key] && K.REL_INFO[key].name) || key;
 }
+/* Before Centered on lines a and b: the shape of b (all that is merged with
+   it) slides along a until the two middles face each other, so that a stays
+   where it is and nothing turns or stretches; or the shape of a, if that of
+   b cannot move. When neither can, the solver finds its own way. */
+function slideToCentre(a, b) {
+  const sk = app.sk;
+  const shape = (id) => {
+    const ids = new Set([id]);
+    for (const x of ids) for (const p of sk.ownedPoints(x)) for (const q of coincidentGroup(p)) if (!sk.textOf(q)) ids.add(sk.topOf(q));
+    return ids;
+  };
+  for (const [still, go] of [[a, b], [b, a]]) {
+    const ids = shape(go);
+    if (ids.has(still)) return;
+    const u = K.lineDir(sk, sk.get(still)), m = lineMid(still), n = lineMid(go);
+    const t = ((m.x - n.x) * u.x + (m.y - n.y) * u.y) / (u.x * u.x + u.y * u.y || 1), dx = t * u.x, dy = t * u.y;
+    if (hyp(dx, dy) < 1e-9) return;
+    const S = dragSet([...ids].map(keyE)), X0 = sk.X.slice();
+    const r = K.moveBodies(sk, dragBodies(S), [...S.hold, ...sk.paramsOf(still)], dx, dy);
+    if (r.ok && r.shift.every((v) => hyp(v.x - dx, v.y - dy) < 1e-6)) return;
+    for (let i = 0; i < X0.length; i++) sk.X[i] = X0[i];
+    K.syncTexts(sk);
+  }
+}
 function applyRelations(entry) {
   const sk = app.sk, before = snapshot();
   const keep = selEnts().slice(0, 1);
   let added = 0, redundant = 0, failed = null;
   const replaced = [];
-  let as = null;
-  for (const [type, refs] of entry.cons) {
+  let as = null, also = null;
+  for (const [type, refs, extra] of entry.cons) {
+    if (type === 'centered') slideToCentre(...refs);
     // A relation that is only partly implied replaces the ones it makes redundant.
     const r = K.addRelation(sk, type, refs, { keep, replace: true });
-    if (r.status === 'ok') { added++; as = as || r.as; replaced.push(...r.replaced || []); }
+    if (extra && r.status !== 'failed') { if (r.status === 'ok') also = type; }
+    else if (r.status === 'ok') { added++; as = as || r.as; replaced.push(...r.replaced || []); }
     else if (r.status === 'redundant') redundant++;
     else { failed = r; break; }
   }
@@ -6405,13 +6452,14 @@ function applyRelations(entry) {
     toast(failed.collapse ? 'This relation would shrink an entity to zero size, so it was not added.' : 'This relation conflicts with the existing relations and dimensions.', 'err');
     return;
   }
-  if (!added) { refresh(); toast('This would over-define the sketch: existing relations and dimensions already control this geometry.', 'err'); return; }
+  if (!added) { if (also) restoreSnap(before); refresh(); toast('This would over-define the sketch: existing relations and dimensions already control this geometry.', 'err'); return; }
   commit(before);
   const msgs = [];
   if (replaced.length) {
     const list = replaced.map((c) => relLabel(c.type) + ' (' + c.refs.map((r) => sk.nameOf(r)).join(', ') + ')').join(', ');
     msgs.push(list + (replaced.length === 1 ? ' was' : ' were') + ' removed: ' + relLabel(entry.cons[0][0]) + ' now implies ' + (replaced.length === 1 ? 'it.' : 'them.'));
   }
+  if (also) msgs.push(relLabel(also) + ' was added too, so that the lines stay ' + relLabel(also).toLowerCase() + '.');
   if (as) msgs.push('Added as ' + relLabel(as) + ': existing relations already give the rest of ' + relLabel(entry.cons[0][0]) + '.');
   if (redundant) msgs.push(redundant + ' of ' + (added + redundant) + ' skipped: existing relations already control them.');
   if (msgs.length) toast(msgs.join(' '));
@@ -7463,7 +7511,7 @@ function showCtx(ev) {
     if (linked.length) items.push([linked.length === 1 && !K.singleName(sk.cons.get(linked[0]).expr) ? 'Remove equation' : 'Unlink', () => unlinkDimsUI(linked)]);
     if (ents.length) {
       if (items.length) items.push('-');
-      for (const a of K.availableRelations(sk, ents).slice(0, 7)) items.push([relLabel(a.key), () => applyRelations(a)]);
+      for (const a of K.availableRelations(sk, ents).slice(0, 8)) items.push([relLabel(a.key), () => applyRelations(a)]);
       items.push('-');
       items.push(['Construction geometry', toggleConstruction]);
     }
