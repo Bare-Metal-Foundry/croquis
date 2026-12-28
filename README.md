@@ -38,7 +38,7 @@ npx github:Bare-Metal-Foundry/croquis build spec.json --svg figure.svg --pdf fig
 
 **Constrain**
 - **Centered**: select two parallel lines to centre one on the other: their middles stay aligned, whatever their lengths. The first one selected stays where it is; the second slides over with its whole shape. *Parallel* is added too if nothing else keeps them parallel.
-- Smart Dimension: lengths, distances, angles, radii and diameters. Double-click a dimension to type a new value.
+- Smart Dimension: lengths, distances, angles, radii and diameters. Press `D`, then pick one or two entities; or select them first, then press `D` or pick its icon above the relations that come up. Double-click a dimension to type a new value.
 - Equations and global variables: type `=D1/2` or `=thickness*2 + 1` in any dimension. Units (`mm`, `cm`, `m`, `in`, `deg`) and functions (`sin`, `sqrt`, `min`…) work.
 - Link Values: several dimensions share one value.
 
