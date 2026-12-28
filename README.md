@@ -49,6 +49,7 @@ npx github:Bare-Metal-Foundry/croquis build spec.json --svg figure.svg --pdf fig
 **Annotate** — text notes with leaders, forces, torques, distributed loads, supports (fixed, pinned, roller), springs, dampers, coordinate frames and centers of mass. Notes stay attached to the geometry and live on layers you can hide and lock.
 - **Text size** is set in the units of the drawing, so a text keeps its proportion to the geometry at any zoom and in every export.
 - **Text points**: the four corners and the middle of a text are points. Drag one onto a point or a line to tie the text there, or use it in relations and dimensions like any other point. The text moves to satisfy them; the geometry stays where it is.
+- **Text sides**: the four sides of the box around a text are lines you can select too. Put one in line with a line or with the side of another text (*Collinear*), centre it on a line, put a point on it or at its middle, or measure from it. Lines you draw also snap to them.
 
 **Drawing sheets** (optional, for when a framed print is needed) — A4, A3, A2, A1, A0, US Letter and Tabloid, landscape or portrait, at a standard scale (50:1 to 1:1000, or custom). The sheet has an ISO 5457 frame with grid reference zones and centering marks, and an ISO 7200-style title block: company, title, subtitle, drawing number, revision, date, drawn / checked / approved by, material, general tolerances, sheet number, scale, size and the first- or third-angle projection symbol. *Fit drawing* picks the largest standard scale that fits.
 

@@ -998,6 +998,19 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   const BOX_ROLES = Object.keys(BOX_PTS);
   const BOX_NAMES = { tl: 'top left', tr: 'top right', br: 'bottom right', bl: 'bottom left', mid: 'middle' };
   const boxIds = (n) => (n && n.box ? BOX_ROLES.map((r) => n.box[r]) : []);
+  /* Its four sides are lines between the corners, for relations and
+     dimensions only: sk.ents finds them by id but does not list them, so that
+     nothing draws, trims, exports or counts them as geometry. They run
+     clockwise, so a quarter turn takes each to the next as it is. */
+  const BOX_SIDES = { top: ['tl', 'tr'], right: ['tr', 'br'], bottom: ['br', 'bl'], left: ['bl', 'tl'] };
+  const SIDE_ROLES = Object.keys(BOX_SIDES);
+  const sideIds = (n) => (n && n.box ? SIDE_ROLES.map((r) => n.box[r]) : []);
+  class Ents extends Map {
+    constructor() { super(); this.sides = new Map(); }
+    get(id) { const e = super.get(id); return e === undefined ? this.sides.get(id) : e; }
+    has(id) { return super.has(id) || this.sides.has(id); }
+    delete(id) { return super.delete(id) || this.sides.delete(id); }
+  }
   const boxOff = (b, role) => ({ x: BOX_PTS[role][0] * b.w, y: BOX_PTS[role][1] * b.h });
   const defaultCounters = () => ({ point: 0, line: 0, circle: 0, arc: 0, dim: 0, group: 0, layer: 0, link: 0, var: 0, F: 0, M: 0, q: 0, k: 0, c: 0, m: 0, B: 0 });
 
@@ -1007,7 +1020,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   class Sketch {
     constructor(empty) {
       this.X = [];
-      this.ents = new Map();
+      this.ents = new Ents();
       this.cons = new Map();
       this.groups = new Map();
       this.layers = new Map();
@@ -1080,7 +1093,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     }
     ownedPoints(id) {
       const e = this.ents.get(id);
-      if (!e) return boxIds(this.notes.get(id));
+      if (!e) { const n = this.notes.get(id); return [...boxIds(n), ...sideIds(n)]; }
       if (e.type === 'line') return [e.p1, e.p2];
       if (e.type === 'circle') return [e.c];
       if (e.type === 'arc') return [e.c, e.p1, e.p2];
@@ -1100,9 +1113,9 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     nameOf(id) {
       const e = this.ents.get(id);
       if (!e) return '?';
-      if (e.type === 'point' && e.owner) {
+      if (e.owner) {
         const o = this.ents.get(e.owner), n = o ? null : this.notes.get(e.owner);
-        if (n) { const t = String(n.text || '').split('\n')[0]; return 'Text “' + (t.length > 18 ? t.slice(0, 17) + '…' : t) + '” ' + BOX_NAMES[e.role]; }
+        if (n) { const t = String(n.text || '').split('\n')[0]; return 'Text “' + (t.length > 18 ? t.slice(0, 17) + '…' : t) + '” ' + (BOX_NAMES[e.role] || e.role + ' side'); }
         const role = { p1: 'start', p2: 'end', c: 'center' }[e.role] || '';
         return (o ? o.name : '?') + ' ' + role;
       }
@@ -1121,7 +1134,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     removeEnt(id) {
       const e = this.ents.get(id);
       if (!e || e.origin) return;
-      if (e.type === 'point' && e.owner) return this.notes.has(e.owner) ? this.removeNote(e.owner) : this.removeEnt(e.owner);
+      if (e.owner) return this.notes.has(e.owner) ? this.removeNote(e.owner) : this.removeEnt(e.owner);
       const kill = new Set([id, ...this.ownedPoints(id)]);
       this._freeNoteRefs(kill);
       for (const c of [...this.cons.values()]) if (c.refs.some((r) => kill.has(r))) this.removeCon(c.id);
@@ -1138,9 +1151,9 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         bakeName(this, c.name, ev);
       } else this.cons.delete(id);
     }
-    topOf(id) { const e = this.ents.get(id); return e && e.type === 'point' && e.owner ? e.owner : id; }
-    /* The text note a point belongs to, or null. */
-    textOf(id) { const e = this.ents.get(id); return (e && e.type === 'point' && e.owner && this.notes.get(e.owner)) || null; }
+    topOf(id) { const e = this.ents.get(id); return e && e.owner ? e.owner : id; }
+    /* The text note a point or a side belongs to, or null. */
+    textOf(id) { const e = this.ents.get(id); return (e && e.owner && this.notes.get(e.owner)) || null; }
     /* The entity, or the text note, that an entity id belongs to. */
     itemOf(id) { const t = this.topOf(id); return this.ents.get(t) || this.notes.get(t) || null; }
 
@@ -1148,7 +1161,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     entVisible(id) {
       const e = this.ents.get(id);
       if (!e) return false;
-      if (e.type === 'point' && e.owner) {
+      if (e.owner) {
         const n = this.notes.get(e.owner);
         if (!n) return this.entVisible(e.owner);
         const g = this.groups.get(n.group), l = this.layers.get(n.layer);
@@ -1217,11 +1230,19 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       this.notes.set(id, n);
       return id;
     }
-    /* Gives a text note its five points: z is { w, h, pad }, (x, y) the
+    /* The sides of a text's box, whose points are there already. */
+    _boxSides(owner, b) {
+      for (const r of SIDE_ROLES) {
+        const id = b[r] = b[r] || this._id(), [p, q] = BOX_SIDES[r];
+        this.ents.sides.set(id, { id, type: 'line', p1: b[p], p2: b[q], owner, role: r, construction: false, name: '' });
+      }
+    }
+    /* Gives a text note its five points and four sides: z is { w, h, pad }, (x, y) the
        middle. Returns the box. */
     addTextBox(n, z, x, y) {
       const b = { w: z.w, h: z.h, pad: z.pad };
       for (const r of BOX_ROLES) { const d = boxOff(b, r); b[r] = this._ownedPoint(x + d.x, y + d.y, n.id, r); }
+      this._boxSides(n.id, b);
       n.box = b;
       return b;
     }
@@ -1229,7 +1250,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     removeNote(id) {
       const n = this.notes.get(id);
       if (!n) return;
-      const kill = new Set(boxIds(n));
+      const kill = new Set([...boxIds(n), ...sideIds(n)]);
       if (kill.size) {
         this._freeNoteRefs(kill);
         for (const c of [...this.cons.values()]) if (c.refs.some((r) => kill.has(r))) this.removeCon(c.id);
@@ -1379,7 +1400,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       const scan = (o) => { if (o && typeof o === 'object' && Number.isFinite(+o.id)) maxId = Math.max(maxId, o.id | 0); };
       for (const o of j.entities) { scan(o); if (o) { scan(o.p1); scan(o.p2); scan(o.c); } }
       for (const list of [j.constraints, j.groups, j.layers, j.notes, j.pictures, j.templates]) arr(list).forEach(scan);
-      for (const o of arr(j.notes)) if (o && o.box && typeof o.box === 'object') for (const r of BOX_ROLES) scan({ id: o.box[r] });
+      for (const o of arr(j.notes)) if (o && o.box && typeof o.box === 'object') for (const r of [...BOX_ROLES, ...SIDE_ROLES]) scan({ id: o.box[r] });
       sk.nextId = Math.max(j.nextId | 0, maxId + 1);
       sk.counters = Object.assign(defaultCounters(), j.counters && typeof j.counters === 'object' ? j.counters : {});
       for (const g of arr(j.groups)) {
@@ -1430,6 +1451,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         if (!b) continue;
         boxes.set(o.id | 0, b);
         for (const r of BOX_ROLES) { const d = boxOff(b, r); mk({ id: b[r], x: num(o.box.x) + d.x, y: num(o.box.y) + d.y }, o.id | 0, r); }
+        sk._boxSides(o.id | 0, b);
       }
       const names = new Set();
       for (const o of arr(j.constraints)) {
@@ -1469,7 +1491,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       // Points whose note could not be read go, with what used them.
       for (const [id, b] of boxes) {
         if (sk.notes.has(id)) continue;
-        const gone = new Set(boxIds({ box: b }));
+        const gone = new Set([...boxIds({ box: b }), ...sideIds({ box: b })]);
         for (const c of [...sk.cons.values()]) if (c.refs.some((r) => gone.has(r))) sk.cons.delete(c.id);
         for (const k of gone) sk.ents.delete(k);
       }
@@ -1590,7 +1612,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       params,
     };
   }
-  /* The box of a text note: sizes and five free ids, or null. */
+  /* The box of a text note: sizes and five free ids, or null. The ids of its
+     sides are new (0 here) in files made before they had any. */
   function cleanBox(sk, o) {
     if (!o || typeof o !== 'object' || !(+o.w > 0) || !(+o.h > 0) || !Number.isFinite(+o.w * +o.h)) return null;
     const b = { w: +o.w, h: +o.h, pad: +o.pad > 0 ? +o.pad : 0 }, seen = new Set();
@@ -1598,6 +1621,11 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       const id = o[r] | 0;
       if (id <= 0 || seen.has(id) || sk.ents.has(id)) return null;
       seen.add(id); b[r] = id;
+    }
+    for (const r of SIDE_ROLES) {
+      const id = o[r] | 0;
+      b[r] = id <= 0 || seen.has(id) || sk.ents.has(id) ? 0 : id;
+      seen.add(id);
     }
     return b;
   }
@@ -1633,7 +1661,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       let a = cleanAnchor(sk, o[k]);
       if (!a) return null;
       // A text cannot hang on the points of a text: they would chase each other.
-      if (o.type === 'text' && a.k === 'pt' && BOX_PTS[sk.ents.get(a.id).role]) a = Object.assign({ k: 'free' }, sk.P(a.id));
+      if (o.type === 'text' && a.k !== 'free' && (BOX_PTS[sk.ents.get(a.id).role] || BOX_SIDES[sk.ents.get(a.id).role])) a = Object.assign({ k: 'free' }, sk.anchorPos(a));
       n[k] = a;
     }
     return n;
@@ -1931,7 +1959,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         const n = sk.textOf(r);
         if (!n || !n.box) continue;
         if (!out.has(n)) out.set(n, new Set(['mid']));
-        out.get(n).add(sk.ents.get(r).role);
+        for (const k of BOX_SIDES[sk.ents.get(r).role] || [sk.ents.get(r).role]) out.get(n).add(k);
       }
     }
     return out;
@@ -2472,7 +2500,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     for (const p of live) if (!fixed.has(p)) unknown++;
     const dof = Math.max(0, unknown - rank);
     const over = new Set();
-    const addOver = (id) => { const e = sk.ents.get(id); if (!e) return; over.add(id); if (e.type === 'point' && e.owner) over.add(e.owner); };
+    const addOver = (id) => { const e = sk.ents.get(id); if (!e) return; over.add(id); if (e.owner) over.add(e.owner); };
     for (const cid of redundant) { const c = sk.cons.get(cid); if (c) c.refs.forEach(addOver); }
     for (const cid of unsat) { const c = sk.cons.get(cid); if (c) c.refs.forEach(addOver); }
     for (const id of badEnts) addOver(id);
@@ -2482,6 +2510,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       const ps = sk.paramsOf(e.id);
       entStatus.set(e.id, ps.every((p) => determined.has(p)) ? 'full' : 'under');
     }
+    for (const e of sk.ents.sides.values()) entStatus.set(e.id, over.has(e.id) ? 'over' : sk.paramsOf(e.id).every((p) => determined.has(p)) ? 'full' : 'under');
     const status = redundant.size || unsat.size || badEnts.size ? 'over' : dof === 0 ? 'full' : 'under';
     return { dof, determined, redundant, unsat, badEnts, entStatus, status, fixed };
   }
@@ -2530,18 +2559,20 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
      preference: those on the `keep` entities, then those between two entities
      (Parallel before Horizontal). `wide`: also those one relation further
      (fixing the axis of a symmetric rectangle settles that its side is
-     horizontal). `dims`: dimensions too, before all others. */
+     horizontal). `dims`: dimensions too, before all others. A relation on a
+     text takes nothing from the geometry: only those on texts give way. */
   function takeable(sk, c, keep = [], { wide, dims } = {}) {
     const family = (id) => {
       const e = sk.ents.get(id);
-      const top = e && e.type === 'point' && e.owner ? e.owner : id;
+      const top = e && e.owner ? e.owner : id;
       return [top, ...sk.ownedPoints(top)];
     };
+    const onText = (o) => o.refs.some((r) => sk.textOf(r)), text = onText(c);
     const near = new Set(c.refs.flatMap(family)), kept = new Set(keep.flatMap(family));
     const spread = (ok) => { for (const o of [...sk.cons.values()].filter((q) => !q.dim && ok(q) && q.refs.some((r) => near.has(r)))) for (const r of o.refs.flatMap(family)) near.add(r); };
     if (wide) { spread(() => true); spread((o) => o.type === 'coincident'); }
     const rank = (o) => (o.dim ? -1 : (o.refs.some((r) => kept.has(r)) ? 0 : 2) + (o.refs.length > 1 ? 0 : 1));
-    return [...sk.cons.values()].filter((o) => o.id !== c.id && (o.dim ? dims && !o.driven : true) && o.type !== 'fix' && o.type !== 'coincident' && o.refs.some((r) => near.has(r)))
+    return [...sk.cons.values()].filter((o) => o.id !== c.id && (!text || onText(o)) && (o.dim ? dims && !o.driven : true) && o.type !== 'fix' && o.type !== 'coincident' && o.refs.some((r) => near.has(r)))
       .sort((a, b) => rank(a) - rank(b));
   }
   /* What constraint `cid` (already added) repeats. { none: true }: it adds
@@ -2605,7 +2636,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       case 'symmetric': {
         if (A.type === 'line') return (data && data.swap ? [[A.p1, B.p2], [A.p2, B.p1]] : [[A.p1, B.p1], [A.p2, B.p2]]).map(([p, q]) => ['symmetric', [p, q, x]]);
         if (A.type !== 'point') return [['symmetric', [A.c, B.c, x]], ['equal', [a, b]]];
-        const l = A.owner && A.owner === B.owner && E(A.owner).type === 'line' ? [['perpendicular', [A.owner, x]]] : [];
+        const l = A.owner && A.owner === B.owner && E(A.owner) && E(A.owner).type === 'line' ? [['perpendicular', [A.owner, x]]] : [];
         return [...l, ['pointOnLine', [a, x]], ['coincident', [a, b]]];
       }
       default: return [];
@@ -3453,7 +3484,11 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     const out = [];
     const add = (key, cons) => { if (cons.length) out.push({ key, cons }); };
     if (!n) return out;
-    if (lines.length && n === lines.length) {
+    // The sides of a text have its size and stay level or upright: they place
+    // it, and what would only turn or stretch them is left out.
+    const sides = lines.filter((e) => sk.textOf(e.id)), only = sides.length === n;
+    if (n === 2 && sk.textOf(ids[0]) && sk.textOf(ids[0]) === sk.textOf(ids[1])) return out;
+    if (lines.length && n === lines.length && !sides.length) {
       add('horizontal', lines.map((l) => ['horizontal', [l.id]]));
       add('vertical', lines.map((l) => ['vertical', [l.id]]));
     }
@@ -3465,12 +3500,12 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     }
     if (lines.length >= 2 && n === lines.length) {
       const [l0, ...rest] = lines;
-      add('parallel', rest.map((l) => ['parallel', [l0.id, l.id]]));
-      if (lines.length === 2) add('perpendicular', [['perpendicular', [l0.id, rest[0].id]]]);
-      add('collinear', rest.map((l) => ['collinear', [l0.id, l.id]]));
+      if (!only) add('parallel', rest.map((l) => ['parallel', [l0.id, l.id]]));
+      if (!only && lines.length === 2) add('perpendicular', [['perpendicular', [l0.id, rest[0].id]]]);
       const u = lineDir(sk, l0), par = (l) => { const w = lineDir(sk, l); return Math.abs(u.x * w.y - u.y * w.x) <= Math.sin(0.5 * DEG) * hyp(u.x, u.y) * hyp(w.x, w.y); };
+      if (!only || rest.every(par)) add('collinear', rest.map((l) => ['collinear', [l0.id, l.id]]));
       if (rest.every(par)) add('centered', rest.flatMap((l) => [['parallel', [l0.id, l.id], true], ['centered', [l0.id, l.id]]]));
-      add('equal', rest.map((l) => ['equal', [l0.id, l.id]]));
+      if (!only) add('equal', rest.map((l) => ['equal', [l0.id, l.id]]));
     }
     if (n === 2 && pts.length === 1 && lines.length === 1) {
       add('pointOnLine', [['pointOnLine', [pts[0].id, lines[0].id]]]);
@@ -3497,7 +3532,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     }
     if (n === 3 && pts.length === 1 && lines.length === 2) add('intersection', [['intersection', [pts[0].id, lines[0].id, lines[1].id]]]);
     const fixed = fixedParams(sk);
-    const fixable = ents.filter((e) => !e.origin && !sk.paramsOf(e.id).every((p) => fixed.has(p)));
+    // Fixing a side fixes the text, by its middle.
+    const fixable = [...new Set(ents.map((e) => (sides.includes(e) ? sk.get(sk.textOf(e.id).box.mid) : e)))].filter((e) => !e.origin && !sk.paramsOf(e.id).every((p) => fixed.has(p)));
     add('fix', fixable.map((e) => ['fix', [e.id]]));
     return out;
   }
@@ -4189,7 +4225,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     evaluateEquations, propagate, retarget, linkSource, setDimExpr, addVar, setVar, renameVar, renameDim, deleteVar,
     linkDims, unlinkDims, usersOf, nameError, freeName, dimValueError, EXPR_FUNCS,
     // notes and styles
-    NOTE_TYPES, NOTE_DEFAULTS, NOTE_PREFIX, NOTE_ANCHORS, BOX_PTS, BOX_ROLES, BOX_NAMES, boxIds, heldTexts, putBox, syncTexts, moveText, resizeText, DASH_KEYS, MARKER_KEYS, cleanStyle, cleanColor,
+    NOTE_TYPES, NOTE_DEFAULTS, NOTE_PREFIX, NOTE_ANCHORS, BOX_PTS, BOX_ROLES, BOX_NAMES, BOX_SIDES, SIDE_ROLES, boxIds, sideIds, heldTexts, putBox, syncTexts, moveText, resizeText, DASH_KEYS, MARKER_KEYS, cleanStyle, cleanColor,
   };
 });
 
@@ -5060,6 +5096,11 @@ function glyphAnchor(R, id) {
     const [u, v] = K.BOX_PTS[e.role];
     return e.role === 'mid' ? { x: x + n.box.w * R.s / 2 + 12, y } : { x: x + 26 * u, y: y - 26 * v };
   }
+  if (sk.textOf(id)) {
+    const a = sk.P(e.p1), b = sk.P(e.p2), [x, y] = R.toS((a.x + b.x) / 2, (a.y + b.y) / 2);
+    const [u, v] = { top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0] }[e.role];
+    return { x: x + 14 * u, y: y + 14 * v };
+  }
   if (e.type === 'line') {
     const a = sk.P(e.p1), b = sk.P(e.p2), [ax, ay] = R.toS(a.x, a.y), [bx, by] = R.toS(b.x, b.y);
     let nx = -(by - ay), ny = bx - ax; const L = hyp(nx, ny) || 1; nx /= L; ny /= L;
@@ -5257,7 +5298,7 @@ function pick(sx, sy, o = {}) {
     for (const [cid, b] of app.dimBoxes) if (sx >= b.x - 2 && sx <= b.x + b.w + 2 && sy >= b.y - 2 && sy <= b.y + b.h + 2) return { kind: 'c', id: cid, dim: true };
     if (app.showRel) for (const g of app.glyphs) if (Math.abs(sx - g.x) <= 8.5 && Math.abs(sy - g.y) <= 8.5) return { kind: 'c', id: g.cid, glyph: true };
   }
-  if (notes) { const n = pickTextPt(sx, sy, o.add) || pickNote(sx, sy, true); if (n) return n; }
+  if (notes) { const n = pickTextPt(sx, sy, o.add) || pickTextSide(sx, sy, o.add) || pickNote(sx, sy, true); if (n) return n; }
   let best = null, bd = tol;
   if (!o.curvesOnly) {
     for (const e of sk.ents.values()) {
@@ -5277,6 +5318,10 @@ function pick(sx, sy, o = {}) {
     if (e.type === 'point' || !sk.entVisible(e.id)) continue;
     const q = K.closestOnCurve(K.curveOf(sk, e), wx, wy);
     const d = q.d * app.V.s;
+    if (d < bd) { bd = d; best = { kind: 'e', id: e.id }; }
+  }
+  if (o.geomOnly && !o.noText) for (const e of textSides()) {
+    const d = K.closestOnCurve(K.curveOf(sk, e), wx, wy).d * app.V.s + TEXT_YIELD;
     if (d < bd) { bd = d; best = { kind: 'e', id: e.id }; }
   }
   if (!best && notes) best = pickPicture(wx, wy);
@@ -5322,8 +5367,9 @@ function inferAt(sx, sy, o = {}) {
     if (d < bd) { bd = d; best = { kind: 'point', id: e.id, x: p.x, y: p.y }; }
   }
   if (best || o.onlyPoint) { if (best) { res.x = best.x; res.y = best.y; res.snap = best; } return res; }
+  const sides = o.noMid && o.noCurve ? [] : textSides();
   if (!o.noMid) {
-    for (const e of sk.ents.values()) {
+    for (const e of [...sk.ents.values(), ...sides]) {
       if (e.type !== 'line' || ex.has(e.id)) continue;
       const a = sk.P(e.p1), b = sk.P(e.p2), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       const [px, py] = toS(m.x, m.y), d = hyp(px - sx, py - sy);
@@ -5333,7 +5379,7 @@ function inferAt(sx, sy, o = {}) {
   }
   if (!o.noCurve) {
     let bc = null, bcd = tol * 0.75;
-    for (const e of sk.ents.values()) {
+    for (const e of [...sk.ents.values(), ...sides]) {
       if (e.type === 'point' || ex.has(e.id)) continue;
       const q = K.closestOnCurve(K.curveOf(sk, e), x0, y0), d = q.d * app.V.s;
       if (d < bcd) { bcd = d; bc = { kind: 'curve', id: e.id, x: q.x, y: q.y }; }
@@ -5958,7 +6004,7 @@ const MirrorTool = {
   name: 'mirror',
   init() {
     const sk = app.sk;
-    const ids = [...new Set(selEnts().map((id) => { const e = sk.get(id); return e.type === 'point' && e.owner ? e.owner : id; }))]
+    const ids = [...new Set(selEnts().map((id) => sk.topOf(id)))]
       .filter((id) => { const e = sk.get(id); return e && !e.origin; });
     const cl = ids.filter((id) => { const e = sk.get(id); return e.type === 'line' && e.construction; });
     const axis = cl.length === 1 ? cl[0] : 0;
@@ -6026,6 +6072,7 @@ function linearCand(pa, pb, m) {
 function dimCandidate(picks, m) {
   const sk = app.sk, E = picks.map((id) => sk.get(id));
   if (!E.length || E.some((e) => !e)) return null;
+  if (E.length === 1 && sk.textOf(E[0].id)) return null;
   const kind = (e) => (e.type === 'point' ? 'p' : e.type === 'line' ? 'l' : 'c');
   const P = (e) => (e.type === 'point' ? e.id : e.c);
   let cand = null;
@@ -6111,7 +6158,7 @@ function startEntityDrag(g) {
     const p = sk.P(e.id);
     Object.assign(g, {
       kind: 'drag', mode: 'text', e, note: tn.id, before: snapshot(), lastGood: sk.X.slice(), snap: null,
-      off: { x: p.x - g.x, y: p.y - g.y }, skip: [...new Set(K.boxIds(tn).flatMap((id) => [...coincidentGroup(id)]))],
+      off: { x: p.x - g.x, y: p.y - g.y }, skip: [...K.sideIds(tn), ...new Set(K.boxIds(tn).flatMap((id) => [...coincidentGroup(id)]))],
     });
     return true;
   }
@@ -6431,7 +6478,11 @@ const SelectTool = {
       else if (g.kind === 'dimpress') { g.kind = 'dimdrag'; g.before = snapshot(); }
       else if (g.kind === 'notepress' && !g.add) { if (!startNoteDrag(g)) g.kind = 'none'; }
       else if (g.kind === 'picpress' && !g.add) startPictureDrag(g);
-      else if (g.hit && g.hit.kind === 'e' && !g.add) { if (!startEntityDrag(g)) { g.kind = 'none'; toast('This geometry is fully defined, so it cannot be dragged.'); } }
+      else if (g.hit && g.hit.kind === 'e' && !g.add && app.sk.ents.sides.has(g.hit.id)) {
+        // A side carries its text, as the words do.
+        g.hit = { kind: 'n', id: app.sk.topOf(g.hit.id), part: 'label' };
+        if (!startNoteDrag(g)) g.kind = 'none';
+      } else if (g.hit && g.hit.kind === 'e' && !g.add) { if (!startEntityDrag(g)) { g.kind = 'none'; toast('This geometry is fully defined, so it cannot be dragged.'); } }
       else if (!g.hit || g.add) g.kind = 'box';
       else g.kind = 'none';
     }
@@ -6665,6 +6716,7 @@ function relLabel(key) {
    b cannot move. When neither can, the solver finds its own way. */
 function slideToCentre(a, b) {
   const sk = app.sk;
+  if (sk.textOf(a) || sk.textOf(b)) return; // the solver moves the text
   const shape = (id) => {
     const ids = new Set([id]);
     for (const x of ids) for (const p of sk.ownedPoints(x)) for (const q of coincidentGroup(p)) if (!sk.textOf(q)) ids.add(sk.topOf(q));
@@ -6772,7 +6824,7 @@ function clipFragment(keys) {
   for (const id of [...top, ...noteIds]) { inside.add(id); for (const p of src.ownedPoints(id)) inside.add(p); }
   // Notes attached to geometry that is not copied keep their place, unattached.
   const S = src.clone();
-  S._freeNoteRefs(new Set([...S.ents.keys()].filter((id) => !inside.has(id))));
+  S._freeNoteRefs(new Set([...S.ents.keys(), ...S.ents.sides.keys()].filter((id) => !inside.has(id))));
   const j = S.toJSON();
   const entities = j.entities.filter((o) => top.has(o.id));
   const constraints = j.constraints.filter((c) => c.type !== 'fix' && c.refs.every((r) => inside.has(r)));
@@ -6911,7 +6963,7 @@ function pasteClip(text, at, by) {
     if (g) o.group = g;
     if (n.tk && inInst(g)) o.tk = n.tk;
     const id = sk.addNote(n.type, o), nn = sk.notes.get(id);
-    if (n.box) { const b = sk.addTextBox(nn, n.box, ...at2(n.box.mid)); for (const r of K.BOX_ROLES) ids.set(n.box[r], b[r]); }
+    if (n.box) { const b = sk.addTextBox(nn, n.box, ...at2(n.box.mid)); for (const r of [...K.BOX_ROLES, ...K.SIDE_ROLES]) ids.set(n.box[r], b[r]); }
     made.push([n, nn]);
     keys.push(keyN(id));
   }
@@ -7003,7 +7055,7 @@ function startPlacing(before, prevSel, keys, ref) {
       for (const p of e.type === 'point' ? [id] : sk.ownedPoints(id)) { const q = sk.get(p); xs.add(q.x); ys.add(q.y); }
     } else if (k[0] === 'n') {
       notes.push(id);
-      for (const p of sk.ownedPoints(id)) { const q = sk.get(p); xs.add(q.x); ys.add(q.y); }
+      for (const p of K.boxIds(sk.notes.get(id))) { const q = sk.get(p); xs.add(q.x); ys.add(q.y); }
     } else if (k[0] === 'p') pics.push(id);
   }
   app.placing = { sk, before, prevSel, xs: [...xs], ys: [...ys], notes, pics, ref, dx: 0, dy: 0 };
@@ -7102,7 +7154,7 @@ function duplicateSelection() {
 }
 function toggleConstruction() {
   const sk = app.sk;
-  const ids = [...new Set(selEnts().map((id) => { const e = sk.get(id); return e.type === 'point' && e.owner ? e.owner : id; }))]
+  const ids = [...new Set(selEnts().map((id) => sk.topOf(id)))]
     .filter((id) => { const e = sk.get(id); return e && !e.origin; });
   if (!ids.length) { toast('Select sketch entities first, then toggle construction.'); return; }
   const before = snapshot();
@@ -7376,14 +7428,14 @@ function pmSelection(out) {
   out.push(sec('Add relations', avail.length
     ? el('div', { class: 'rel-btns' }, avail.map((a) => el('button', { class: 'rel-btn', type: 'button', onclick: () => applyRelations(a) }, glyphIco((K.REL_INFO[a.key] || {}).glyph), relLabel(a.key))))
     : el('p', { class: 'hint', text: ents.length === 1 ? 'Select a second entity to see the relations you can add.' : 'No relation applies to this combination.' })));
-  const curves = ents.map((id) => sk.get(id)).filter((e) => e && !e.origin && !(e.type === 'point' && e.owner));
+  const curves = ents.map((id) => sk.get(id)).filter((e) => e && !e.origin && !e.owner);
   pmStyle(out, formatTargets(ents));
   pmOrganize(out, curves.map((e) => keyE(e.id)).concat(dims.map(keyC)));
   if (curves.length) {
     const all = curves.every((e) => e.construction);
     out.push(sec('Options', checkbox('pmCons', 'For construction', all, () => toggleConstruction())));
   }
-  if (ents.length === 1) pmParams(out, sk.get(ents[0]));
+  if (ents.length === 1 && !sk.ents.sides.has(ents[0])) pmParams(out, sk.get(ents[0]));
   out.push(sec(null, el('div', { class: 'btn-row' }, el('button', { class: 'btn danger', type: 'button', onclick: deleteSelection }, svgUse('i-trash'), 'Delete'))));
   const e0 = sk.get(ents[0]);
   const icon = { point: 'i-point', line: e0.construction ? 'i-centerline' : 'i-line', circle: 'i-circle', arc: 'i-arc' }[e0.type];
@@ -8836,12 +8888,18 @@ function drawTextPts(R) {
   const sk = app.sk, ctx = R.ctx;
   for (const n of sk.notes.values()) {
     if (!pickableText(n)) continue;
-    const ids = K.boxIds(n), sel = isSelN(n.id);
-    if (!sel && !ids.some((id) => isSelE(id) || app.hot.has(id)) && !(app.mouse.inside && isNearText(n, 12, app.mouse.sx, app.mouse.sy))) continue;
+    const ids = K.boxIds(n), sides = K.sideIds(n), sel = isSelN(n.id);
+    if (!sel && ![...ids, ...sides].some((id) => isSelE(id) || app.hot.has(id)) && !(app.mouse.inside && isNearText(n, 12, app.mouse.sx, app.mouse.sy))) continue;
     const r = textRect(n), col = sel ? R.pal.select : R.pal.hover;
     ctx.save();
     ctx.lineWidth = 1; ctx.strokeStyle = col;
     if (!n.frame) { ctx.setLineDash([3, 3]); ctx.strokeRect(r.x, r.y, r.w, r.h); ctx.setLineDash([]); }
+    for (const id of sides) {
+      const on = isSelE(id);
+      if (!on && !app.hot.has(id)) continue;
+      ctx.beginPath(); tracePath(R, sk.get(id));
+      ctx.lineWidth = 2.6; ctx.strokeStyle = on ? R.pal.select : R.pal.hover; ctx.stroke();
+    }
     for (const id of ids) {
       const p = sk.P(id), [x, y] = toS(p.x, p.y), on = isSelE(id), hot = app.hot.has(id), c = on ? R.pal.select : hot ? R.pal.hover : col;
       ctx.beginPath(); ctx.arc(x, y, on || hot ? 4.2 : 3, 0, TAU);
@@ -8862,7 +8920,7 @@ function pickTextPt(sx, sy, add) {
   let best = null, bd = Infinity;
   for (const n of sk.notes.values()) {
     if (!pickableText(n)) continue;
-    const w = n.box.w * app.V.s, h = n.box.h * app.V.s, on = add || isSelN(n.id) || K.boxIds(n).some(isSelE);
+    const w = n.box.w * app.V.s, h = n.box.h * app.V.s, on = add || isSelN(n.id) || K.boxIds(n).some(isSelE) || K.sideIds(n).some(isSelE);
     const tol = on ? (app.touch ? 12 : 7) : Math.min(6, w / 4, h / 4);
     for (const r of K.BOX_ROLES) {
       if (r === 'mid' && !on) continue;
@@ -8879,6 +8937,35 @@ function pickTextPt(sx, sy, add) {
   }
   return best;
 }
+/* The sides of the texts on screen that can be used. */
+const textSides = () => [...app.sk.ents.sides.values()].filter((e) => { const n = app.sk.textOf(e.id); return n && pickableText(n); });
+/* The side of a text under the pointer, for the Select tool. It reaches less
+   far inside, where the words are; very small texts only answer once
+   selected. Geometry at the same place wins. */
+function pickTextSide(sx, sy, add) {
+  const sk = app.sk, out = app.touch ? 10 : 5;
+  let best = null, bd = Infinity;
+  for (const n of sk.notes.values()) {
+    if (!pickableText(n) || !isNearText(n, out, sx, sy)) continue;
+    const r = textRect(n), on = add || isSelN(n.id) || K.boxIds(n).some(isSelE) || K.sideIds(n).some(isSelE);
+    if (!on && (r.w < 30 || r.h < 14)) continue;
+    const tol = isNearText(n, 0, sx, sy) ? Math.min(out, r.h / 6) : out;
+    for (const [k, d] of [['top', sy - r.y], ['bottom', sy - r.y - r.h], ['left', sx - r.x], ['right', sx - r.x - r.w]]) {
+      if (Math.abs(d) <= tol && Math.abs(d) < bd) { bd = Math.abs(d); best = { kind: 'e', id: n.box[k] }; }
+    }
+  }
+  if (!best) return null;
+  const [wx, wy] = toW(sx, sy);
+  let pt = null, pd = app.touch ? 15 : 7;
+  bd += TEXT_YIELD;
+  for (const e of sk.ents.values()) {
+    if (sk.textOf(e.id) || !sk.entVisible(e.id)) continue;
+    if (e.type === 'point') { const p = sk.P(e.id), [x, y] = toS(p.x, p.y), d = hyp(x - sx, y - sy); if (d < pd) { pd = d; pt = { kind: 'e', id: e.id }; } continue; }
+    const d = K.closestOnCurve(K.curveOf(sk, e), wx, wy).d * app.V.s;
+    if (d < bd) { bd = d; best = { kind: 'e', id: e.id }; }
+  }
+  return pt || best;
+}
 /* The nearest point of the text whose box holds (sx, sy). */
 function pickInText(sx, sy) {
   const sk = app.sk;
@@ -8889,7 +8976,7 @@ function pickInText(sx, sy) {
   }
   return best;
 }
-const allTextPts = () => [...app.sk.notes.values()].flatMap((n) => K.boxIds(n));
+const allTextPts = () => [...app.sk.notes.values()].flatMap((n) => [...K.boxIds(n), ...K.sideIds(n)]);
 /* Puts a text box just past (px, py) in direction (dx, dy). */
 function boxBeyond(it, px, py, dx, dy, gap) {
   const ext = Math.abs(dx) * it.w / 2 + Math.abs(dy) * it.h / 2;
@@ -9347,7 +9434,7 @@ function dragNoteHandle(n, key, ev) {
     if (len < 1e-9) return;
     const sd = snapDirection(Math.atan2(vy, vx) / DEG, sk.anchorLine(n.a), n.dir.ref, ev);
     n.dir = sd.dir; n.len = len;
-    app.hud = 'L ' + fmtL(len) + '   ∠ ' + fmt(norm360(sk.dirAngle(n.dir)), 1) + '°' + (n.dir.ref ? '  · ' + fmt(n.dir.ang, 1) + '° to ' + sk.get(n.dir.ref).name : '');
+    app.hud = 'L ' + fmtL(len) + '   ∠ ' + fmt(norm360(sk.dirAngle(n.dir)), 1) + '°' + (n.dir.ref ? '  · ' + fmt(n.dir.ang, 1) + '° to ' + sk.nameOf(n.dir.ref) : '');
   } else if (n.type === 'moment' && key === 'head') {
     n.r = Math.max(hyp(m.x - P.x, m.y - P.y), 1e-6);
     const a = Math.atan2(m.y - P.y, m.x - P.x) / DEG;
@@ -9585,12 +9672,12 @@ function setTextMM(notes, v) {
 }
 /* What holds a text: the relations and dimensions on its points. */
 function textPlacement(n) {
-  const sk = app.sk, ids = new Set(K.boxIds(n)), cons = [...sk.cons.values()].filter((c) => c.refs.some((r) => ids.has(r)));
+  const sk = app.sk, ids = new Set([...K.boxIds(n), ...K.sideIds(n)]), cons = [...sk.cons.values()].filter((c) => c.refs.some((r) => ids.has(r)));
   const rows = cons.map((c) => (!c.dim ? relRow(c) : el('li', { class: 'rel-row', onmouseenter: () => { app.hoverCon = c.id; requestRender(); }, onmouseleave: () => { app.hoverCon = null; requestRender(); } },
     svgUse('i-dim'), el('span', { class: 'rn' }, (c.name || 'Dimension') + ' ', el('small', { text: c.refs.map((r) => sk.nameOf(r)).join(', ') })),
     el('button', { class: 'x', type: 'button', title: 'Delete dimension', 'aria-label': 'Delete ' + (c.name || 'dimension'), onclick: () => deleteCons([c.id]) }, svgUse('i-x')))));
   return sec('Placed by', rows.length ? el('ul', { class: 'rel-list' }, rows) : null,
-    el('p', { class: 'note-line', text: 'Its four corners and its middle are points. Drag one onto the geometry to fix the text there, select one to add a relation, or measure from it with Smart Dimension (D).' }));
+    el('p', { class: 'note-line', text: 'Its four corners and its middle are points, and its four sides are lines. Drag a point onto the geometry to fix the text there, select a point or a side to add a relation, or measure from it with Smart Dimension (D).' }));
 }
 function pmNoteTool(out, name) {
   const sk = app.sk, type = NOTE_TOOLS[name];
@@ -9621,14 +9708,14 @@ function anchorText(a) {
   const e = sk.get(a.id);
   if (!e) return 'a free position';
   if (a.k === 'pt') return sk.nameOf(a.id);
-  if (a.k === 'mid') return 'the midpoint of ' + e.name;
-  return e.name;
+  if (a.k === 'mid') return 'the midpoint of ' + sk.nameOf(a.id);
+  return sk.nameOf(a.id);
 }
 function dirInfo(n) {
   const sk = app.sk, set = (patch) => patchNotes([n], patch);
   if (n.dir.ref && sk.get(n.dir.ref)) {
     return el('div', { class: 'btn-row', style: 'margin-top:8px;align-items:center' },
-      el('span', { class: 'note-line', style: 'margin:0', text: 'Angle measured from ' + sk.get(n.dir.ref).name + ', so it turns with it.' }),
+      el('span', { class: 'note-line', style: 'margin:0', text: 'Angle measured from ' + sk.nameOf(n.dir.ref) + ', so it turns with it.' }),
       el('button', { class: 'btn', type: 'button', text: 'Make absolute', onclick: () => set({ dir: { ang: norm360(sk.dirAngle(n.dir)), ref: 0 } }) }));
   }
   const line = sk.anchorLine(n.a);
@@ -10320,7 +10407,7 @@ function turnSet(keys) {
 }
 /* Where each point of a text goes in a quarter turn: the text stays
    upright, so what held its top left corner then holds its bottom left. */
-const BOX_TURN = { tl: 'bl', bl: 'br', br: 'tr', tr: 'tl', mid: 'mid' };
+const BOX_TURN = { tl: 'bl', bl: 'br', br: 'tr', tr: 'tl', mid: 'mid', top: 'left', left: 'bottom', bottom: 'right', right: 'top' };
 /* Turns the items about c (world). Returns null when done, 'nothing' when
    there is nothing to turn, or why it cannot (the caller then restores the
    sketch). */
@@ -10575,7 +10662,7 @@ function placeTemplate(tid) {
   const seen = (o) => { if (o && Number.isFinite(+o.id)) top = Math.max(top, o.id | 0); };
   for (const o of f.entities) { seen(o); seen(o.p1); seen(o.p2); seen(o.c); }
   [...f.constraints, ...f.notes, ...f.layers].forEach(seen);
-  for (const o of f.notes) for (const id of K.boxIds(o)) seen({ id });
+  for (const o of f.notes) for (const id of [...K.boxIds(o), ...K.sideIds(o)]) seen({ id });
   const gid = top + 1;
   for (const o of f.entities) { o.group = gid; o.tk = o.id; }
   for (const o of f.constraints) { o.tk = o.id; if (o.value !== undefined) o.group = gid; }
