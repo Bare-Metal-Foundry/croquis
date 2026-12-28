@@ -894,7 +894,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         <button class="fbtn funits" id="btnUnits" type="button" title="Units of this drawing: click to switch between millimetres and inches">mm</button>
       <button class="fbtn" id="btnGrid" type="button" aria-pressed="true" title="Show or hide the grid" aria-label="Grid"><svg class="i sm"><use href="#i-gridlines"/></svg></button>
       <button class="fbtn" id="btnSnap" type="button" aria-pressed="false" title="Snap to grid (G)" aria-label="Snap to grid" aria-haspopup="menu"><svg class="i sm"><use href="#i-grid"/></svg></button>
-      <button class="fbtn" id="btnPoints" type="button" aria-pressed="true" title="Show or hide the points at corners, line ends and centers" aria-label="Corner points"><svg class="i sm"><use href="#i-points"/></svg></button>
+      <button class="fbtn" id="btnPoints" type="button" aria-pressed="true" title="Show or hide the points at corners, line ends and centers (those with their own format stay)" aria-label="Corner points"><svg class="i sm"><use href="#i-points"/></svg></button>
       <button class="fbtn" id="btnFit" type="button" title="Zoom to fit (F)" aria-label="Zoom to fit"><svg class="i sm"><use href="#i-fit"/></svg></button>
         <button class="zoom" id="gridLbl" type="button" aria-label="Grid step" aria-haspopup="menu"></button>
         <span class="zoom" id="zoomLbl" title="Zoom: screen pixels per millimetre"></span>
@@ -1315,7 +1315,11 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       return { x0, y0, x1, y1 };
     }
     toJSON() {
-      const ptJ = (id) => { const e = this.ents.get(id); return { id, x: this.X[e.x], y: this.X[e.y] }; };
+      const ptJ = (id) => {
+        const e = this.ents.get(id), o = { id, x: this.X[e.x], y: this.X[e.y] };
+        if (e.style && Object.keys(e.style).length) o.style = Object.assign({}, e.style);
+        return o;
+      };
       const entities = [];
       for (const e of this.ents.values()) {
         if (e.type === 'point' && e.owner) continue;
@@ -1390,6 +1394,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       const mk = (pj, owner, role) => {
         const id = pj.id | 0;
         sk.ents.set(id, { id, type: 'point', x: sk._param(num(pj.x)), y: sk._param(num(pj.y)), owner, role, construction: false, origin: false, name: '' });
+        const st = cleanStyle(pj.style);
+        if (st) sk.ents.get(id).style = st;
         return id;
       };
       const extras = (e, o) => {
@@ -3740,6 +3746,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       else { const cp = sk.P(e.c); nid = sk.addArc(cp.x, cp.y, plan.hi.x, plan.hi.y, bp.x, bp.y, { construction: e.construction }); }
       const N = sk.get(nid);
       inherit(N);
+      const eb = sk.get(B);
+      if (eb.style) { sk.get(N.p2).style = eb.style; delete eb.style; }
       for (const c of sk.cons.values()) if (c.refs.includes(B)) c.refs = c.refs.map((r) => (r === B ? N.p2 : r));
       for (const n of sk.notes.values()) for (const k of sk.noteAnchors(n)) if (n[k] && n[k].k === 'pt' && n[k].id === B) n[k] = { k: 'pt', id: N.p2 };
       sk.setP(B, plan.lo.x, plan.lo.y);
@@ -3867,6 +3875,11 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       if (made.length > n0) {
         const ne = sk.get(made[made.length - 1]);
         if (e.style) ne.style = Object.assign({}, e.style);
+        // Formats of ends and centers; a mirrored arc runs the other way.
+        for (const r of ['p1', 'p2', 'c']) {
+          const p = e[r] && sk.get(e[r]), q = ne[e.type === 'arc' && r !== 'c' ? (r === 'p1' ? 'p2' : 'p1') : r];
+          if (p && p.style && q) sk.get(q).style = Object.assign({}, p.style);
+        }
         if (e.group) ne.group = e.group;
       }
     }
@@ -4367,7 +4380,9 @@ const DASHES = {
 };
 const WIDTHS = [0.8, 1.2, 1.6, 2.4, 3.2, 4.8];
 const MARKERS = { dot: 'Dot', circle: 'Circle', square: 'Square', diamond: 'Diamond', cross: 'Cross', x: 'X' };
-const POINT_SIZES = [[2.2, 'S'], [2.9, 'M'], [4.2, 'L']];
+const POINT_SIZES = [[2.2, 'S'], [2.9, 'M'], [4.2, 'L'], [6, 'XL']];
+/* Markers drawn with a stroke, so with a thickness. */
+const LINE_MARKERS = ['circle', 'cross', 'x'];
 function dashPattern(key, w) {
   const d = DASHES[key] || DASHES.solid;
   const k = Math.max(1, w / 1.6);
@@ -4392,9 +4407,9 @@ function entLook(R, e) {
   const key = st.dash || (e.construction ? 'construct' : 'solid');
   return { color: lookColor(R, e, e), width, dash: dashPattern(key, width), cap: key === 'dot' ? 'round' : 'butt' };
 }
-function drawMarker(ctx, x, y, r, kind, col, hollow) {
+function drawMarker(ctx, x, y, r, kind, col, hollow, w) {
   ctx.save();
-  ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.setLineDash([]);
+  ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = w || 1.4; ctx.setLineDash([]);
   ctx.beginPath();
   const k = r * 1.35;
   switch (kind) {
@@ -4406,8 +4421,8 @@ function drawMarker(ctx, x, y, r, kind, col, hollow) {
       ctx.moveTo(x, y - k); ctx.lineTo(x + k, y); ctx.lineTo(x, y + k); ctx.lineTo(x - k, y); ctx.closePath();
       if (hollow) ctx.stroke(); else ctx.fill();
       break;
-    case 'cross': ctx.lineWidth = 1.6; ctx.moveTo(x - k * 1.1, y); ctx.lineTo(x + k * 1.1, y); ctx.moveTo(x, y - k * 1.1); ctx.lineTo(x, y + k * 1.1); ctx.stroke(); break;
-    case 'x': ctx.lineWidth = 1.6; ctx.moveTo(x - k * 0.8, y - k * 0.8); ctx.lineTo(x + k * 0.8, y + k * 0.8); ctx.moveTo(x - k * 0.8, y + k * 0.8); ctx.lineTo(x + k * 0.8, y - k * 0.8); ctx.stroke(); break;
+    case 'cross': ctx.lineWidth = w || 1.6; ctx.moveTo(x - k * 1.1, y); ctx.lineTo(x + k * 1.1, y); ctx.moveTo(x, y - k * 1.1); ctx.lineTo(x, y + k * 1.1); ctx.stroke(); break;
+    case 'x': ctx.lineWidth = w || 1.6; ctx.moveTo(x - k * 0.8, y - k * 0.8); ctx.lineTo(x + k * 0.8, y + k * 0.8); ctx.moveTo(x - k * 0.8, y + k * 0.8); ctx.lineTo(x + k * 0.8, y - k * 0.8); ctx.stroke(); break;
     default:
       ctx.arc(x, y, r, 0, TAU);
       if (hollow) ctx.stroke(); else ctx.fill();
@@ -4708,21 +4723,27 @@ function drawEntities(R) {
   }
   ctx.setLineDash([]);
   ctx.lineCap = 'butt';
+  // Where a point has its own format, the plain dots of the other ends that
+  // meet there are left out, so they do not cover it.
+  const at = (e) => { const p = sk.P(e.id), [x, y] = R.toS(p.x, p.y); return Math.round(x * 4) + ',' + Math.round(y * 4); };
+  const marked = new Set();
+  for (const e of sk.ents.values()) if (e.type === 'point' && e.style && !(R.exp && e.construction) && sk.entVisible(e.id)) marked.add(at(e));
   for (const e of sk.ents.values()) {
     if (e.type !== 'point' || e.origin || sk.textOf(e.id) || !sk.entVisible(e.id)) continue;
-    if (R.exp && (e.owner || e.construction)) continue;
-    // Hidden ends and centers still show under the pointer and when selected.
-    if (e.owner && !app.showPoints && !isSelE(e.id) && !app.hot.has(e.id)) continue;
+    if (R.exp && ((e.owner && !e.style) || e.construction)) continue;
+    // Plain ends and centers can be hidden; they still show under the
+    // pointer and when selected. Those with their own format stay.
+    if (e.owner && !e.style && !isSelE(e.id) && !app.hot.has(e.id) && (!app.showPoints || (marked.size && marked.has(at(e))))) continue;
     const owner = e.owner ? sk.get(e.owner) : null;
-    const st = (owner ? null : e.style) || {};
-    let col = lookColor(R, e, owner || e);
-    let r = owner ? (e.role === 'c' ? 1.9 : 2.3) : (st.size || 2.9);
+    const st = e.style || {};
+    let col = lookColor(R, e, owner && st.color ? { style: st } : owner || e);
+    let r = st.size || (owner && !st.marker ? (e.role === 'c' ? 1.9 : 2.3) : 2.9);
     if (!R.exp) {
       if (isSelE(e.id)) { col = R.pal.select; r += 1.5; }
       else if (app.hot.has(e.id)) { col = R.pal.hover; r += 1.3; }
     }
     const p = sk.P(e.id), [x, y] = R.toS(p.x, p.y);
-    drawMarker(ctx, x, y, r, owner ? 'dot' : st.marker || 'dot', col, e.construction);
+    drawMarker(ctx, x, y, r, st.marker || 'dot', col, e.construction, st.width);
   }
 }
 
@@ -6870,6 +6891,7 @@ function pasteClip(text, at, by) {
     ids.set(e.id, id);
     for (const r of ['p1', 'p2', 'c']) if (e[r] && ne[r]) ids.set(e[r], ne[r]);
     if (e.style) ne.style = JSON.parse(JSON.stringify(e.style));
+    for (const r of ['p1', 'p2', 'c']) if (e[r] && ne[r] && F.get(e[r]).style) sk.get(ne[r]).style = Object.assign({}, F.get(e[r]).style);
     const g = groupOf(e.group);
     if (g) ne.group = g;
     if (e.tk && inInst(g)) ne.tk = e.tk;
@@ -7355,7 +7377,7 @@ function pmSelection(out) {
     ? el('div', { class: 'rel-btns' }, avail.map((a) => el('button', { class: 'rel-btn', type: 'button', onclick: () => applyRelations(a) }, glyphIco((K.REL_INFO[a.key] || {}).glyph), relLabel(a.key))))
     : el('p', { class: 'hint', text: ents.length === 1 ? 'Select a second entity to see the relations you can add.' : 'No relation applies to this combination.' })));
   const curves = ents.map((id) => sk.get(id)).filter((e) => e && !e.origin && !(e.type === 'point' && e.owner));
-  pmStyle(out, curves);
+  pmStyle(out, formatTargets(ents));
   pmOrganize(out, curves.map((e) => keyE(e.id)).concat(dims.map(keyC)));
   if (curves.length) {
     const all = curves.every((e) => e.construction);
@@ -7567,7 +7589,7 @@ function applyStyle(items, patch) {
   for (const e of items) {
     const st = Object.assign({}, e.style || {});
     for (const k of Object.keys(patch)) {
-      if (k === 'dash' || k === 'width') { if (e.type === 'point') continue; }
+      if (k === 'dash' && e.type === 'point') continue;
       if ((k === 'marker' || k === 'size') && e.type !== 'point') continue;
       if ((k === 'fill' || k === 'fillOp') && e.type === 'point') continue;
       if (patch[k] === null || patch[k] === undefined) delete st[k]; else st[k] = patch[k];
@@ -7575,6 +7597,16 @@ function applyStyle(items, patch) {
     if (Object.keys(st).length) e.style = st; else delete e.style;
   }
   commit(before);
+}
+/* What the format section changes for these entities: points include line
+   ends and centers, with the other points merged with them at a corner. */
+function formatTargets(ids) {
+  const sk = app.sk, out = new Set();
+  for (const id of ids) {
+    const all = sk.get(id) && sk.get(id).type === 'point' ? coincidentGroup(id) : [id];
+    for (const q of all) { const e = sk.get(q); if (e && !e.origin && !sk.textOf(q)) out.add(e); }
+  }
+  return [...out];
 }
 function pmStyle(out, items) {
   if (!items.length) return;
@@ -7596,15 +7628,22 @@ function pmStyle(out, items) {
     const gm = el('div', { class: 'optgrid six' });
     for (const k of Object.keys(MARKERS)) gm.append(optBtn(markerPreview(k), mk === k, MARKERS[k], () => applyStyle(pts, { marker: k === 'dot' ? null : k })));
     kids.push(styleRow('Point marker', gm));
-    const sz = common(pts, (e) => (e.style && e.style.size) || 2.9);
-    const gs = el('div', { class: 'optgrid three' });
-    for (const [v, lab] of POINT_SIZES) gs.append(optBtn(document.createTextNode(lab), sz === v, 'Size ' + lab, () => applyStyle(pts, { size: v === 2.9 ? null : v })));
+    const stroked = (e) => e.construction || LINE_MARKERS.includes(e.style && e.style.marker);
+    if (pts.some(stroked)) {
+      const pw = common(pts, (e) => (e.style && e.style.width) || 1.6);
+      const gp = el('div', { class: 'optgrid six' });
+      for (const v of WIDTHS) gp.append(optBtn(linePreview([], v, false), pw === v, v + ' px', () => applyStyle(pts, { width: v === 1.6 ? null : v })));
+      kids.push(styleRow('Point thickness', gp));
+    } else kids.push(el('p', { class: 'note-line', text: 'Circle, Cross and X also have a thickness.' }));
+    const sz = common(pts, (e) => (e.style && e.style.size) || (e.owner && !(e.style && e.style.marker) ? 0 : 2.9));
+    const gs = el('div', { class: 'optgrid' });
+    for (const [v, lab] of POINT_SIZES) gs.append(optBtn(document.createTextNode(lab), sz === v, 'Size ' + lab, () => applyStyle(pts, { size: v })));
     kids.push(styleRow('Point size', gs));
   }
   if (curves.length) pmFill(kids, curves);
   if (items.some((e) => e.style)) kids.push(el('div', { class: 'btn-row' }, el('button', { class: 'btn', type: 'button', text: 'Reset format', onclick: () => applyStyle(fillTargets(items), { color: null, dash: null, width: null, marker: null, size: null, fill: null, fillOp: null }) })));
   if (app.colorMode === 'status') kids.push(el('p', { class: 'note-line', text: 'Status colors are on under Display, so lines show their definition status instead of these colors.' }));
-  out.push(sec('Line format', ...kids));
+  out.push(sec(curves.length ? 'Line format' : 'Point format', ...kids));
 }
 function itemOf(key) {
   const id = +key.slice(1);

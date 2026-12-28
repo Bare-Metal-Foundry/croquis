@@ -429,6 +429,7 @@ Description (JSON; lengths in "units", angles in degrees)
     {"id":"g","type":"polygon","center":[x,y],"vertex":[x,y],"sides":6}  parts: g.edge1… g.circle g.center
     optional on any entity: "style": {"color":"blue"|"#rrggbb","dash":"dash|hidden|dot|dashdot|center|phantom",
                                       "width":1.6, "fill":"blue", "fillOpacity":0.3}
+                 on a point also: "marker":"dot|circle|square|diamond|cross|x", "size":2.9
   ],
   references: "id", "id.start", "id.end", "id.center", rect/slot/polygon parts, and "origin".
   Colors: ink grey red orange amber green teal cyan blue violet magenta brown, or #rrggbb.

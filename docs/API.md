@@ -101,7 +101,7 @@ Every entity has an `id` that the rest of the description refers to. `"construct
 
 `origin` is the fixed point (0, 0). Parts chain: `plate.bottom.start`.
 
-Optional `style` on any entity: `color` (`ink grey red orange amber green teal cyan blue violet magenta brown` or `#rrggbb`), `dash` (`dash hidden dot dashdot center phantom`), `width` (px), `fill` (a color: fills a circle or a closed outline) and `fillOpacity` (0–1). A filled outline with a filled hole of the same fill shows the hole empty.
+Optional `style` on any entity: `color` (`ink grey red orange amber green teal cyan blue violet magenta brown` or `#rrggbb`), `dash` (`dash hidden dot dashdot center phantom`), `width` (px), `fill` (a color: fills a circle or a closed outline) and `fillOpacity` (0–1). A filled outline with a filled hole of the same fill shows the hole empty. On a `point`: `marker` (`dot circle square diamond cross x`), `size` (px, the radius of the marker) and `width` (px, the stroke of circle, cross and x).
 
 ### Relations
 

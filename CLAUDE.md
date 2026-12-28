@@ -40,6 +40,7 @@ Constrained 2D sketcher (SolidWorks-style relations and dimensions) that runs in
   - `solve()` solves the geometry first, then the texts with the geometry held, and both together only if that fails. Texts do not count in the degrees of freedom.
   - Use `sk.removeNote(id)` to delete a note, `K.moveText` to move one, and `fitTexts()` after changing a text or its size (`commit()` runs it). Code that loops over points should skip the ones of texts (`sk.textOf(id)`) when it means geometry.
 - Text has no background box. Dimension lines are clipped around their value (`drawDim` → `silentCtx`, `clipOut`, `dimText`). Export contexts (`SvgCtx`, `PdfCtx`, `TikzCtx`) implement the canvas calls the renderer uses, `clip()` included. Keep them in step when the renderer uses a new canvas call.
+- Point format: `e.style` (`marker`, `size`, `width`, `color`) on any point, owned ones included (saved inside their line, arc or circle by `ptJ`). Code that makes a copy of an entity must copy the styles of its points too. `formatTargets` gives a whole corner the same format; owned points with a style ignore `app.showPoints` and are exported.
 - When adding a shortcut, also update the shortcut list (`openShortcuts`), the sidebar tips (`pmSketch`) and the README table.
 
 ## Testing
