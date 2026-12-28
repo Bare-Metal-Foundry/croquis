@@ -385,6 +385,7 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .ctx button.qt { justify-content: center; width: 32px; height: 32px; padding: 0; }
 .ctx button.qt[aria-pressed="true"] { background: var(--active-bg); color: var(--select-ink); }
 .ctx button.qt svg { width: 18px; height: 18px; }
+.ctx button.qt .glyph-ico { width: 24px; height: 24px; }
 .ctx .ctx-quick + hr { margin: 4px 0; }
 
 .toast {
@@ -7863,8 +7864,15 @@ function showCtx(ev) {
   while (items.length && items[items.length - 1] === '-') items.pop();
   openCtx(ev, items, quickTools());
 }
-/* Relations of a selection, as menu items. */
-const relationItems = (ents) => K.availableRelations(app.sk, ents).slice(0, 8).map((a) => [relLabel(a.key), () => applyRelations(a)]);
+/* Relations of a selection, as one menu item: their icons, two by two, each
+   with its name as a tooltip. */
+function relationItems(ents) {
+  const list = K.availableRelations(app.sk, ents).slice(0, 8);
+  return !list.length ? [] : [el('div', { class: 'ctx-quick', role: 'group', 'aria-label': 'Relations' }, list.map((a) => el('button', {
+    type: 'button', role: 'menuitem', class: 'qt', title: relLabel(a.key), 'aria-label': relLabel(a.key),
+    onclick: () => { hideCtx(); applyRelations(a); },
+  }, glyphIco((K.REL_INFO[a.key] || {}).glyph))))];
+}
 /* The relations come up by themselves, next to the pointer, once the entities
    to relate are selected: two of them, or up to `max` one click after the
    other (Symmetric and Intersection take three). Nothing else is offered:
@@ -7874,12 +7882,13 @@ function offerRelations(ev, max) {
   if (!ev || ents.length !== app.sel.length || ents.length < 2 || ents.length > max) return;
   if (K.availableRelations(app.sk, ents).some((a) => a.key !== 'fix')) openCtx(ev, relationItems(ents), null, 14);
 }
-/* Shows the menu with its corner at the pointer, or `gap` px away from it so
+/* Items are [label, action], '-' for a rule, or an element.
+   Shows the menu with its corner at the pointer, or `gap` px away from it so
    that a second click or the next entity is not caught by the menu. */
 function openCtx(ev, items, head, gap = 0) {
   const menu = $('ctx');
   menu.replaceChildren(...(head ? [head] : []), ...(head && items.length ? [el('hr')] : []),
-    ...items.map((it) => it === '-' ? el('hr') : el('button', { type: 'button', role: 'menuitem', text: it[0], onclick: () => { hideCtx(); it[1](); } })));
+    ...items.map((it) => it === '-' ? el('hr') : it.nodeType ? it : el('button', { type: 'button', role: 'menuitem', text: it[0], onclick: () => { hideCtx(); it[1](); } })));
   menu.hidden = false;
   const put = (at, size, room) => (gap && at + gap + size > room - 4 ? Math.max(4, at - gap - size) : clamp(at + gap, 4, Math.max(4, room - size - 4)));
   menu.style.left = put(ev.sx, menu.offsetWidth || 200, app.W) + 'px';
