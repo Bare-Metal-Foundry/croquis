@@ -43,7 +43,7 @@ npx github:Bare-Metal-Foundry/croquis build spec.json --svg figure.svg --pdf fig
 - Link Values: several dimensions share one value.
 
 **Modify**
-- Fillet, Trim (click or drag across), Mirror (stays symmetric), Construction geometry.
+- Fillet, Trim (click or drag across), Mirror (stays symmetric), Construction geometry: `X` makes the selection construction, or solid again. The *Construction* group, always first in the Browser, hides or shows all of it with one click.
 - **Copy and paste** (Ctrl+C / Ctrl+X / Ctrl+V): the selection is pasted with the relations and dimensions between its own entities, in the same drawing, another tab or another window. **Duplicate** (Ctrl+D) makes the copy right next to the selection, a grid step away; press it again to repeat. A pasted or duplicated copy follows the mouse until you click to place it (on the grid when snapping is on); Esc or a right click cancels it.
 - **Turn** (R): turns the selection a quarter turn, or a pasted copy while you place it. Horizontal and vertical relations and dimensions inside it turn too, and lines attached to it follow. With nothing selected, R draws a rectangle.
 - **Templates**: select a part (a connector outline with its dimensions and a reference text, say), then right-click › *Make a template*. Place it again from the Browser, or copy and paste an instance (into another drawing too). Each instance is ordinary geometry, selected, moved and turned as one piece. A dimension shared by all instances (*All*) changes every instance at once, from any of them or from the Browser; one set *Each* instance, like the reference text (J1, J2…, counting up for each new instance), stays its own.
@@ -102,7 +102,7 @@ The drawing travels inside the link itself, after the `#`, compressed. There is 
 | `C` | Circle | `M` | Mirror |
 | `A` | Arc | `O` | Offset |
 | `P` | Point | `Shift+T` | Text note |
-| `Q` | Toggle construction | `H` / `Shift+H` | Hide selection / show all |
+| `X` or `Q` | Toggle construction | `H` / `Shift+H` | Hide selection / show all |
 | `Ctrl+G` | Group | `G` | Snap to grid |
 | `F` | Zoom to fit | `Shift+R` / `Shift+D` | Show or hide relations / dimensions |
 | `Ctrl+C` / `Ctrl+X` | Copy / cut the selection | `Ctrl+V` | Paste: the copy follows the pointer until you click (or paste a picture to trace) |

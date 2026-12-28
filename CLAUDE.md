@@ -47,6 +47,7 @@ Constrained 2D sketcher (SolidWorks-style relations and dimensions) that runs in
   - `atRealSize(R, draw)` runs the drawing code with a context whose unit is the symbol pixel, magnified by `R.z` (`ctx.scale`, or `scaledCtx` for the exports, which have no `scale()`). So no size constant needs a second version, but anything that must keep its size on screen (highlights, thinnest line, handles) is divided by `R.z`.
   - Entities, dimensions and notes go through it, in the scene, previews and exports. The grid, relation badges, handles and picking stay in screen pixels: `inScreen` converts the boxes recorded for picking. To measure notes without drawing them, use `layoutRC`.
   - Sizes in mm: `widthMm`, `sizeMm`, `textMm`, `arrowMm` (`K.MM_KEYS`), in the style of an entity, in `c.fmt` of a dimension, on a note itself. They win over the px ones, and `toPx` shows them in proportion in a schematic. `scaleSketch` must scale any new one.
+- The *Construction* group of the Browser (`constructionRow`) is built in, not one of `sk.groups`: `sk.hideConstruction` (saved with the drawing) makes `entVisible` false for every entity with `construction`. Tools that draw construction geometry show it again first (`revealConstruction`).
 - When adding a shortcut, also update the shortcut list (`openShortcuts`), the sidebar tips (`pmSketch`) and the README table.
 
 ## Testing

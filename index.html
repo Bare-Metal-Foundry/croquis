@@ -828,7 +828,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
               <button class="tb" data-tool="trim" title="Trim to closest (T)"><svg class="i"><use href="#i-trim"/></svg>Trim</button>
               <button class="tb" data-tool="mirror" title="Mirror Entities (M)"><svg class="i"><use href="#i-mirror"/></svg>Mirror</button>
               <button class="tb" data-tool="offset" title="Offset Entities (O): copy lines, arcs and circles at a distance"><svg class="i"><use href="#i-offset"/></svg>Offset</button>
-              <button class="tb" id="btnConstruct" title="Toggle construction geometry on the selection (Q)"><svg class="i"><use href="#i-construct"/></svg>Construction</button>
+              <button class="tb" id="btnConstruct" title="Toggle construction geometry on the selection (X or Q)"><svg class="i"><use href="#i-construct"/></svg>Construction</button>
               <button class="tb" id="btnDelete" title="Delete selection (Del)"><svg class="i"><use href="#i-trash"/></svg>Delete</button>
             </div>
             <div class="grp-label">Modify</div>
@@ -1039,6 +1039,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       this.pictures = new Map();
       this.templates = new Map();
       this.units = 'mm';
+      this.hideConstruction = false;
       this.nextId = 1;
       this.counters = defaultCounters();
       this.originId = 0;
@@ -1175,7 +1176,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         const g = this.groups.get(n.group), l = this.layers.get(n.layer);
         return !n.hidden && !(g && g.hidden) && !(l && l.hidden);
       }
-      if (e.hidden) return false;
+      if (e.hidden || (this.hideConstruction && e.construction)) return false;
       if (e.group) { const g = this.groups.get(e.group); if (g && g.hidden) return false; }
       return true;
     }
@@ -1394,6 +1395,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         format: 'croquis', version: 2, units: this.units === 'in' ? 'in' : 'mm', nextId: this.nextId, counters: Object.assign({}, this.counters),
         entities, constraints, groups, layers, notes, vars, activeLayer: this.activeLayer,
       };
+      if (this.hideConstruction) out.hideConstruction = true;
       if (this.sheet) out.sheet = JSON.parse(JSON.stringify(this.sheet));
       if (cleanReal(this.real)) out.real = cleanReal(this.real);
       if (this.pictures.size) out.pictures = [...this.pictures.values()].map((p) => Object.assign({}, p));
@@ -1509,6 +1511,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       sk.sheet = cleanSheet(j.sheet);
       sk.real = cleanReal(j.real);
       sk.units = j.units === 'in' ? 'in' : 'mm';
+      sk.hideConstruction = !!j.hideConstruction;
       for (const o of arr(j.pictures)) {
         const p = cleanPicture(o);
         if (p) sk.pictures.set(p.id, p);
@@ -4765,7 +4768,7 @@ function hotSet() {
   if (app.hoverCon) { const c = app.sk.cons.get(app.hoverCon); if (c) c.refs.forEach((r) => s.add(r)); }
   if (app.hoverGroup) {
     for (const e of app.sk.ents.values()) {
-      if (e.group !== app.hoverGroup) continue;
+      if (app.hoverGroup === 'construction' ? !e.construction : e.group !== app.hoverGroup) continue;
       s.add(e.id);
       for (const p of app.sk.ownedPoints(e.id)) s.add(p);
     }
@@ -6833,6 +6836,7 @@ function setTool(name) {
   hidePop();
   if (name !== 'select') setTab(isNoteTool(name) ? 'notes' : 'sketch');
   if (name !== 'select' && app.side) openSide(false);
+  if (name === 'centerline' || (app.opts.construction && DRAW_TOOLS.includes(name))) revealConstruction();
   if (name === 'dim' && !app.showDims) { setShowDims(true); toast('Dimensions are shown again so you can see the new one.'); }
   app.tool = name;
   app.inf = null; app.hud = null; app.hover = null;
@@ -7330,6 +7334,7 @@ function toggleConstruction() {
   const all = ids.every((id) => sk.get(id).construction);
   for (const id of ids) sk.get(id).construction = !all;
   commit(before);
+  if (!all && sk.hideConstruction) toast('Hidden with the rest of the construction geometry. The eye of Construction, in the Browser, shows it again.');
 }
 function applyParam(e, field, v) {
   const sk = app.sk, before = snapshot();
@@ -7494,7 +7499,7 @@ function pmTool(out) {
   if (name === 'sheet') pmSheet(out);
   if (isNoteTool(name)) pmNoteTool(out, name);
   out.push(helpSec('How to', el('p', { class: 'hint', text: hintFor(name) })));
-  if (DRAW_TOOLS.includes(name)) out.push(sec('Options', checkbox('pmConstr', 'For construction', app.opts.construction, (v) => { app.opts.construction = v; savePrefs(); requestRender(); }),
+  if (DRAW_TOOLS.includes(name)) out.push(sec('Options', checkbox('pmConstr', 'For construction', app.opts.construction, (v) => { app.opts.construction = v; if (v) revealConstruction(); savePrefs(); requestRender(); }),
     el('p', { class: 'hint', html: undefined }, 'Hold ', el('kbd', { text: 'Ctrl' }), ' while sketching to skip automatic relations.')));
   out.push(sec(null, el('div', { class: 'btn-row' }, el('button', { class: 'btn', type: 'button', text: 'Done', onclick: () => setTool('select') }))));
 }
@@ -8025,7 +8030,7 @@ function showCtx(ev) {
       if (items.length) items.push('-');
       items.push(...relationItems(ents));
       items.push('-');
-      items.push(['Construction geometry', toggleConstruction]);
+      items.push(['Construction geometry (X)', toggleConstruction]);
     }
     if (ents.length || selNotes().length || selPictures().length) {
       if (items.length) items.push('-');
@@ -8784,7 +8789,7 @@ function onKeyDown(e) {
   if (map[k]) { setTool(map[k]); return; }
   if (k === 'f') { zoomFit(); return; }
   if (k === 'g') { setSnap(!app.snapGrid); return; }
-  if (k === 'q') { toggleConstruction(); }
+  if (k === 'x' || k === 'q') { toggleConstruction(); }
 }
 function onKeyUp(e) {
   if (e.key === 'Control' || e.key === 'Meta') { app.noInfer = false; requestRender(); }
@@ -10238,6 +10243,8 @@ const sameSet = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
    set stays selected, so pressing H again shows it. */
 function hideToggle() {
   const sk = app.sk;
+  if (constructionPicked()) { setConstructionHidden(true); toast('Construction geometry hidden. Press H to show it again.'); return; }
+  if (!app.sel.length && !app.selGroups.length && sk.hideConstruction && app.hideMemo && app.hideMemo.construction) { setConstructionHidden(false); return; }
   let t = hideTargets();
   if (!app.sel.length && app.hideMemo && targetsAlive(app.hideMemo) && (!app.selGroups.length || sameSet(new Set(app.selGroups), app.hideMemo.groups))) t = app.hideMemo;
   if (!targetCount(t)) {
@@ -10281,7 +10288,9 @@ function hiddenSummary() {
   if (d) parts.push(pl(d, 'dimension'));
   if (n) parts.push(pl(n, 'note'));
   if (l) parts.push(pl(l, 'note layer'));
-  const count = g + e + d + n + l;
+  const c = sk.hideConstruction ? 1 : 0;
+  if (c) parts.push(parts.length ? 'the construction geometry' : 'Construction geometry');
+  const count = g + e + d + n + l + c;
   const text = parts.length ? (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0]) + (count === 1 ? ' is hidden.' : ' are hidden.') : '';
   return { count, text };
 }
@@ -10289,6 +10298,7 @@ function showAllHidden() {
   const sk = app.sk, { count } = hiddenSummary();
   if (!count) { toast('Nothing is hidden.'); return; }
   const before = snapshot();
+  sk.hideConstruction = false;
   for (const x of sk.groups.values()) x.hidden = false;
   for (const x of sk.ents.values()) delete x.hidden;
   for (const x of sk.cons.values()) delete x.hidden;
@@ -10413,6 +10423,40 @@ function showSection() {
       row('i-dim', 'Dimensions', app.showDims, setShowDims, 'Dimensions and their values. Shift+D shows or hides them.')));
 }
 function sectionHead(title, ...tools) { return el('header', { class: 'sb-h' }, el('h3', { text: title }), ...tools); }
+/* The built-in Construction group: all the construction geometry, whatever
+   groups its items are in. It is not in sk.groups; hiding it only sets
+   sk.hideConstruction, so an item joins or leaves it by its own nature. */
+const constructionKeys = () => [...app.sk.ents.values()].filter((e) => e.construction).map((e) => keyE(e.id));
+/* Is it what its row in the Browser has just selected? */
+const constructionPicked = () => app.sel.length > 0 && !!app.consSel && app.consSel === app.sel.join();
+function setConstructionHidden(hidden) {
+  const before = snapshot();
+  app.sk.hideConstruction = hidden;
+  app.hideMemo = { groups: new Set(), ents: new Set(), dims: new Set(), notes: new Set(), construction: true };
+  commit(before);
+}
+/* Before drawing construction geometry, which would not show. */
+function revealConstruction() {
+  if (!app.sk || !app.sk.hideConstruction) return;
+  setConstructionHidden(false);
+  toast('Construction geometry is shown again so you can see what you draw.');
+}
+function constructionRow() {
+  const keys = constructionKeys(), off = app.sk.hideConstruction;
+  const row = el('li', { class: 'sb-row' + (off ? ' off' : ''), role: 'option', 'aria-selected': String(constructionPicked()), 'data-gid': 'construction', title: 'All the construction geometry (X makes the selection construction)' });
+  row.append(miniBtn(off ? 'i-hide' : 'i-eye', off ? 'Show construction geometry' : 'Hide construction geometry', (e) => { e.stopPropagation(); setConstructionHidden(!off); }, off ? '' : 'on'),
+    svgUse('i-construct', 'i sm'), el('span', { class: 'sb-name', text: 'Construction' }), el('span', { class: 'sb-count', text: String(keys.length) }));
+  row.addEventListener('click', () => {
+    if (off) { setConstructionHidden(false); return; }
+    if (app.tool !== 'select') setTool('select');
+    const shown = keys.filter(keyAlive);
+    app.consSel = shown.join();
+    setSel(shown);
+  });
+  row.addEventListener('mouseenter', () => { app.hoverGroup = 'construction'; requestRender(); });
+  row.addEventListener('mouseleave', () => { app.hoverGroup = 0; requestRender(); });
+  return row;
+}
 function groupsSection() {
   const sk = app.sk;
   const counts = new Map();
@@ -10420,13 +10464,13 @@ function groupsSection() {
   for (const c of sk.cons.values()) if (c.dim && c.group) counts.set(c.group, (counts.get(c.group) || 0) + 1);
   const box = el('section', { class: 'sb-sec', 'aria-label': 'Groups' },
     sectionHead('Groups', miniBtn('i-plus', 'Group the selection (Ctrl+G)', () => groupSelection(app.sel.slice()))));
+  const list = el('ul', { class: 'sb-list', role: 'listbox', 'aria-multiselectable': 'true', 'aria-label': 'Groups' }, constructionRow());
+  box.append(list);
   if (!sk.groups.size) {
     box.append(el('p', { class: 'sb-empty' }, 'Select geometry or dimensions and press ', el('kbd', { text: 'Ctrl+G' }), ' to group them. Groups can be colored and hidden together.'));
     return box;
   }
-  const list = el('ul', { class: 'sb-list', role: 'listbox', 'aria-multiselectable': 'true', 'aria-label': 'Groups' });
   for (const g of sk.groups.values()) list.append(groupRow(g, counts.get(g.id) || 0));
-  box.append(list);
   box.append(el('p', { class: 'sb-empty', style: 'margin-top:6px' }, 'Click a group to select it. ', el('kbd', { text: 'H' }), ' hides the selected groups and shows them again.'));
   return box;
 }
@@ -11607,7 +11651,7 @@ function openShortcuts() {
   const rows = [
     ['L', 'Line'], ['Shift+L', 'Centerline'], ['R', 'Rectangle; with a selection, or a copy being placed, turn it 90°'], ['C', 'Circle'], ['A', 'Arc'], ['P', 'Point'],
     ['D', 'Smart Dimension'], ['E', 'Fillet'], ['T', 'Trim'], ['M', 'Mirror'], ['O', 'Offset'], ['Shift+T', 'Text note'],
-    ['Q', 'Toggle construction'], ['H / Shift+H', 'Hide or show the selection / show everything'], ['Ctrl+G', 'Group the selection'],
+    ['X / Q', 'Toggle construction'], ['H / Shift+H', 'Hide or show the selection / show everything'], ['Ctrl+G', 'Group the selection'],
     ['G', 'Snap to grid'], ['N / Shift+N', 'Larger / smaller grid step (or hold the snap button)'], ['F', 'Zoom to fit'], ['Ctrl', 'Hold while sketching to skip automatic relations'],
     ['Ctrl+Z / Ctrl+Y', 'Undo / redo'], ['Ctrl+S', 'Save (Shift for a copy)'], ['Ctrl+O', 'Open a saved sketch'], ['Ctrl+A', 'Select all'],
     ['Ctrl+C / Ctrl+X', 'Copy / cut the selection'], ['Ctrl+V', 'Paste: the copy follows the pointer until you click (Esc cancels), or paste a picture to trace'],
