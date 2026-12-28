@@ -359,6 +359,9 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .grid-menu button { justify-content: flex-start; }
 .grid-menu button::before { content: ""; flex: none; width: 12px; }
 .grid-menu button[aria-checked="true"]::before { content: "✓"; color: var(--select-ink); }
+.fbtn.fmode { flex-basis: 100%; height: 22px; gap: 3px; margin-bottom: 2px; font: 500 11px var(--font-ui); color: var(--ink); border: 1px solid var(--rule); }
+.fbtn.fmode svg { width: 14px; height: 14px; flex: none; }
+.fbtn.fmode[aria-pressed="true"] { color: var(--select-ink); border-color: currentColor; }
 .fbtn.funits { width: auto; height: 22px; padding: 0 6px; font: 12px var(--font-num); color: var(--ink); border: 1px solid var(--rule); }
 .dirty-star { margin-left: -4px; font-weight: 600; font-size: 17px; color: var(--hover); cursor: help; }
 
@@ -543,7 +546,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   .dtab-new { width: 30px; padding: 0; justify-content: center; }
   .dtab-new .lbl-new { display: none; }
   .fview { grid-area: view; flex-wrap: nowrap; }
-  .fview .zoom, .fview .funits { flex-basis: auto; margin: 0; }
+  .fview .zoom, .fview .funits, .fview .fmode { flex-basis: auto; margin: 0; }
+  .fview .fmode { width: auto; padding: 0 5px; }
   .fview .zoom { display: none; }
   .stage { grid-area: stage; }
   .ribbon { grid-area: tools; flex-direction: row; width: auto; padding: 0; }
@@ -660,7 +664,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 4l8.5 4.5L12 13 3.5 8.5z"/><path d="M3.5 12.5L12 17l8.5-4.5M3.5 16.5L12 21l8.5-4.5"/></symbol>
     <symbol id="i-gridlines" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16" opacity=".7"/></symbol>
-    <symbol id="i-points" viewBox="0 0 24 24"><path d="M6 6.5h12v11H6z" opacity=".7"/><g fill="currentColor" stroke="none"><circle cx="6" cy="6.5" r="2.5"/><circle cx="18" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><circle cx="18" cy="17.5" r="2.5"/></g></symbol>
+    <symbol id="i-schematic" viewBox="0 0 24 24"><path d="M6 6.5h12v11H6z" opacity=".7"/><g fill="currentColor" stroke="none"><circle cx="6" cy="6.5" r="2.5"/><circle cx="18" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><circle cx="18" cy="17.5" r="2.5"/></g></symbol>
+    <symbol id="i-drawing" viewBox="0 0 24 24"><path d="M4 4.5h16v9H4z"/><path d="M4 16v5M20 16v5M4 18.5h16" stroke-width="1.2"/><path d="M4 18.5l3.6-1.5v3zM20 18.5l-3.6-1.5v3z" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
     <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.8"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"/></symbol>
@@ -893,9 +898,9 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       </nav>
       <div class="fview" role="group" aria-label="View">
         <button class="fbtn funits" id="btnUnits" type="button" title="Units of this drawing: click to switch between millimetres and inches">mm</button>
+        <button class="fbtn fmode" id="btnMode" type="button" aria-pressed="false"><svg class="i sm"><use href="#i-schematic"/></svg><span id="modeLbl">Schematic</span></button>
       <button class="fbtn" id="btnGrid" type="button" aria-pressed="true" title="Show or hide the grid" aria-label="Grid"><svg class="i sm"><use href="#i-gridlines"/></svg></button>
       <button class="fbtn" id="btnSnap" type="button" aria-pressed="false" title="Snap to grid (G)" aria-label="Snap to grid" aria-haspopup="menu"><svg class="i sm"><use href="#i-grid"/></svg></button>
-      <button class="fbtn" id="btnPoints" type="button" aria-pressed="true" title="Show or hide the points at corners, line ends and centers (those with their own format stay)" aria-label="Corner points"><svg class="i sm"><use href="#i-points"/></svg></button>
       <button class="fbtn" id="btnFit" type="button" title="Zoom to fit (F)" aria-label="Zoom to fit"><svg class="i sm"><use href="#i-fit"/></svg></button>
         <button class="zoom" id="gridLbl" type="button" aria-label="Grid step" aria-haspopup="menu"></button>
         <span class="zoom" id="zoomLbl" title="Zoom: screen pixels per millimetre"></span>
@@ -1029,6 +1034,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       this.vars = new Map();
       this.activeLayer = 0;
       this.sheet = null;
+      this.real = null;
       this.pictures = new Map();
       this.templates = new Map();
       this.units = 'mm';
@@ -1125,7 +1131,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     addCon(type, refs, o = {}) {
       const id = this._id();
       const c = { id, type, refs: refs.slice(), data: o.data || {}, implicit: !!o.implicit };
-      if (isDimType(type)) { c.dim = true; c.value = o.value; c.driven = !!o.driven; c.label = o.label || null; }
+      if (isDimType(type)) { c.dim = true; c.value = o.value; c.driven = !!o.driven; c.label = o.label || null; if (sizesMm(o.fmt)) c.fmt = sizesMm(o.fmt); }
       this.cons.set(id, c);
       return id;
     }
@@ -1367,6 +1373,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
           o.value = c.value;
           if (c.driven) o.driven = true;
           if (c.label) o.label = Object.assign({}, c.label);
+          if (sizesMm(c.fmt)) o.fmt = sizesMm(c.fmt);
           if (c.name) o.name = c.name;
           if (c.expr) o.expr = c.expr;
           if (c.hidden) o.hidden = true;
@@ -1387,6 +1394,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         entities, constraints, groups, layers, notes, vars, activeLayer: this.activeLayer,
       };
       if (this.sheet) out.sheet = JSON.parse(JSON.stringify(this.sheet));
+      if (cleanReal(this.real)) out.real = cleanReal(this.real);
       if (this.pictures.size) out.pictures = [...this.pictures.values()].map((p) => Object.assign({}, p));
       if (this.templates.size) out.templates = [...this.templates.values()].map((t) => JSON.parse(JSON.stringify(t)));
       return out;
@@ -1463,6 +1471,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         if (o.tk | 0) c.tk = o.tk | 0;
         if (isDimType(o.type)) {
           c.dim = true; c.value = num(o.value); c.driven = !!o.driven; c.label = o.label ? Object.assign({}, o.label) : null;
+          if (sizesMm(o.fmt)) c.fmt = sizesMm(o.fmt);
           if (typeof o.name === 'string' && isIdent(o.name) && !reservedName(o.name) && !names.has(lc(o.name))) { c.name = o.name; names.add(lc(o.name)); }
           if (typeof o.expr === 'string' && o.expr.trim() && !c.driven) c.expr = o.expr.trim().slice(0, 400);
           if (o.hidden) c.hidden = true;
@@ -1497,6 +1506,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         for (const k of gone) sk.ents.delete(k);
       }
       sk.sheet = cleanSheet(j.sheet);
+      sk.real = cleanReal(j.real);
       sk.units = j.units === 'in' ? 'in' : 'mm';
       for (const o of arr(j.pictures)) {
         const p = cleanPicture(o);
@@ -1566,6 +1576,27 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   function cleanColor(v) {
     return typeof v === 'string' && (/^[a-z]{2,16}$/.test(v) || /^#[0-9a-f]{6}$/i.test(v)) ? v : null;
   }
+  /* Sizes of the symbols in mm of the drawing: line thickness, marker or
+     symbol size, height of the text, length of the arrowheads. */
+  const MM_KEYS = ['widthMm', 'sizeMm', 'textMm', 'arrowMm'];
+  const posMm = (v) => (v !== null && v !== '' && Number.isFinite(+v) && +v > 0 ? Math.min(+v, 1e6) : 0);
+  function sizesMm(o, keys = MM_KEYS) {
+    const out = {};
+    if (o && typeof o === 'object') for (const k of keys) if (posMm(o[k])) out[k] = posMm(o[k]);
+    return Object.keys(out).length ? out : null;
+  }
+  /* Schematic or drawing: on is true for a drawing, where every symbol has a
+     size in mm and scales with the geometry; k is the mm that one pixel of a
+     symbol stands for (own: chosen by the user); line, text, arrow and point
+     are the sizes (mm) of what has none of its own. */
+  const REAL_KEYS = ['line', 'text', 'arrow', 'point'];
+  function cleanReal(o) {
+    if (!o || typeof o !== 'object') return null;
+    const r = { on: !!o.on };
+    if (posMm(o.k)) { r.k = posMm(o.k); if (o.own) r.own = true; }
+    for (const k of REAL_KEYS) if (posMm(o[k])) r[k] = posMm(o[k]);
+    return r.on || Object.keys(r).length > 1 ? r : null;
+  }
   function cleanStyle(s) {
     if (!s || typeof s !== 'object') return null;
     const o = {};
@@ -1575,6 +1606,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     if (Number.isFinite(+s.width) && +s.width > 0) o.width = clamp(+s.width, 0.3, 12);
     if (MARKER_KEYS.includes(s.marker)) o.marker = s.marker;
     if (Number.isFinite(+s.size) && +s.size > 0) o.size = clamp(+s.size, 0.5, 20);
+    Object.assign(o, sizesMm(s, ['widthMm', 'sizeMm']));
     const fill = cleanColor(s.fill);
     if (fill) { o.fill = fill; if (Number.isFinite(+s.fillOp)) o.fillOp = clamp(+s.fillOp, 0.05, 1); }
     return Object.keys(o).length ? o : null;
@@ -1656,6 +1688,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     if (o.type === 'support' && !['fixed', 'pin', 'roller'].includes(n.kind)) n.kind = 'pin';
     if (o.hidden) n.hidden = true;
     if (o.type === 'text' && +o.mm > 0 && Number.isFinite(+o.mm)) n.mm = +o.mm;
+    Object.assign(n, sizesMm(o));
     if (sk.groups.has(o.group | 0)) n.group = o.group | 0;
     if (o.tk | 0) n.tk = o.tk | 0;
     for (const k of NOTE_ANCHORS[o.type]) {
@@ -4226,7 +4259,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     evaluateEquations, propagate, retarget, linkSource, setDimExpr, addVar, setVar, renameVar, renameDim, deleteVar,
     linkDims, unlinkDims, usersOf, nameError, freeName, dimValueError, EXPR_FUNCS,
     // notes and styles
-    NOTE_TYPES, NOTE_DEFAULTS, NOTE_PREFIX, NOTE_ANCHORS, BOX_PTS, BOX_ROLES, BOX_NAMES, BOX_SIDES, SIDE_ROLES, boxIds, sideIds, heldTexts, putBox, syncTexts, moveText, resizeText, DASH_KEYS, MARKER_KEYS, cleanStyle, cleanColor,
+    NOTE_TYPES, NOTE_DEFAULTS, NOTE_PREFIX, NOTE_ANCHORS, BOX_PTS, BOX_ROLES, BOX_NAMES, BOX_SIDES, SIDE_ROLES, boxIds, sideIds, heldTexts, putBox, syncTexts, moveText, resizeText, DASH_KEYS, MARKER_KEYS, cleanStyle, cleanColor, MM_KEYS, REAL_KEYS, sizesMm, cleanReal,
   };
 });
 
@@ -4305,15 +4338,15 @@ function uprightAngle(a) {
   else if (a < -Math.PI / 2 - 1e-6) a += Math.PI;
   return Math.abs(a) < 1e-6 ? 0 : a;
 }
-function drawDimMark(ctx, x, y, mark, col, a = 0) {
-  const c = Math.cos(a), s = Math.sin(a);
+function drawDimMark(ctx, x, y, mark, col, a = 0, f = 1) {
+  const c = Math.cos(a) * f, s = Math.sin(a) * f;
   const at = (lx, ly) => [x + lx * c - ly * s, y + lx * s + ly * c];
   ctx.save();
-  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.3; ctx.setLineDash([]);
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.3 * f; ctx.setLineDash([]);
   if (mark === 'link') {
-    for (const dx of [-2.3, 2.3]) { const [px, py] = at(dx, 0.5); ctx.beginPath(); ctx.arc(px, py, 2.7, 0, TAU); ctx.stroke(); }
+    for (const dx of [-2.3, 2.3]) { const [px, py] = at(dx, 0.5); ctx.beginPath(); ctx.arc(px, py, 2.7 * f, 0, TAU); ctx.stroke(); }
   } else {
-    ctx.font = '700 12px ' + FONT_NUM; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '700 ' + +(12 * f).toFixed(3) + 'px ' + FONT_NUM; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const [px, py] = at(0, 1);
     fillTextAt(ctx, 'Σ', px, py, a);
   }
@@ -4438,9 +4471,97 @@ function lookColor(R, e, src) {
   if (custom && app.colorMode !== 'status') return colorOf(custom, DARK) || R.pal.ink;
   return status === 'full' ? R.pal.ink : R.pal.under;
 }
+/* ---------- schematic and drawing ----------
+   Symbols (line thicknesses, points, arrowheads, the values of dimensions,
+   notes) are designed in pixels. In a schematic they keep that size on
+   screen whatever the zoom. In a drawing (sk.real.on) one of those pixels
+   stands for realK() mm, so symbols scale with the geometry and the picture
+   is the same at any zoom and in every export. A size given in mm (widthMm,
+   sizeMm, textMm, arrowMm) is kept as it is; toPx() turns it into symbol
+   pixels, so it shows in the same proportion in a schematic. */
+const SYMBOL = { line: 1.6, text: 13, arrow: 9, point: 5.8 };
+const realOn = () => !!(app.sk && app.sk.real && app.sk.real.on);
+/* The usual pen thicknesses: each about 1.4 times the one before. */
+const PENS = [1, 1.4, 2, 2.5, 3.5, 5, 7, 10];
+function penNear(v) {
+  const p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p;
+  return +(PENS.reduce((a, b) => (Math.abs(Math.log(b / m)) < Math.abs(Math.log(a / m)) ? b : a)) * p).toPrecision(6);
+}
+const penNext = (v, dir) => { let q = penNear(v); if (dir > 0 ? q <= v * 1.001 : q >= v * 0.999) q = penNear(q * (dir > 0 ? 1.41 : 1 / 1.41)); return q; };
+/* mm per symbol pixel that looks like s screen px per mm, with a usual pen
+   for the lines. */
+const kFor = (s) => penNear(SYMBOL.line / s) / SYMBOL.line;
+function realK() {
+  const sk = app.sk, q = sk.real || {};
+  if (q.k > 0 && q.own) return q.k;
+  if (sheetShown()) return K.sheetK(sk.sheet) / PX_PER_MM; // the usual print sizes on that paper
+  if (q.k > 0) return q.k;
+  const b = sk.bbox(), span = b ? Math.max(b.x1 - b.x0, b.y1 - b.y0) : 0;
+  return kFor(span > 1e-9 ? 600 / span : 4);
+}
+/* mm to symbol pixels; a schematic keeps them within what can be read. */
+const toPx = (mm) => { const v = mm / realK(); return realOn() ? v : clamp(v, 0.5, 60); };
+/* Size (symbol px) of what has none of its own. */
+const symPx = (key) => { const q = app.sk.real; return q && q[key] > 0 ? toPx(q[key]) : SYMBOL[key]; };
+const lineDef = (R) => (R.exp && !realOn() && !(app.sk.real && app.sk.real.line) ? 1.4 : symPx('line'));
+/* Thickness on screen of a line w thick: never so thin that it is lost. */
+const hair = (R, w) => (R.z && !R.exp ? Math.max(w, 0.6 / R.z) : w);
+/* Runs draw(Q) with a context Q whose unit is the symbol pixel, z times
+   larger than R's: everything drawn there has its real size. In a schematic
+   Q is R. Boxes kept for picking are turned back into R's units (inScreen). */
+function atRealSize(R, draw) {
+  if (!realOn() || R.z) { draw(R); return; }
+  const z = R.s * realK(), page = R.exp && typeof R.ctx.scale !== 'function';
+  const Q = makeRC(page ? scaledCtx(R.ctx, z) : R.ctx, { exp: R.exp, V: { cx: R.V.cx, cy: R.V.cy, s: R.s / z }, W: R.W / z, H: R.H / z });
+  Q.pal = R.pal; Q.record = R.record; Q.z = z;
+  if (page) { draw(Q); return; }
+  R.ctx.save();
+  R.ctx.scale(z, z);
+  try { draw(Q); } finally { R.ctx.restore(); }
+}
+/* The contexts of the exports have no scale(): this one takes symbol pixels
+   and hands them over z times larger. */
+function scaledCtx(ctx, z) {
+  if (Math.abs(z - 1) < 1e-9) return ctx;
+  const XY = { moveTo: 2, lineTo: 2, quadraticCurveTo: 4, rect: 4, fillRect: 4, strokeRect: 4, arc: 3 };
+  return new Proxy(ctx, {
+    get(t, k) {
+      const v = t[k];
+      if (k === 'lineWidth') return v / z;
+      if (typeof v !== 'function') return v;
+      if (k === 'measureText') return (s) => ({ width: t.measureText(s).width / z });
+      if (k === 'setLineDash') return (d) => t.setLineDash(d.map((x) => x * z));
+      if (k === 'fillText' || k === 'fillTextRot') return (s, x, y, a) => t[k](s, x * z, y * z, a);
+      const n = XY[k] || 0;
+      return (...a) => v.apply(t, a.map((x, i) => (i < n ? x * z : x)));
+    },
+    set(t, k, v) {
+      t[k] = k === 'lineWidth' ? v * z : k === 'font' ? String(v).replace(/(\d+(?:\.\d+)?)px/, (m, q) => +(q * z).toFixed(4) + 'px') : v;
+      return true;
+    },
+  });
+}
+/* A box, or the display list of a note, in screen pixels. */
+function inScreen(R, v) {
+  const z = R.z;
+  if (!z || z === 1) return v;
+  const mul = (x) => (typeof x === 'number' ? x * z : Array.isArray(x) ? x.map(mul) : x);
+  const some = (o, keys) => { const q = Object.assign({}, o); for (const k of keys) if (q[k] !== undefined) q[k] = mul(q[k]); return q; };
+  const size = ['x', 'y', 'w', 'h', 'r', 'pts', 'lh', 'size', 'dx', 'pad', 'corners'];
+  if (!v.items) return some(v, size);
+  const items = v.items.map((it) => some(it, size));
+  return { items, label: v.label ? items[v.items.indexOf(v.label)] || some(v.label, size) : null, ends: some(v.ends, Object.keys(v.ends)) };
+}
+/* Measures notes as they are drawn at s px per mm, wherever they are: only
+   toW() and toS() of the result make sense together. */
+function layoutRC(V, W, H) {
+  const R = makeRC(textMeasurer(), { V: realOn() ? { cx: V.cx, cy: V.cy, s: 1 / realK() } : V, W, H });
+  R.record = false;
+  return R;
+}
 function entLook(R, e) {
   const st = e.style || {};
-  const width = st.width || (R.exp ? 1.4 : 1.6);
+  const width = st.widthMm ? toPx(st.widthMm) : st.width || lineDef(R);
   const key = st.dash || (e.construction ? 'construct' : 'solid');
   return { color: lookColor(R, e, e), width, dash: dashPattern(key, width), cap: key === 'dot' ? 'round' : 'butt' };
 }
@@ -4502,7 +4623,15 @@ function selectAll() {
 
 /* ---------- model pipeline: snapshot, commit, undo ---------- */
 const snapshot = () => JSON.stringify(app.sk.toJSON());
-function restoreSnap(s) { app.sk = K.Sketch.fromJSON(JSON.parse(s)); }
+/* Schematic or drawing is a way of looking, not a change: undo leaves it. */
+function restoreSnap(s) {
+  const was = app.sk && app.sk.real;
+  app.sk = K.Sketch.fromJSON(JSON.parse(s));
+  if (!was) return;
+  const q = app.sk.real = app.sk.real || { on: false };
+  q.on = was.on;
+  if (!(q.k > 0) && was.k > 0 && !was.own) q.k = was.k;
+}
 function refresh() {
   hideCtx();
   app.an = K.analyze(app.sk);
@@ -4650,9 +4779,11 @@ function drawScene(R) {
   if (!R.exp) drawGrid(R);
   drawSheet(R);
   if (!R.exp && app.showOrigin) drawOrigin(R);
-  drawEntities(R);
-  if (app.showDims) drawDims(R);
-  drawNotes(R);
+  atRealSize(R, (Q) => {
+    drawEntities(Q);
+    if (app.showDims) drawDims(Q);
+    drawNotes(Q);
+  });
   if (!R.exp && app.showRel) drawGlyphs(R);
 }
 /* Grid steps to choose from, in the unit of the drawing. */
@@ -4749,8 +4880,10 @@ function drawEntities(R) {
     let col = lk.color, w = lk.width;
     if (!R.exp) {
       const mr = mirrorRole(e.id);
-      if (isSelE(e.id) || mr === 1) { col = R.pal.select; w = Math.max(w + 1, 2.6); }
-      else if (mr === 2 || app.hot.has(e.id)) { col = R.pal.hover; w = Math.max(w + 0.8, 2.4); }
+      const z = R.z || 1;
+      if (isSelE(e.id) || mr === 1) { col = R.pal.select; w = Math.max(w + 1 / z, 2.6 / z); }
+      else if (mr === 2 || app.hot.has(e.id)) { col = R.pal.hover; w = Math.max(w + 0.8 / z, 2.4 / z); }
+      w = hair(R, w);
     }
     ctx.beginPath();
     tracePath(R, e);
@@ -4768,21 +4901,31 @@ function drawEntities(R) {
   for (const e of sk.ents.values()) {
     if (e.type !== 'point' || e.origin || sk.textOf(e.id) || !sk.entVisible(e.id)) continue;
     if (R.exp && ((e.owner && !e.style) || e.construction)) continue;
-    // Plain ends and centers can be hidden; they still show under the
-    // pointer and when selected. Those with their own format stay.
-    if (e.owner && !e.style && !isSelE(e.id) && !app.hot.has(e.id) && (!app.showPoints || (marked.size && marked.has(at(e))))) continue;
+    // Plain ends and centers are handles, not part of a drawing: there they
+    // only show under the pointer and when selected, at their size on
+    // screen. Those with their own format always show.
+    const handle = e.owner && !e.style, z = R.z || 1;
+    if (handle && !isSelE(e.id) && !app.hot.has(e.id) && (realOn() || (marked.size && marked.has(at(e))))) continue;
     const owner = e.owner ? sk.get(e.owner) : null;
     const st = e.style || {};
     let col = lookColor(R, e, owner && st.color ? { style: st } : owner || e);
-    let r = st.size || (owner && !st.marker ? (e.role === 'c' ? 1.9 : 2.3) : 2.9);
+    let r = pointR(e);
+    if (handle) r /= z;
     if (!R.exp) {
-      if (isSelE(e.id)) { col = R.pal.select; r += 1.5; }
-      else if (app.hot.has(e.id)) { col = R.pal.hover; r += 1.3; }
+      if (isSelE(e.id)) { col = R.pal.select; r = Math.max(r + 1.5 / z, 3.4 / z); }
+      else if (app.hot.has(e.id)) { col = R.pal.hover; r = Math.max(r + 1.3 / z, 3.2 / z); }
     }
     const p = sk.P(e.id), [x, y] = R.toS(p.x, p.y);
-    drawMarker(ctx, x, y, r, st.marker || 'dot', col, e.construction, st.width);
+    drawMarker(ctx, x, y, r, st.marker || 'dot', col, e.construction, pointW(e));
   }
 }
+
+/* Radius of a point's marker and thickness of its lines, in symbol px. */
+function pointR(e) {
+  const st = e.style || {};
+  return st.sizeMm ? toPx(st.sizeMm) / 2 : st.size || (e.owner && !st.marker ? (e.role === 'c' ? 1.9 : 2.3) : symPx('point') / 2);
+}
+const pointW = (e) => { const st = e.style || {}; return st.widthMm ? toPx(st.widthMm) : st.width || (app.sk.real && app.sk.real.line ? symPx('line') : 0); };
 
 /* ---------- dimensions ---------- */
 const LINEAR = new Set(['distance', 'hdistance', 'vdistance', 'pointLineDistance', 'lineLineDistance']);
@@ -4821,10 +4964,19 @@ function extLine(ctx, x0, y0, x1, y1) {
    While dimTextHold is set it only says where the value goes, and keeps
    its arguments in dimTextLast so drawDim can draw it afterwards. */
 let dimTextHold = false, dimTextLast = null;
+/* Sizes (symbol px) of the dimension being drawn: its text, its arrowheads
+   and its lines. f is the text's proportion to the usual one. */
+let dimLook = { text: 13, arrow: 9, line: 1, f: 1 };
+function dimSizes(c) {
+  const q = c.fmt || {};
+  const text = q.textMm ? toPx(q.textMm) : symPx('text');
+  return { text, f: text / 13, arrow: q.arrowMm ? toPx(q.arrowMm) : symPx('arrow'), line: q.widthMm ? toPx(q.widthMm) : symPx('line') / SYMBOL.line };
+}
+const dimArrow = (ctx, x, y, dx, dy) => arrowHead(ctx, x, y, dx, dy, dimLook.arrow, dimLook.arrow * 3.2 / 9);
 function dimText(R, text, x, y, col, ang) {
-  const ctx = R.ctx, mark = dimMarkNow, a = uprightAngle(ang || 0), c = Math.cos(a), s = Math.sin(a);
-  ctx.font = '13px ' + FONT_NUM;
-  const tw = ctx.measureText(text).width, h = 17, mw = mark ? 14 : 0, w = tw + mw, W = w + 8;
+  const ctx = R.ctx, mark = dimMarkNow, a = uprightAngle(ang || 0), c = Math.cos(a), s = Math.sin(a), f = dimLook.f;
+  ctx.font = +dimLook.text.toFixed(3) + 'px ' + FONT_NUM;
+  const tw = ctx.measureText(text).width, h = 17 * f, mw = mark ? 14 * f : 0, w = tw + mw, W = w + 8 * f;
   const at = (lx, ly) => [x + lx * c - ly * s, y + lx * s + ly * c];
   const corners = [at(-W / 2, -h / 2), at(W / 2, -h / 2), at(W / 2, h / 2), at(-W / 2, h / 2)];
   const xs = corners.map((q) => q[0]), ys = corners.map((q) => q[1]);
@@ -4832,9 +4984,9 @@ function dimText(R, text, x, y, col, ang) {
   const box = { x: x0, y: y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0, corners };
   if (dimTextHold) { dimTextLast = [text, x, y, col, ang]; return box; }
   ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const [px, py] = at(mw / 2, 1);
+  const [px, py] = at(mw / 2, f);
   fillTextAt(ctx, text, px, py, a);
-  if (mark) { const [mx, my] = at(-W / 2 + 10, 0); drawDimMark(ctx, mx, my, mark, col, a); }
+  if (mark) { const [mx, my] = at(-W / 2 + 10 * f, 0); drawDimMark(ctx, mx, my, mark, col, a, f); }
   return box;
 }
 /* A context that draws nothing but measures text with `ctx`, to run
@@ -4935,11 +5087,13 @@ function dimColor(R, c) {
 }
 function drawDims(R) { for (const c of app.sk.cons.values()) if (c.dim && app.sk.conVisible(c)) drawDim(R, c, false); }
 function drawDim(R, c, preview) {
+  if (preview && !R.z && realOn()) { atRealSize(R, (Q) => drawDim(Q, c, true)); return; }
+  dimLook = dimSizes(c);
   const ctx = R.ctx, col = preview ? R.pal.hover : dimColor(R, c);
   let box = null;
   dimMarkNow = preview ? null : dimMark(c);
   ctx.save();
-  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1; ctx.setLineDash([]);
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = hair(R, dimLook.line); ctx.setLineDash([]);
   try {
     const text = fmtDim(c);
     const draw = (RR) => {
@@ -4963,14 +5117,14 @@ function drawDim(R, c, preview) {
     }
   } catch (err) { box = null; } finally { dimTextHold = false; dimTextLast = null; }
   ctx.restore();
-  if (box && R.record && !preview) app.dimBoxes.set(c.id, box);
+  if (box && R.record && !preview) app.dimBoxes.set(c.id, inScreen(R, box));
 }
 function drawLinearDim(R, c, text, col) {
   const g = linearFrame(c);
   if (!g) return null;
   const ctx = R.ctx, { A, B, u, n } = g;
   const M = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
-  const lab = c.label || { o: 14 / R.s, t: 0 };
+  const lab = c.label || { o: 14 * dimLook.f / R.s, t: 0 };
   const o = lab.o || 0, t = lab.t || 0;
   const pa = (A.x - M.x) * u.x + (A.y - M.y) * u.y, pb = (B.x - M.x) * u.x + (B.y - M.y) * u.y;
   const bx = M.x + n.x * o, by = M.y + n.y * o;
@@ -4983,16 +5137,17 @@ function drawLinearDim(R, c, text, col) {
   const [l0x, l0y] = at(Math.min(pa, pb, t)), [l1x, l1y] = at(Math.max(pa, pb, t));
   ctx.beginPath(); ctx.moveTo(l0x, l0y); ctx.lineTo(l1x, l1y); ctx.stroke();
   const sl = hyp(dBx - dAx, dBy - dAy);
-  if (sl > 24) {
-    arrowHead(ctx, dAx, dAy, dAx - dBx, dAy - dBy);
-    arrowHead(ctx, dBx, dBy, dBx - dAx, dBy - dAy);
+  const tail = 2 * dimLook.arrow;
+  if (sl > 24 * dimLook.arrow / 9) {
+    dimArrow(ctx, dAx, dAy, dAx - dBx, dAy - dBy);
+    dimArrow(ctx, dBx, dBy, dBx - dAx, dBy - dAy);
   } else if (sl > 0.5) {
     const ux = (dBx - dAx) / sl, uy = (dBy - dAy) / sl;
-    arrowHead(ctx, dAx, dAy, ux, uy);
-    arrowHead(ctx, dBx, dBy, -ux, -uy);
+    dimArrow(ctx, dAx, dAy, ux, uy);
+    dimArrow(ctx, dBx, dBy, -ux, -uy);
     ctx.beginPath();
-    ctx.moveTo(dAx - ux * 18, dAy - uy * 18); ctx.lineTo(dAx, dAy);
-    ctx.moveTo(dBx, dBy); ctx.lineTo(dBx + ux * 18, dBy + uy * 18);
+    ctx.moveTo(dAx - ux * tail, dAy - uy * tail); ctx.lineTo(dAx, dAy);
+    ctx.moveTo(dBx, dBy); ctx.lineTo(dBx + ux * tail, dBy + uy * tail);
     ctx.stroke();
   }
   return dimText(R, text, tx, ty, col, Math.atan2(dBy - dAy, dBx - dAx) || Math.atan2(-u.y, u.x));
@@ -5000,7 +5155,7 @@ function drawLinearDim(R, c, text, col) {
 function drawRadialDim(R, c, text, col) {
   const sk = app.sk, ctx = R.ctx, e = sk.get(c.refs[0]);
   const C = sk.P(e.c), r = sk.R(e);
-  const lab = c.label || { ang: Math.PI / 4, k: 14 / R.s };
+  const lab = c.label || { ang: Math.PI / 4, k: 14 * dimLook.f / R.s };
   const ux = Math.cos(lab.ang), uy = Math.sin(lab.ang);
   const T = { x: C.x + ux * (r + lab.k), y: C.y + uy * (r + lab.k) };
   const [cx, cy] = R.toS(C.x, C.y), [tx, ty] = R.toS(T.x, T.y), [e1x, e1y] = R.toS(C.x + ux * r, C.y + uy * r);
@@ -5009,11 +5164,11 @@ function drawRadialDim(R, c, text, col) {
   if (c.type === 'diameter') {
     const [e2x, e2y] = R.toS(C.x - ux * r, C.y - uy * r);
     ctx.beginPath(); ctx.moveTo(e2x, e2y); ctx.lineTo(far[0], far[1]); ctx.stroke();
-    arrowHead(ctx, e1x, e1y, sdx, sdy);
-    arrowHead(ctx, e2x, e2y, -sdx, -sdy);
+    dimArrow(ctx, e1x, e1y, sdx, sdy);
+    dimArrow(ctx, e2x, e2y, -sdx, -sdy);
   } else {
     ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(far[0], far[1]); ctx.stroke();
-    arrowHead(ctx, e1x, e1y, sdx, sdy);
+    dimArrow(ctx, e1x, e1y, sdx, sdy);
     if (e.type === 'arc') {
       const gg = sk.arcGeom(e), u = K.normAng(lab.ang - gg.a1);
       if (u > gg.sweep + 1e-6) {
@@ -5031,7 +5186,7 @@ function drawRadialDim(R, c, text, col) {
 function drawAngleDim(R, c, text, col) {
   const sk = app.sk, ctx = R.ctx;
   const g = angleGeom(c);
-  const lab = c.label || { r: 24 / R.s, t: 0.5 };
+  const lab = c.label || { r: 24 * dimLook.f / R.s, t: 0.5 };
   if (!g.I) {
     const m1 = lineMid(c.refs[0]), m2 = lineMid(c.refs[1]);
     const [tx, ty] = R.toS((m1.x + m2.x) / 2, (m1.y + m2.y) / 2);
@@ -5052,8 +5207,8 @@ function drawAngleDim(R, c, text, col) {
   }
   const d1 = { x: sg * Math.sin(a1), y: -sg * Math.cos(a1) };
   const d2 = { x: -sg * Math.sin(a2), y: sg * Math.cos(a2) };
-  arrowHead(ctx, ix + rpx * Math.cos(a1), iy - rpx * Math.sin(a1), d1.x, -d1.y);
-  arrowHead(ctx, ix + rpx * Math.cos(a2), iy - rpx * Math.sin(a2), d2.x, -d2.y);
+  dimArrow(ctx, ix + rpx * Math.cos(a1), iy - rpx * Math.sin(a1), d1.x, -d1.y);
+  dimArrow(ctx, ix + rpx * Math.cos(a2), iy - rpx * Math.sin(a2), d2.x, -d2.y);
   const ext = (lid, ang) => {
     const l = sk.get(lid), p = sk.P(l.p1), q = sk.P(l.p2);
     const dx = Math.cos(ang), dy = Math.sin(ang);
@@ -5307,18 +5462,19 @@ function pick(sx, sy, o = {}) {
       const tx = sk.textOf(e.id);
       if (tx && (notes || o.noText || noteLocked(tx))) continue;
       const p = sk.P(e.id), [px, py] = toS(p.x, p.y);
-      const d = hyp(px - sx, py - sy) - (e.owner ? 0 : 0.5) + (tx ? TEXT_YIELD : 0);
+      const d = hyp(px - sx, py - sy) - (e.owner ? 0 : 0.5) + (tx ? TEXT_YIELD : 0) - (realOn() && (e.style || !e.owner) ? fat(2 * pointR(e) * app.V.s * realK()) : 0);
       if (d < bd) { bd = d; best = { kind: 'e', id: e.id }; }
     }
     if (best) return best;
   }
   if (notes) { const n = pickNote(sx, sy, false); if (n) return n; }
   bd = tol;
-  const [wx, wy] = toW(sx, sy);
+  const [wx, wy] = toW(sx, sy), zr = realOn() ? app.V.s * realK() : 0, RR = zr ? makeRC(app.ctx) : null;
   for (const e of sk.ents.values()) {
     if (e.type === 'point' || !sk.entVisible(e.id)) continue;
     const q = K.closestOnCurve(K.curveOf(sk, e), wx, wy);
-    const d = q.d * app.V.s;
+    // In a drawing a line can be thick on screen: all of it can be picked.
+    const d = q.d * app.V.s - (zr ? fat(entLook(RR, e).width * zr) : 0);
     if (d < bd) { bd = d; best = { kind: 'e', id: e.id }; }
   }
   if (o.geomOnly && !o.noText) for (const e of textSides()) {
@@ -6981,7 +7137,7 @@ function pasteClip(text, at, by) {
   for (const c of F.cons.values()) {
     const refs = c.refs.map((r) => ids.get(r));
     if (c.type === 'fix' || refs.some((r) => !r)) continue;
-    const id = sk.addCon(c.type, refs, { data: Object.assign({}, c.data), implicit: c.implicit, value: c.value, driven: c.driven, label: c.label ? Object.assign({}, c.label) : null });
+    const id = sk.addCon(c.type, refs, { data: Object.assign({}, c.data), implicit: c.implicit, value: c.value, driven: c.driven, label: c.label ? Object.assign({}, c.label) : null, fmt: c.fmt });
     const n = sk.cons.get(id);
     if (c.tk && inInst(sk.itemOf(refs[0]).group)) n.tk = c.tk;
     if (!c.dim) continue;
@@ -7070,8 +7226,7 @@ function drawnMiddle(keys) {
   const sk = app.sk;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const add = (x, y) => { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; };
-  const R = makeRC(textMeasurer(), { V: app.V, W: app.W, H: app.H });
-  R.record = false;
+  const R = layoutRC(app.V, app.W, app.H);
   for (const k of keys) {
     const id = +k.slice(1);
     if (k[0] === 'e') {
@@ -7356,6 +7511,7 @@ function pmSketch(out) {
     out.push(sec('Hidden', el('p', { class: 'hint', text: hid.text }), el('div', { style: 'height:8px' }),
       el('div', { class: 'btn-row' }, el('button', { class: 'btn', type: 'button', onclick: showAllHidden }, svgUse('i-eye'), 'Show all (Shift+H)'))));
   }
+  pmReal(out);
   out.push(sec('Display',
     checkbox('pmShowNames', 'Show dimension names', app.showNames, (v) => { app.showNames = v; savePrefs(); requestRender(); }),
     checkbox('pmStatus', 'Status colors (ignore line colors)', app.colorMode === 'status', (v) => { app.colorMode = v ? 'status' : 'style'; savePrefs(); requestRender(); }),
@@ -7370,6 +7526,7 @@ function pmSketch(out) {
     tip('Dimension.', 'Press ', kbd('D'), ', pick entities, click to place, type the value. Type ', kbd('=D1/2'), ' to drive it by an equation.'),
     tip('Link.', 'Select two dimensions and use Link Values: changing one changes both.'),
     tip('Format.', 'Select lines or points to set their color, line style and thickness.'),
+    tip('Schematic or drawing.', 'The button by the units switches between symbols that keep their size on screen and a drawing at scale, where each thickness, arrow and text has its real size.'),
     tip('Organize.', kbd('Ctrl+G'), ' groups the selection. ', kbd('H'), ' hides the selected groups and shows them again; ', kbd('Shift+H'), ' shows everything.'),
     tip('Grid.', kbd('G'), ' snaps to the grid. ', kbd('N'), ' and ', kbd('Shift+N'), ' change its step; hold the snap button for the list.'),
     tip('Annotate.', 'The Notes tab adds text, forces, torques and supports that stay attached to the geometry.'),
@@ -7572,6 +7729,7 @@ function pmDimension(out, c) {
   kids.push(el('div', { style: 'height:6px' }), checkbox('pmDriven', 'Driven (reference only)', c.driven, (v) => setDriven(c, v)));
   out.push(sec('Dimension', ...kids));
   out.push(sec('Measures', el('ul', { class: 'rel-list' }, c.refs.map((r) => el('li', { class: 'rel-row' }, el('span', { class: 'rn', text: sk.nameOf(r) }))))));
+  pmDimSizes(out, [c]);
   pmOrganize(out, [keyC(c.id)]);
   out.push(sec(null, el('div', { class: 'btn-row' },
     !c.driven ? el('button', { class: 'btn', type: 'button', text: 'Edit on sheet', onclick: () => openModify(c.id) }) : null,
@@ -7590,6 +7748,7 @@ function pmDims(out, dims) {
   if (linked.length) acts.push(el('button', { class: 'btn', type: 'button', text: 'Unlink', onclick: () => unlinkDimsUI(linked.map((c) => c.id)) }));
   out.push(sec('Link values', el('p', { class: 'hint', text: driving.length >= 2 ? 'Linked dimensions share one value: change any of them and the others follow.' : 'Select two or more driving dimensions to link them.' }),
     el('div', { style: 'height:8px' }), el('div', { class: 'btn-row' }, ...acts)));
+  pmDimSizes(out, dims);
   pmOrganize(out, dims.map((c) => keyC(c.id)));
   out.push(sec(null, el('div', { class: 'btn-row' }, el('button', { class: 'btn danger', type: 'button', onclick: deleteSelection }, svgUse('i-trash'), 'Delete'))));
 }
@@ -7643,7 +7802,7 @@ function applyStyle(items, patch) {
     const st = Object.assign({}, e.style || {});
     for (const k of Object.keys(patch)) {
       if (k === 'dash' && e.type === 'point') continue;
-      if ((k === 'marker' || k === 'size') && e.type !== 'point') continue;
+      if ((k === 'marker' || k === 'size' || k === 'sizeMm') && e.type !== 'point') continue;
       if ((k === 'fill' || k === 'fillOp') && e.type === 'point') continue;
       if (patch[k] === null || patch[k] === undefined) delete st[k]; else st[k] = patch[k];
     }
@@ -7665,16 +7824,21 @@ function pmStyle(out, items) {
   if (!items.length) return;
   const curves = items.filter((e) => e.type !== 'point'), pts = items.filter((e) => e.type === 'point');
   const common = (list, get) => { const v = list.map(get); return v.every((x) => x === v[0]) ? v[0] : undefined; };
+  const near = (v) => Math.round(v * 100) / 100, lineK = app.sk.real && app.sk.real.line, RR = makeRC(app.ctx);
+  // Presets in pixels, with their real size when there is one.
+  const pxName = (v) => (sized() ? sizeText(toMm(v)) : v + ' px'), usual = (v) => (v === 1.6 && !lineK ? null : v);
+  const real = (...f) => kids.push(el('div', { class: 'fields', style: 'margin-bottom:10px' }, ...f));
   const kids = [styleRow('Color', swatchPicker(common(items, (e) => (e.style && e.style.color) || null), (v) => applyStyle(items, { color: v }), 'auto'))];
   if (curves.length) {
     const dash = common(curves, (e) => (e.style && e.style.dash) || (e.construction ? 'construct' : 'solid'));
     const g = el('div', { class: 'optgrid' });
     for (const k of ['solid', 'dash', 'hidden', 'dot', 'dashdot', 'center', 'phantom']) g.append(optBtn(linePreview(DASHES[k].pat, 1.6, k === 'dot'), dash === k, DASHES[k].name, () => applyStyle(curves, { dash: k })));
     kids.push(styleRow('Line style', g));
-    const w = common(curves, (e) => (e.style && e.style.width) || 1.6);
+    const w = common(curves, (e) => near(entLook(RR, e).width));
     const gw = el('div', { class: 'optgrid six' });
-    for (const v of WIDTHS) gw.append(optBtn(linePreview([], v, false), w === v, v + ' px', () => applyStyle(curves, { width: v === 1.6 ? null : v })));
+    for (const v of WIDTHS) gw.append(optBtn(linePreview([], v, false), w === v, pxName(v), () => applyStyle(curves, { width: usual(v), widthMm: null })));
     kids.push(styleRow('Thickness', gw));
+    if (sized()) real(...sizeField('pmRealW', 'Real thickness', curves, (e) => (e.style && e.style.widthMm) || toMm(entLook(RR, e).width), (v) => applyStyle(curves, { widthMm: v, width: null })));
   }
   if (pts.length) {
     const mk = common(pts, (e) => (e.style && e.style.marker) || 'dot');
@@ -7683,18 +7847,20 @@ function pmStyle(out, items) {
     kids.push(styleRow('Point marker', gm));
     const stroked = (e) => e.construction || LINE_MARKERS.includes(e.style && e.style.marker);
     if (pts.some(stroked)) {
-      const pw = common(pts, (e) => (e.style && e.style.width) || 1.6);
+      const pw = common(pts, (e) => near(pointW(e) || 1.6));
       const gp = el('div', { class: 'optgrid six' });
-      for (const v of WIDTHS) gp.append(optBtn(linePreview([], v, false), pw === v, v + ' px', () => applyStyle(pts, { width: v === 1.6 ? null : v })));
+      for (const v of WIDTHS) gp.append(optBtn(linePreview([], v, false), pw === v, pxName(v), () => applyStyle(pts, { width: usual(v), widthMm: null })));
       kids.push(styleRow('Point thickness', gp));
+      if (sized()) real(...sizeField('pmRealPW', 'Real thickness', pts, (e) => (e.style && e.style.widthMm) || toMm(pointW(e) || 1.6), (v) => applyStyle(pts, { widthMm: v, width: null })));
     } else kids.push(el('p', { class: 'note-line', text: 'Circle, Cross and X also have a thickness.' }));
-    const sz = common(pts, (e) => (e.style && e.style.size) || (e.owner && !(e.style && e.style.marker) ? 0 : 2.9));
+    const sz = common(pts, (e) => (e.owner && !(e.style && (e.style.marker || e.style.size || e.style.sizeMm)) ? 0 : near(pointR(e))));
     const gs = el('div', { class: 'optgrid' });
-    for (const [v, lab] of POINT_SIZES) gs.append(optBtn(document.createTextNode(lab), sz === v, 'Size ' + lab, () => applyStyle(pts, { size: v })));
+    for (const [v, lab] of POINT_SIZES) gs.append(optBtn(document.createTextNode(lab), sz === v, 'Size ' + lab, () => applyStyle(pts, { size: v, sizeMm: null })));
     kids.push(styleRow('Point size', gs));
+    if (sized()) real(...sizeField('pmRealP', 'Real diameter', pts, (e) => (e.style && e.style.sizeMm) || toMm(2 * pointR(e)), (v) => applyStyle(pts, { sizeMm: v, size: null })));
   }
   if (curves.length) pmFill(kids, curves);
-  if (items.some((e) => e.style)) kids.push(el('div', { class: 'btn-row' }, el('button', { class: 'btn', type: 'button', text: 'Reset format', onclick: () => applyStyle(fillTargets(items), { color: null, dash: null, width: null, marker: null, size: null, fill: null, fillOp: null }) })));
+  if (items.some((e) => e.style)) kids.push(el('div', { class: 'btn-row' }, el('button', { class: 'btn', type: 'button', text: 'Reset format', onclick: () => applyStyle(fillTargets(items), { color: null, dash: null, width: null, widthMm: null, marker: null, size: null, sizeMm: null, fill: null, fillOp: null }) })));
   if (app.colorMode === 'status') kids.push(el('p', { class: 'note-line', text: 'Status colors are on under Display, so lines show their definition status instead of these colors.' }));
   out.push(sec(curves.length ? 'Line format' : 'Point format', ...kids));
 }
@@ -8140,9 +8306,11 @@ function drawExport(ctx, vw) {
   const saved = app.hot;
   app.hot = new Set();
   drawPictures(R);
-  drawEntities(R);
-  if (app.showDims) drawDims(R);
-  drawNotes(R);
+  atRealSize(R, (Q) => {
+    drawEntities(Q);
+    if (app.showDims) drawDims(Q);
+    drawNotes(Q);
+  });
   app.hot = saved;
 }
 let measureCanvas = null;
@@ -8152,7 +8320,8 @@ function textMeasurer() {
 }
 function buildSVG(scale) {
   if (sheetShown()) return buildSheetSVG();
-  const s = scale > 0 ? scale : 4;
+  // A drawing has one size: the scale only matters for a schematic.
+  const s = realOn() ? 1 / realK() : scale > 0 ? scale : 4;
   const vw = exportView(s);
   const ctx = new SvgCtx();
   ctx.measurer = textMeasurer();
@@ -8167,13 +8336,15 @@ function buildPNG() {
   const bb = app.sk.bbox(false) || app.sk.bbox(true);
 
   if (!bb) return Promise.resolve(null);
-  const k = 2, span = Math.max(bb.x1 - bb.x0, bb.y1 - bb.y0, 1);
-  const s = clamp(1100 / span, 0.5, 40);
+  const real = realOn(), span = Math.max(bb.x1 - bb.x0, bb.y1 - bb.y0, real ? 1e-6 : 1);
+  const s0 = real ? 1100 / span : clamp(1100 / span, 0.5, 40), s = real ? 1 / realK() : s0;
+  let k = 2 * s0 / s;
   const vw = exportView(s);
   const probe = new SvgCtx();
   probe.measurer = textMeasurer();
   drawExport(probe, vw);
   const [x0, y0, x1, y1] = probe.ext, m = 16;
+  if (real) k = Math.min(k, 8000 / (x1 - x0 + 2 * m), 8000 / (y1 - y0 + 2 * m));
   const W = Math.ceil((x1 - x0 + 2 * m) * k), H = Math.ceil((y1 - y0 + 2 * m) * k);
   const cv = document.createElement('canvas');
   cv.width = Math.min(W, 8000); cv.height = Math.min(H, 8000);
@@ -8244,8 +8415,8 @@ function buildDXF() {
     else if (e.type === 'arc') { const g = sk.arcGeom(e); E.push('0', 'ARC', ...props(e), '10', n(g.c.x), '20', n(g.c.y), '30', '0.0', '40', n(g.r), '50', deg(g.a1), '51', deg(g.a2)); count++; }
     else if (e.type === 'point' && !e.owner && !e.origin) { const p = sk.P(e.id); E.push('0', 'POINT', ...props(e), '10', n(p.x), '20', n(p.y), '30', '0.0'); count++; }
   }
-  // Notes go on their own layers, drawn at the SVG export scale (4 px per mm).
-  const s = 4, vw = exportView(s);
+  // Notes go on their own layers, at the scale of the SVG export (4 px per mm for a schematic).
+  const s = realOn() ? 1 / realK() : 4, vw = exportView(s);
   const R = makeRC(textMeasurer(), { exp: true, V: vw.V, W: vw.W, H: vw.H });
   const W = (x, y) => R.toW(x, y);
   for (const nt of sk.notes.values()) {
@@ -8404,7 +8575,7 @@ function savePrefs() {
   if (app.readonly) return;
   lsSet(LS_PREFS, JSON.stringify({
     opts: app.opts, showRel: app.showRel, showDims: app.showDims, snapGrid: app.snapGrid, gridSize: app.gridSize,
-    colorMode: app.colorMode, showNames: app.showNames, side: app.sidePref, tab: app.tab, showGrid: app.showGrid, showPoints: app.showPoints, showHelp: app.showHelp, showOrigin: app.showOrigin,
+    colorMode: app.colorMode, showNames: app.showNames, side: app.sidePref, tab: app.tab, showGrid: app.showGrid, showHelp: app.showHelp, showOrigin: app.showOrigin,
   }));
 }
 function loadPrefs() {
@@ -8420,7 +8591,6 @@ function loadPrefs() {
     if (p.colorMode === 'status' || p.colorMode === 'style') app.colorMode = p.colorMode;
     if (typeof p.showNames === 'boolean') app.showNames = p.showNames;
     if (typeof p.showGrid === 'boolean') app.showGrid = p.showGrid;
-    if (typeof p.showPoints === 'boolean') app.showPoints = p.showPoints;
     if (typeof p.showOrigin === 'boolean') app.showOrigin = p.showOrigin;
     if (typeof p.showHelp === 'boolean') app.showHelp = p.showHelp;
     if (typeof p.side === 'boolean') app.sidePref = p.side;
@@ -8768,7 +8938,7 @@ function noteColor(R, n) {
   const key = n.color || (l && l.color) || 'magenta';
   return colorOf(key, R.exp ? false : DARK) || (R.exp ? '#111418' : PAL.ink);
 }
-function noteWidth(n) { return n.w || (n.type === 'text' ? 1.2 : n.type === 'support' || n.type === 'mass' || n.type === 'frame' ? 1.4 : 1.8); }
+function noteWidth(n) { return n.widthMm ? toPx(n.widthMm) : n.w || (app.sk.real && app.sk.real.line ? symPx('line') / SYMBOL.line : 1) * (n.type === 'text' ? 1.2 : n.type === 'support' || n.type === 'mass' || n.type === 'frame' ? 1.4 : 1.8); }
 
 /* F_1 -> F₁, m^2 -> m², x_{max} -> xₘₐₓ (only when every character exists). */
 const SUB = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉', a: 'ₐ', e: 'ₑ', h: 'ₕ', i: 'ᵢ', j: 'ⱼ', k: 'ₖ', l: 'ₗ', m: 'ₘ', n: 'ₙ', o: 'ₒ', p: 'ₚ', r: 'ᵣ', s: 'ₛ', t: 'ₜ', u: 'ᵤ', v: 'ᵥ', x: 'ₓ', '+': '₊', '-': '₋', '=': '₌', '(': '₍', ')': '₎' };
@@ -8847,7 +9017,7 @@ function niceSize(v) {
 }
 /* Screen px per mm that a size in pixels stands for: the paper's when a
    sheet is shown, otherwise the current zoom. */
-const textScale = () => (sheetShown() ? PX_PER_MM / K.sheetK(app.sk.sheet) : app.V.s);
+const textScale = () => (realOn() ? 1 / realK() : sheetShown() ? PX_PER_MM / K.sheetK(app.sk.sheet) : app.V.s);
 /* The size new texts get: the last one chosen in this drawing, else that of
    its last text, else about 14 px at the current zoom. */
 function newTextMM() {
@@ -9001,6 +9171,15 @@ function attachPoint(box, ax, ay) {
 }
 
 /* ---------- display lists: one per note, shared by drawing, picking and export ---------- */
+/* Sizes of a note's parts, in symbol px. */
+function noteSizes(n) {
+  const w = noteWidth(n), usual = n.type === 'text' ? 10 : 9 + 2 * w;
+  return {
+    w, arrow: n.arrowMm ? toPx(n.arrowMm) : usual * symPx('arrow') / SYMBOL.arrow, usual,
+    text: n.textMm ? toPx(n.textMm) : +((n.type === 'frame' ? 13 : 14) * symPx('text') / SYMBOL.text).toFixed(3),
+    size: n.sizeMm ? toPx(n.sizeMm) : n.size || n.width,
+  };
+}
 function noteDL(R, n) {
   const sk = app.sk, s = R.s, w = noteWidth(n);
   const items = [];
@@ -9010,7 +9189,7 @@ function noteDL(R, n) {
   const fill = (pts) => items.push({ t: 'fill', pts });
   const circ = (x, y, r, f, o) => items.push(Object.assign({ t: 'circ', x, y, r, fill: !!f, w }, o || {}));
   const lab = (it) => { if (n.lab) { it.x += n.lab.x * s; it.y -= n.lab.y * s; } label = it; items.push(it); };
-  const hl = 9 + 2 * w, hh = 3.4 + 0.9 * w;
+  const z = noteSizes(n), hl = z.arrow, hh = (3.4 + 0.9 * w) * hl / z.usual, S = z.size;
   switch (n.type) {
     case 'force': {
       const A = aS(R, n.a);
@@ -9024,7 +9203,7 @@ function noteDL(R, n) {
       fill(headPts(hx, hy, dx, dy, hl, hh));
       ends.tail = [tx, ty]; ends.head = [hx, hy];
       if (n.text) {
-        const it = textItem(R, n.text, 14, 600), sg = n.head ? -1 : 1;
+        const it = textItem(R, n.text, z.text, 600), sg = n.head ? -1 : 1;
         boxBeyond(it, n.head ? tx : hx, n.head ? ty : hy, dx * sg, dy * sg, 5);
         lab(it);
       }
@@ -9044,7 +9223,7 @@ function noteDL(R, n) {
       circ(C[0], C[1], 2.2, true);
       ends.head = [hx, hy];
       if (n.text) {
-        const it = textItem(R, n.text, 14, 600), am = th - sg * sw / 2;
+        const it = textItem(R, n.text, z.text, 600), am = th - sg * sw / 2;
         boxBeyond(it, C[0] + r * Math.cos(am), C[1] - r * Math.sin(am), Math.cos(am), -Math.sin(am), 5);
         lab(it);
       }
@@ -9067,7 +9246,7 @@ function noteDL(R, n) {
       line(tails);
       ends.q0 = [tails[0], tails[1]]; ends.q1 = [tails[2 * k], tails[2 * k + 1]];
       if (n.text) {
-        const it = textItem(R, n.text, 14, 600), qm = Math.max(n.q0, n.q1) * s;
+        const it = textItem(R, n.text, z.text, 600), qm = Math.max(n.q0, n.q1) * s;
         boxBeyond(it, A[0] + dx / 2 + nx * qm, A[1] + dy / 2 + ny * qm, nx, ny, 5);
         lab(it);
       }
@@ -9077,7 +9256,7 @@ function noteDL(R, n) {
       const P = aS(R, n.a);
       if (!P) return null;
       const th = n.ang * DEG, ux = Math.cos(th), uy = -Math.sin(th);
-      const gx = -ux, gy = -uy, px = -uy, py = ux, S = n.size;
+      const gx = -ux, gy = -uy, px = -uy, py = ux;
       const at = (a, b) => [P[0] + gx * a + px * b, P[1] + gy * a + py * b];
       const seg = (p, q) => line([p[0], p[1], q[0], q[1]]);
       const ground = (base, half) => {
@@ -9104,7 +9283,7 @@ function noteDL(R, n) {
       if (!A || !B) return null;
       const dx = B[0] - A[0], dy = B[1] - A[1], L = hyp(dx, dy);
       if (L < 2) return { items, label, ends };
-      const ux = dx / L, uy = dy / L, px = -uy, py = ux, Wd = n.width;
+      const ux = dx / L, uy = dy / L, px = -uy, py = ux, Wd = S;
       const at = (a, b) => [A[0] + ux * a + px * b, A[1] + uy * a + py * b];
       if (n.type === 'spring') {
         const lead = Math.min(L * 0.18, 16), m = 2 * Math.max(1, Math.round(n.coils)), span = L - 2 * lead;
@@ -9122,7 +9301,7 @@ function noteDL(R, n) {
       circ(A[0], A[1], 2.2, true);
       circ(B[0], B[1], 2.2, true);
       if (n.text) {
-        const it = textItem(R, n.text, 14, 600);
+        const it = textItem(R, n.text, z.text, 600);
         const up = py < -1e-9 || (Math.abs(py) <= 1e-9 && px > 0) ? 1 : -1, m = at(L / 2, 0);
         boxBeyond(it, m[0] + px * up * Wd / 2, m[1] + py * up * Wd / 2, px * up, py * up, 5);
         lab(it);
@@ -9138,12 +9317,12 @@ function noteDL(R, n) {
         const hx = O[0] + dx * L, hy = O[1] + dy * L;
         line([O[0], O[1], hx - dx * hl * 0.9, hy - dy * hl * 0.9]);
         fill(headPts(hx, hy, dx, dy, hl, hh));
-        if (name) { const it = textItem(R, name, 13, 600); boxBeyond(it, hx, hy, dx, dy, 3); it.bg = false; items.push(it); }
+        if (name) { const it = textItem(R, name, z.text, 600); boxBeyond(it, hx, hy, dx, dy, 3); it.bg = false; items.push(it); }
         if (i === 0) ends.x = [hx, hy];
       });
       circ(O[0], O[1], 2.6, true);
       if (n.text) {
-        const it = textItem(R, n.text, 13, 600);
+        const it = textItem(R, n.text, z.text, 600);
         const dx = -(axes[0][0] + axes[1][0]), dy = -(axes[0][1] + axes[1][1]), dl = hyp(dx, dy) || 1;
         boxBeyond(it, O[0], O[1], dx / dl, dy / dl, 5);
         lab(it);
@@ -9153,17 +9332,17 @@ function noteDL(R, n) {
     case 'mass': {
       const P = aS(R, n.a);
       if (!P) return null;
-      const r = Math.max(3, n.size / 2);
+      const r = Math.max(3, S / 2);
       circ(P[0], P[1], r, false, { bg: true });
       fill(sectorPts(P, r, Math.PI, Math.PI * 1.5));
       fill(sectorPts(P, r, 0, Math.PI / 2));
-      if (n.text) { const it = textItem(R, n.text, 14, 600); boxBeyond(it, P[0] + r * 0.7, P[1] - r * 0.7, 0.7071, -0.7071, 4); lab(it); }
+      if (n.text) { const it = textItem(R, n.text, z.text, 600); boxBeyond(it, P[0] + r * 0.7, P[1] - r * 0.7, 0.7071, -0.7071, 4); lab(it); }
       break;
     }
     case 'text': {
       const A = aS(R, n.a);
       if (!A) return null;
-      const it = n.mm > 0 ? boxedText(R, n) : Object.assign(textItem(R, n.text || ' ', n.size || 14, 500), { pad: 4 });
+      const it = n.mm > 0 ? boxedText(R, n) : Object.assign(textItem(R, n.text || ' ', +((n.size || 14) * symPx('text') / SYMBOL.text).toFixed(3), 500), { pad: 4 });
       it.x = A[0] + n.off.x * s; it.y = A[1] - n.off.y * s;
       it.frame = !!n.frame;
       if (n.leader) {
@@ -9171,9 +9350,9 @@ function noteDL(R, n) {
         const E = attachPoint(box, A[0], A[1]);
         const ddx = A[0] - E[0], ddy = A[1] - E[1], dl = hyp(ddx, ddy);
         if (dl > 6) {
-          const ux = ddx / dl, uy = ddy / dl, h2 = Math.min(10, dl * 0.45, Math.max(it.size * 0.72, 3));
+          const ux = ddx / dl, uy = ddy / dl, h2 = Math.min(hl, dl * 0.45, n.arrowMm ? hl : Math.max(it.size * 0.72, 3));
           line([E[0], E[1], A[0] - ux * h2 * 0.9, A[1] - uy * h2 * 0.9]);
-          fill(headPts(A[0], A[1], ux, uy, h2, 3.4));
+          fill(headPts(A[0], A[1], ux, uy, h2, n.arrowMm ? h2 * 0.34 : 3.4));
         }
       }
       label = it;
@@ -9182,7 +9361,8 @@ function noteDL(R, n) {
     }
     default: return null;
   }
-  return { items, label, ends };
+  // exact: a thickness given in mm, for all the lines of the note.
+  return { items, label, ends, exact: n.widthMm ? w : 0 };
 }
 
 function drawDL(R, dl, col) {
@@ -9197,20 +9377,20 @@ function drawDL(R, dl, col) {
       for (let i = 2; i < P.length; i += 2) ctx.lineTo(P[i], P[i + 1]);
       if (it.t === 'fill' || it.closed) ctx.closePath();
       if (it.t === 'fill') ctx.fill();
-      else { ctx.lineWidth = it.w; ctx.setLineDash(it.dash || []); ctx.stroke(); }
+      else { ctx.lineWidth = hair(R, it.w); ctx.setLineDash(it.dash || []); ctx.stroke(); }
     } else if (it.t === 'circ') {
       ctx.beginPath();
       ctx.arc(it.x, it.y, it.r, 0, TAU);
       if (it.fill) ctx.fill();
       else {
         if (it.bg) { ctx.fillStyle = R.pal.sheet; ctx.fill(); ctx.fillStyle = col; }
-        ctx.lineWidth = Math.min(it.w, 1.6); ctx.setLineDash([]); ctx.stroke();
+        ctx.lineWidth = hair(R, dl.exact ? it.w : Math.min(it.w, 1.6)); ctx.setLineDash([]); ctx.stroke();
       }
     } else if (it.t === 'text') {
       // No box behind the text, so fills and the grid show through it.
       const pad = it.pad || 2;
-      if (it.frame) { ctx.lineWidth = 1; ctx.setLineDash([]); ctx.strokeRect(it.x - pad, it.y - pad, it.w + 2 * pad, it.h + 2 * pad); }
-      if (it.mm && it.size < 0.8) continue; // too far away to be read
+      if (it.frame) { ctx.lineWidth = hair(R, dl.exact || 1); ctx.setLineDash([]); ctx.strokeRect(it.x - pad, it.y - pad, it.w + 2 * pad, it.h + 2 * pad); }
+      if (it.mm && it.size * (R.z || 1) < 0.8) continue; // too far away to be read
       ctx.font = it.font; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
       // Letters that scale smoothly on screen, and at their exact size in TikZ.
       if (it.mm) { ctx.textRendering = 'geometricPrecision'; ctx.exactSize = true; }
@@ -9232,7 +9412,7 @@ function drawNotes(R) {
       else if (app.hover && app.hover.kind === 'n' && app.hover.id === n.id) col = R.pal.hover;
     }
     drawDL(R, dl, col);
-    if (R.record) app.noteBoxes.push({ id: n.id, dl });
+    if (R.record) app.noteBoxes.push({ id: n.id, dl: inScreen(R, dl) });
   }
 }
 
@@ -9250,13 +9430,14 @@ function inPoly(P, x, y) {
   }
   return inside;
 }
+const fat = (w) => (w > 4 ? w / 2 - 2 : 0);
 function dlDistance(dl, x, y) {
   let best = Infinity;
   for (const it of dl.items) {
     if (it.t === 'pl' || it.t === 'fill') {
       const P = it.pts, m = P.length / 2;
       if (it.t === 'fill' && inPoly(P, x, y)) return 0;
-      for (let i = 0; i + 1 < m; i++) best = Math.min(best, segDist(x, y, P[2 * i], P[2 * i + 1], P[2 * i + 2], P[2 * i + 3]));
+      for (let i = 0; i + 1 < m; i++) best = Math.min(best, segDist(x, y, P[2 * i], P[2 * i + 1], P[2 * i + 2], P[2 * i + 3]) - fat(it.w));
       if ((it.closed || it.t === 'fill') && m > 2) best = Math.min(best, segDist(x, y, P[2 * m - 2], P[2 * m - 1], P[0], P[1]));
     } else if (it.t === 'circ') {
       const d = hyp(x - it.x, y - it.y);
@@ -9280,8 +9461,7 @@ function dlBBox(dl) {
 function noteBBox(n) { const b = app.noteBoxes.find((q) => q.id === n.id); return b ? dlBBox(b.dl) : null; }
 /* World extent of the visible notes when drawn at scale s (px per mm). */
 function notesWorldBox(s) {
-  const R = makeRC(textMeasurer(), { V: { cx: 0, cy: 0, s }, W: 1000, H: 1000 });
-  R.record = false;
+  const R = layoutRC({ cx: 0, cy: 0, s }, 1000, 1000);
   let b = null;
   for (const n of app.sk.notes.values()) {
     if (!noteVisible(n)) continue;
@@ -9466,8 +9646,7 @@ function dragNoteHandle(n, key, ev) {
 /* ---------- tools ---------- */
 function notePreview(R, fake) {
   const n = Object.assign({ layer: app.sk.activeLayer, color: null, w: null, text: '' }, fake);
-  const dl = noteDL(R, n);
-  if (dl) drawDL(R, dl, R.pal.hover);
+  atRealSize(R, (Q) => { const dl = noteDL(Q, n); if (dl) drawDL(Q, dl, Q.pal.hover); });
 }
 /* New notes go on the active layer, which must be visible and unlocked. */
 function addNoteUI(type, props) {
@@ -9641,7 +9820,7 @@ function editNoteText(id) {
   let sx, sy;
   if (cached && cached.dl.label) { sx = cached.dl.label.x - 7; sy = cached.dl.label.y - 5; }
   else { const P = sk.anchorPos(n.a) || { x: 0, y: 0 }; [sx, sy] = toS(P.x, P.y); }
-  openTextEditor(sx, sy, n.text, n.type === 'text' ? editorPx(n.mm) : 14, (text) => {
+  openTextEditor(sx, sy, n.text, n.type === 'text' ? editorPx(n.mm) : realOn() ? editorPx(toMm(noteSizes(n).text)) : 14, (text) => {
     const cur = app.sk.notes.get(id);
     if (!cur || text === cur.text) return;
     const before = snapshot();
@@ -9742,6 +9921,9 @@ function pmNoteFields(out, n) {
   const num = (id, label, value, unit, onSet) => rows.push(...numField(id, label, value, unit, false, onSet));
   const txt = (id, label, value, key) => rows.push(...fieldRow(id, label, inputField(id, value, { text: true, label, onCommit: (v) => set({ [key]: v }) })));
   const fields = () => el('div', { class: 'fields' }, ...rows.splice(0));
+  // Sizes of symbols: in mm once they have a scale, in pixels before.
+  const symbol = (id, label, key, lo, hi) => (sized() ? rows.push(...sizeField(id, label, [n], () => n.sizeMm || toMm(noteSizes(n).size), (v) => set({ sizeMm: v })))
+    : num(id, label, n[key], 'px', (v) => set({ [key]: clamp(v, lo, hi), sizeMm: null })));
   const positive = (key) => (v) => { if (v > 0) set({ [key]: v }); else { toast('Use a value above zero.', 'err'); renderPM(); } };
   switch (n.type) {
     case 'text': {
@@ -9782,18 +9964,18 @@ function pmNoteFields(out, n) {
       break;
     case 'support':
       num('pmAng', 'Angle', n.ang, '°', (v) => set({ ang: norm360(v) }));
-      num('pmSize', 'Size', n.size, 'px', (v) => set({ size: clamp(v, 8, 80) }));
+      symbol('pmSize', 'Size', 'size', 8, 80);
       out.push(sec('Support', segmented('segKind', SUPPORT_KINDS, n.kind, (v) => set({ kind: v })), el('div', { style: 'height:8px' }), fields()));
       break;
     case 'spring':
       txt('pmLabel', 'Label', n.text, 'text');
       num('pmCoils', 'Coils', n.coils, '', (v) => set({ coils: clamp(Math.round(v), 1, 30) }));
-      num('pmWidth', 'Width', n.width, 'px', (v) => set({ width: clamp(v, 4, 60) }));
+      symbol('pmWidth', 'Width', 'width', 4, 60);
       out.push(sec('Spring', fields()));
       break;
     case 'damper':
       txt('pmLabel', 'Label', n.text, 'text');
-      num('pmWidth', 'Width', n.width, 'px', (v) => set({ width: clamp(v, 4, 60) }));
+      symbol('pmWidth', 'Width', 'width', 4, 60);
       out.push(sec('Damper', fields()));
       break;
     case 'frame':
@@ -9806,7 +9988,7 @@ function pmNoteFields(out, n) {
       break;
     case 'mass':
       txt('pmLabel', 'Label', n.text, 'text');
-      num('pmSize', 'Size', n.size, 'px', (v) => set({ size: clamp(v, 6, 60) }));
+      symbol('pmSize', 'Size', 'size', 6, 60);
       out.push(sec('Center of mass', fields()));
       break;
   }
@@ -9835,14 +10017,17 @@ function pmNotes(out, ids) {
   }
   const layers = notes.map((n) => n.layer), sameLayer = layers.every((l) => l === layers[0]);
   const colors = notes.map((n) => n.color || null), sameColor = colors.every((c) => c === colors[0]);
-  const widths = notes.map(noteWidth), sameW = widths.every((w) => w === widths[0]);
+  const widths = notes.map((n) => Math.round(noteWidth(n) * 100) / 100), sameW = widths.every((w) => w === widths[0]);
   const gw = el('div', { class: 'optgrid six' });
-  for (const v of WIDTHS) gw.append(optBtn(linePreview([], v, false), sameW && widths[0] === v, v + ' px', () => patchNotes(notes, { w: v })));
+  for (const v of WIDTHS) gw.append(optBtn(linePreview([], v, false), sameW && widths[0] === v, sized() ? sizeText(toMm(v)) : v + ' px', () => patchNotes(notes, { w: v, widthMm: null })));
+  const labelled = notes.filter((n) => n.type !== 'text' && n.type !== 'support' && (n.text || n.type === 'frame')), arrows = notes.filter((n) => ['force', 'moment', 'load', 'frame'].includes(n.type) || (n.type === 'text' && n.leader));
+  const real = (id, label, list, key, px) => (list.length ? sizeField(id, label, list, (n) => n[key] || toMm(noteSizes(n)[px]), (v) => patchNotes(list, { [key]: v })) : []);
   out.push(sec('Layer and format',
     el('div', { class: 'fields' }, el('label', { for: 'pmNoteLayer', text: 'Layer' }), layerSelect('pmNoteLayer', sameLayer ? layers[0] : '', (v) => patchNotes(notes, { layer: v }))),
     el('div', { style: 'height:10px' }),
     styleRow('Color', swatchPicker(sameColor ? colors[0] : undefined, (v) => patchNotes(notes, { color: v }), 'layer')),
-    styleRow('Thickness', gw)));
+    styleRow('Thickness', gw),
+    sized() ? el('div', { class: 'fields' }, ...real('pmNoteW', 'Real thickness', notes, 'widthMm', 'w'), ...real('pmNoteTx', 'Text size', labelled, 'textMm', 'text'), ...real('pmNoteAr', 'Arrow length', arrows, 'arrowMm', 'arrow')) : null));
   out.push(sec(null, el('div', { class: 'btn-row' },
     notes.length === 1 && noteHasText(notes[0]) ? el('button', { class: 'btn', type: 'button', text: 'Edit text', onclick: () => editNoteText(notes[0].id) }) : null,
     el('button', { class: 'btn', type: 'button', onclick: hideToggle }, svgUse('i-hide'), 'Hide (H)'),
@@ -10427,8 +10612,7 @@ function turnQuarter(keys, c) {
   if (T.pts.some((id) => { const e = sk.get(id); return fixed.has(e.x) || fixed.has(e.y); })) return 'Fixed geometry cannot turn. Remove its Fix relation, or leave the origin out of the selection.';
   const rot = (x, y) => ({ x: c.x - (y - c.y), y: c.y + (x - c.x) });
   // Where each text is now: it stays upright, its middle turning with the rest.
-  const R = makeRC(textMeasurer(), { V: app.V, W: app.W, H: app.H });
-  R.record = false;
+  const R = layoutRC(app.V, app.W, app.H);
   const textAt = new Map(), tied = K.heldTexts(sk);
   for (const id of T.notes) {
     const n = sk.notes.get(id);
@@ -10896,7 +11080,6 @@ const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) { /* ignore
 Object.assign(app.opts, { offsetD: 5, offsetBoth: false, offsetChain: true, offsetBase: false, scaleFirst: true });
 app.readonly = false;
 app.showGrid = true;
-app.showPoints = true;
 app.showOrigin = false;
 app.selLayer = 0;
 app.showHelp = true;
@@ -11254,9 +11437,12 @@ function scaleSketch(sk, k) {
     if (n.type === 'moment') mul(n, ['r']);
     mul(n.off, ['x', 'y']);
     mul(n.lab, ['x', 'y']);
-    mul(n, ['mm']);
+    mul(n, ['mm', ...K.MM_KEYS]);
     mul(n.box, ['w', 'h', 'pad']);
   }
+  for (const e of sk.ents.values()) mul(e.style, K.MM_KEYS);
+  for (const c of sk.cons.values()) mul(c.fmt, K.MM_KEYS);
+  mul(sk.real, ['k', ...K.REAL_KEYS]);
   if (app.doc && app.doc.textMM > 0) app.doc.textMM *= k;
   for (const p of sk.pictures.values()) mul(p, ['x', 'y', 'w', 'h']);
   mul(sk.sheet, ['cx', 'cy']);
@@ -11419,6 +11605,7 @@ function updateUnitsUI() {
   const z = $('zoomLbl');
   if (z && app.sk) z.textContent = fmtZoom();
   updateGridUI();
+  syncMode();
 }
 function setUnits(u) {
   if (app.readonly || !app.sk || (app.sk.units || 'mm') === u) return;
@@ -11492,7 +11679,91 @@ function wireSnapButton() {
   $('gridLbl').addEventListener('click', (e) => { e.stopPropagation(); if ($('pop').hidden) openGridMenu($('gridLbl')); else hidePop(); });
 }
 function setShowGrid(v) { app.showGrid = !!v; $('btnGrid').setAttribute('aria-pressed', String(app.showGrid)); savePrefs(); renderPM(); requestRender(); }
-function setShowPoints(v) { app.showPoints = !!v; $('btnPoints').setAttribute('aria-pressed', String(app.showPoints)); savePrefs(); requestRender(); }
+/* ---------- schematic or drawing: the switch ---------- */
+/* mm per symbol pixel that keeps the picture as it is on screen; as it is
+   with the whole sketch in view when only a corner of it is shown. */
+function viewK() {
+  const b = app.sk.bbox();
+  let v = app.V.s;
+  if (b) {
+    const f = Math.min((app.W - 120) / Math.max(b.x1 - b.x0, 1e-9), (app.H - 110) / Math.max(b.y1 - b.y0, 1e-9));
+    if (f > 0 && f < 1e6 && !(v > f / 3 && v < f * 2)) v = f;
+  }
+  return kFor(v);
+}
+const sizeText = (mm) => fmt(+(mm / unitK()).toPrecision(2), 5) + ' ' + unitName();
+function setDrawing(on) {
+  const sk = app.sk;
+  if (!sk || realOn() === !!on) return;
+  const q = sk.real = Object.assign({}, sk.real, { on: !!on });
+  if (on && !(q.k > 0)) q.k = viewK();
+  if (!app.readonly) markDirty();
+  syncMode(); renderPM(); requestRender();
+  toast(on ? 'Drawing: everything has its real size and scales with the zoom. Lines ' + sizeText(toMm(symPx('line'))) + ', texts ' + sizeText(toMm(symPx('text'))) + '.' + (app.readonly ? '' : ' Change them in the properties.')
+    : 'Schematic: lines, points and dimension values keep their size on screen.');
+}
+function syncMode() {
+  const b = $('btnMode');
+  if (!b || !app.sk) return;
+  const on = realOn();
+  b.setAttribute('aria-pressed', String(on));
+  b.firstElementChild.firstElementChild.setAttribute('href', on ? '#i-drawing' : '#i-schematic');
+  $('modeLbl').textContent = on ? 'Drawing' : 'Schematic';
+  b.title = on ? 'Drawing: lines, points, arrows and texts have real sizes and scale with the zoom. Click for a schematic.'
+    : 'Schematic: lines, points, arrows and texts keep their size on screen at any zoom. Click for a drawing, where everything has its real size.';
+}
+/* Changes the sizes of the whole drawing: patch gives those of what has none
+   of its own, in mm; by multiplies every one of them. */
+function setRealSizes(patch, by) {
+  const sk = app.sk;
+  if (!sk.real || !(sk.real.k > 0)) sk.real = Object.assign({ on: false, k: sheetShown() ? realK() : viewK() }, sk.real);
+  const before = snapshot(), q = sk.real;
+  if (by) { q.k = realK() * by; q.own = true; for (const k of K.REAL_KEYS) if (q[k]) q[k] *= by; }
+  else if (patch) Object.assign(q, patch);
+  else { delete q.own; for (const k of K.REAL_KEYS) delete q[k]; q.k = viewK(); }
+  commit(before);
+}
+function pmReal(out) {
+  const q = app.sk.real || {}, on = realOn(), kids = [
+    segmented('segMode', [[false, 'Schematic'], [true, 'Drawing']], on, setDrawing),
+    el('p', { class: 'note-line', text: on ? 'Everything has a real size and scales with the geometry, on screen and in the exports.' : 'Lines, points, arrows and dimension values keep their size on screen, so they are easy to see at any zoom.' })];
+  if (sized()) {
+    const def = (key) => q[key] || toMm(SYMBOL[key]), one = [0];
+    const row = (id, label, key) => sizeField(id, label, one, () => def(key), (v) => setRealSizes({ [key]: v }));
+    const line = def('line'), step = (dir) => setRealSizes(null, penNext(line, dir) / line);
+    kids.push(el('div', { style: 'height:8px' }),
+      el('div', { class: 'fields' }, ...row('pmRealLine', 'Line thickness', 'line'), ...row('pmRealText', 'Text size', 'text'), ...row('pmRealArrow', 'Arrow length', 'arrow'), ...row('pmRealPoint', 'Point diameter', 'point')),
+      el('p', { class: 'note-line', text: 'For everything that has no size of its own.' + (sheetShown() ? ' Printed on the ' + scaleText(app.sk.sheet) + ' sheet: lines ' + sizeText(line / K.sheetK(app.sk.sheet)) + ', texts ' + sizeText(def('text') / K.sheetK(app.sk.sheet)) + '.' : '') }),
+      el('div', { class: 'btn-row', style: 'margin-top:6px' },
+        el('button', { class: 'btn', type: 'button', text: 'All smaller', onclick: () => step(-1) }),
+        el('button', { class: 'btn', type: 'button', text: 'All larger', onclick: () => step(1) }),
+        q.own || K.REAL_KEYS.some((k) => q[k]) ? el('button', { class: 'btn', type: 'button', text: 'Automatic', title: sheetShown() ? 'The usual print sizes at the scale of the sheet' : 'The sizes a schematic shows at this zoom', onclick: () => setRealSizes() }) : null));
+  } else kids.push(el('p', { class: 'note-line', text: 'Switch to Drawing to set thicknesses and lengths in ' + unitName() + '.' }));
+  out.push(sec('Schematic or drawing', ...kids));
+}
+/* ---- fields for sizes in mm ---- */
+/* They show once symbols have a scale: in a drawing, with a sheet, or after
+   the sketch has been a drawing once. */
+const sized = () => realOn() || sheetShown() || !!(app.sk.real && app.sk.real.k > 0);
+const toMm = (px) => +(px * realK()).toPrecision(3);
+function sizeField(id, label, list, get, set) {
+  const v = list.map(get), same = v.every((x) => Math.abs(x - v[0]) <= 1e-6 * v[0]);
+  const f = numField(id, label, v[0], 'mm', false, (x) => { if (x > 0) set(x); else { toast('Use a value above zero.', 'err'); renderPM(); } });
+  if (!same) { const inp = f[1].querySelector('input'); inp.value = ''; inp.placeholder = 'several'; }
+  return f;
+}
+/* Real sizes of dimensions. */
+function pmDimSizes(out, dims) {
+  if (!sized() || !dims.length) return;
+  const set = (patch) => {
+    const before = snapshot();
+    for (const d of dims) { const c = app.sk.cons.get(d.id), f = patch && K.sizesMm(Object.assign({}, c.fmt, patch)); if (f) c.fmt = f; else delete c.fmt; }
+    commit(before);
+  };
+  const row = (id, label, key, px) => sizeField(id, label, dims, (c) => (c.fmt && c.fmt[key]) || toMm(dimSizes(c)[px]), (v) => set({ [key]: v }));
+  out.push(sec('Real size', el('div', { class: 'fields' }, ...row('pmDimText', 'Text size', 'textMm', 'text'), ...row('pmDimArrow', 'Arrow length', 'arrowMm', 'arrow'), ...row('pmDimW', 'Line thickness', 'widthMm', 'line')),
+    dims.some((c) => c.fmt) ? el('div', { class: 'btn-row', style: 'margin-top:8px' }, el('button', { class: 'btn', type: 'button', text: 'As the others', onclick: () => set(null) })) : null));
+}
 function setShowHelp(v) {
   app.showHelp = !!v;
   document.body.classList.toggle('no-help', !app.showHelp);
@@ -11545,8 +11816,7 @@ function applyTheme(t, save) {
 function wireExtras() {
   $('btnGrid').addEventListener('click', () => setShowGrid(!app.showGrid));
   $('btnGrid').setAttribute('aria-pressed', String(app.showGrid));
-  $('btnPoints').addEventListener('click', () => setShowPoints(!app.showPoints));
-  $('btnPoints').setAttribute('aria-pressed', String(app.showPoints));
+  $('btnMode').addEventListener('click', () => setDrawing(!realOn()));
   setShowHelp(app.showHelp);
   $('btnFull').addEventListener('click', toggleFullscreen);
   document.addEventListener('fullscreenchange', syncFullscreen);
@@ -11683,7 +11953,7 @@ function drawSheet(R) {
   const S = (u, v) => { const w = g.W(u, v); return R.toS(w.x, w.y); };
   const ink = R.exp ? '#111418' : R.pal['ink-soft'];
   const faint = R.exp ? '#111418' : R.pal['ink-soft'];
-  const lw = (mm) => (R.exp ? mm * m : clamp(mm * m, 0.5, 3));
+  const lw = (mm) => (R.exp ? mm * m : clamp(mm * m, 0.5, realOn() ? 1e4 : 3));
   ctx.save();
   ctx.setLineDash([]);
   if (!R.exp) {
@@ -12092,14 +12362,14 @@ function drawOffsetDim(R, c, text, col) {
   const sk = app.sk, a = sk.get(c.refs[0]), b = sk.get(c.refs[1]);
   if (!a || !b || !a.c || !b.c) return null;
   const ctx = R.ctx, C = sk.P(b.c), r1 = sk.R(a), r2 = sk.R(b), ri = Math.min(r1, r2), ro = Math.max(r1, r2);
-  const lab = c.label || { ang: Math.PI / 4, k: 14 / R.s };
+  const lab = c.label || { ang: Math.PI / 4, k: 14 * dimLook.f / R.s };
   const ux = Math.cos(lab.ang), uy = Math.sin(lab.ang);
   const [x1, y1] = R.toS(C.x + ux * ri, C.y + uy * ri), [x2, y2] = R.toS(C.x + ux * ro, C.y + uy * ro);
   const [tx, ty] = R.toS(C.x + ux * (ro + lab.k), C.y + uy * (ro + lab.k));
-  const dx = x2 - x1, dy = y2 - y1, L = hyp(dx, dy) || 1, ex = dx / L, ey = dy / L;
-  ctx.beginPath(); ctx.moveTo(x1 - ex * 16, y1 - ey * 16); ctx.lineTo(lab.k > 0 ? tx : x2 + ex * 16, lab.k > 0 ? ty : y2 + ey * 16); ctx.stroke();
-  arrowHead(ctx, x1, y1, ex, ey);
-  arrowHead(ctx, x2, y2, -ex, -ey);
+  const dx = x2 - x1, dy = y2 - y1, L = hyp(dx, dy) || 1, ex = dx / L, ey = dy / L, tail = 16 * dimLook.arrow / 9;
+  ctx.beginPath(); ctx.moveTo(x1 - ex * tail, y1 - ey * tail); ctx.lineTo(lab.k > 0 ? tx : x2 + ex * tail, lab.k > 0 ? ty : y2 + ey * tail); ctx.stroke();
+  dimArrow(ctx, x1, y1, ex, ey);
+  dimArrow(ctx, x2, y2, -ex, -ey);
   return dimText(R, text, tx, ty, col, Math.atan2(ey, ex));
 }
 function offsetLabel(c, m) {
@@ -12418,9 +12688,11 @@ function drawPage(R, o = {}) {
     ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
     clipped = true;
   }
-  drawEntities(R);
-  if (o.dims !== false && app.showDims) drawDims(R);
-  if (o.notes !== false) drawNotes(R);
+  atRealSize(R, (Q) => {
+    drawEntities(Q);
+    if (o.dims !== false && app.showDims) drawDims(Q);
+    if (o.notes !== false) drawNotes(Q);
+  });
   if (clipped) ctx.restore();
   app.hot = saved;
 }
@@ -12827,7 +13099,7 @@ class TikzCtx {
   fillText(t, x, y) {
     if (!String(t).trim()) return;
     const s = this.st, fsPx = (/(\d+(?:\.\d+)?)px/.exec(s.font) || [0, 12])[1] * 1, pt = fsPx * 0.75;
-    const size = this.exactSize ? '\\fontsize{' + tn(pt) + '}{' + tn(pt * TEXT_LH) + '}\\selectfont' : TEX_SIZES.reduce((a, b) => (Math.abs(b[0] - pt) < Math.abs(a[0] - pt) ? b : a))[1];
+    const size = this.exactSize || realOn() ? '\\fontsize{' + tn(pt) + '}{' + tn(pt * TEXT_LH) + '}\\selectfont' : TEX_SIZES.reduce((a, b) => (Math.abs(b[0] - pt) < Math.abs(a[0] - pt) ? b : a))[1];
     const bold = /^\s*(bold|[6-9]00)\s/.test(s.font) ? '\\bfseries' : '';
     const h = s.textAlign === 'center' ? '' : s.textAlign === 'right' || s.textAlign === 'end' ? 'east' : 'west';
     const v = s.textBaseline === 'middle' ? '' : s.textBaseline === 'top' ? 'north' : 'base';

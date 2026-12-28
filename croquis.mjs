@@ -95,6 +95,14 @@ export async function build(spec) {
   const sk = new K.Sketch();
   sk.units = units;
   const name = String(spec.name || 'Drawing').slice(0, 120);
+  // schematic or drawing: symbols with real sizes, in the units of the description
+  if (spec.real) {
+    const r = { on: true };
+    if (typeof spec.real === 'object') for (const q of K.REAL_KEYS) if (spec.real[q] !== undefined) r[q] = L(spec.real[q], 'real.' + q);
+    // The other symbols (gaps, small circles…) follow the lines, or else the texts.
+    if (r.line || r.text) { r.k = r.line ? r.line / 1.6 : r.text / 13; r.own = true; }
+    sk.real = K.cleanReal(r);
+  }
   const report = { ok: true, name, units, status: '', dof: 0, problems: [], warnings: [], dimensions: [], measures: [] };
   const named = new Map([['origin', { kind: 'point', id: sk.originId }]]);
   const def = (id, v, where) => {
@@ -221,6 +229,7 @@ export async function build(spec) {
     if (o.offset !== undefined && !o.side && type !== 'angle' && type !== 'radius' && type !== 'diameter') opts.label = { o: L(o.offset, where + '.offset'), t: 0 };
     if (o.side !== undefined && !['above', 'below', 'left', 'right'].includes(o.side)) throw new SpecError(where + ': "side" must be above, below, left or right.');
     const r = K.addDimension(sk, type, refs, opts);
+    if (r.id && K.sizesMm(o)) sk.cons.get(r.id).fmt = K.sizesMm(o);
     const tag = where + ' ' + o.type + ' ' + (o.refs || []).join(', ') + (value !== undefined ? ' = ' + o.value : '');
     if (r.status === 'redundant') { report.problems.push(tag + ': the geometry is already fixed by other constraints, so this dimension would over-define it. Remove it or set "driven": true.'); report.ok = false; }
     else if (r.status !== 'ok') { report.problems.push(tag + ': the sketch cannot reach this value with its other relations and dimensions.'); report.ok = false; }
@@ -245,6 +254,8 @@ export async function build(spec) {
     const t = String(o && o.type);
     const p = { text: o.text === undefined ? '' : String(o.text) };
     if (o.color) p.color = o.color;
+    Object.assign(p, K.sizesMm(o));
+    if (t === 'text' && p.textMm) p.mm = p.textMm;
     switch (t) {
       case 'text':
         p.a = anchor(o.at, where + '.at'); p.leader = o.leader !== undefined ? !!o.leader : !Array.isArray(o.at);
@@ -430,6 +441,7 @@ Description (JSON; lengths in "units", angles in degrees)
     optional on any entity: "style": {"color":"blue"|"#rrggbb","dash":"dash|hidden|dot|dashdot|center|phantom",
                                       "width":1.6, "fill":"blue", "fillOpacity":0.3}
                  on a point also: "marker":"dot|circle|square|diamond|cross|x", "size":2.9
+                 real sizes in mm: "widthMm":0.35 instead of "width", "sizeMm":2 (diameter) instead of "size"
   ],
   references: "id", "id.start", "id.end", "id.center", rect/slot/polygon parts, and "origin".
   Colors: ink grey red orange amber green teal cyan blue violet magenta brown, or #rrggbb.
@@ -456,6 +468,11 @@ Description (JSON; lengths in "units", angles in degrees)
       note anchors: a point ("rod.end"), a line midpoint ("rod.mid"), a position along a curve
       ("rod@0.25", or "circle@90" in degrees), or a free position [x, y]. "_" and "^" make
       sub/superscripts: F_1, m^2.
+      Dimensions and notes also take sizes in mm: "widthMm" (lines), "textMm", "arrowMm", and
+      "sizeMm" for the symbol of a support, mass, spring or damper.
+  "real": true | {"line":0.35,"text":2.5,"arrow":2,"point":1.2}
+      makes a drawing instead of a schematic: every line, text and arrow has a size in "units" of the
+      part, the same in every output (true: usual sizes for the size of the part or of the sheet).
   "measure": [ {"name":"stroke","type":"distance","refs":[...]} ]   values reported, nothing drawn
   "sheet": {"size":"A4|A3|A2|A1|A0|Letter|Tabloid","orient":"landscape|portrait","scale":"1:2"|"auto",
             "projection":"first|third|none","fields":{"company":"","number":"","rev":"A","drawn":""}}
