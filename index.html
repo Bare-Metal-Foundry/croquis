@@ -2443,7 +2443,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       const r = evalEq(X, q);
       if (!(Math.abs(r) < 1e-6)) { if (q.cid) unsat.add(q.cid); else if (q.ent) badEnts.add(q.ent); }
     }
-    for (const q of fixedOnly) mark(q);
+    // What an arc or a text asks of itself holds when it is fixed as it stands.
+    for (const q of fixedOnly) if (q.cid) mark(q);
     // Texts do not count in the degrees of freedom: those left are the ones
     // of the geometry, whatever the texts tied to it can still do.
     const held = heldTexts(sk), tp = held.size ? textParams(sk, held) : null;
@@ -2497,43 +2498,66 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     return false;
   }
 
-  /* Constraint `cid` (already added) is redundant, but maybe only in part:
-     Collinear on two lines that are both already horizontal repeats their
-     direction but not their offset. Returns the ids of nearby relations
-     that `cid` makes wholly redundant, so that dropping them leaves `cid`
-     free of repetition with no freedom given back; or null when `cid` adds
-     nothing new, or when no such set exists. Only relations on the same
-     entities (or their points) may go, never dimensions, Fix or Merge, and
-     those on the `keep` entities are kept in preference. */
-  function impliedRelations(sk, cid, keep = []) {
-    const c = sk.cons.get(cid);
-    if (!c) return null;
+  /* ---- a relation added over others ----
+     One that repeats, in part, what is already there is not refused: it takes
+     over. Collinear on two lines that are both horizontal repeats their
+     direction but not their offset; Fix on a vertical line repeats Vertical.
+     All of this looks at positions that satisfy every relation. */
+
+  /* The equations, Fix included ("this parameter stays"), so that it can be
+     compared with the others. Fix `cid` comes last: what others hold is theirs. */
+  function rowsWithFix(sk, cid) {
+    const o = sk.ents.get(sk.originId), fixed = new Set(o ? [o.x, o.y] : []), held = new Set(fixed), rows = [];
+    for (const c of [...sk.cons.values()].filter((f) => f.type === 'fix').sort((a, b) => (a.id === cid) - (b.id === cid))) {
+      for (const id of c.refs) for (const p of sk.paramsOf(id)) {
+        if (held.has(p)) continue;
+        held.add(p);
+        const q = new Eq(c.id), k = q.s(p), x0 = sk.X[p];
+        q.f = (v) => v[k] - x0;
+        rows.push(q);
+      }
+    }
+    return { fixed, eqs: buildEquations(sk).filter((q) => q.cid || !q.p.every((p) => held.has(p))).concat(rows) };
+  }
+  /* Relations that `c` may take over: those on the same entities or their
+     points, never dimensions, Fix or Merge. The first ones are kept in
+     preference: those on the `keep` entities, then those between two entities
+     (Parallel before Horizontal). `wide`: also those one relation further
+     (fixing the axis of a symmetric rectangle settles that its side is
+     horizontal). `dims`: dimensions too, before all others. */
+  function takeable(sk, c, keep = [], { wide, dims } = {}) {
     const family = (id) => {
       const e = sk.ents.get(id);
       const top = e && e.type === 'point' && e.owner ? e.owner : id;
       return [top, ...sk.ownedPoints(top)];
     };
     const near = new Set(c.refs.flatMap(family)), kept = new Set(keep.flatMap(family));
-    const cands = [...sk.cons.values()].filter((o) => o.id !== cid && !o.dim && o.type !== 'fix' && o.type !== 'coincident' && o.refs.some((r) => near.has(r)));
-    if (!cands.length) return null;
-    // Later candidates are dropped first: relations off the kept entities,
-    // and among them the ones on a single entity (Horizontal before Parallel).
-    const rank = (o) => (o.refs.some((r) => kept.has(r)) ? 0 : 2) + (o.refs.length > 1 ? 0 : 1);
-    cands.sort((a, b) => rank(a) - rank(b));
-    const order = new Map(cands.map((o, i) => [o.id, i]));
-    const eqs = buildEquations(sk);
-    const { clusters, fixedOnly } = groupEquations(eqs, fixedParams(sk), sk.X.length);
-    if (fixedOnly.some((q) => q.cid === cid)) return null;
+    const spread = (ok) => { for (const o of [...sk.cons.values()].filter((q) => !q.dim && ok(q) && q.refs.some((r) => near.has(r)))) for (const r of o.refs.flatMap(family)) near.add(r); };
+    if (wide) { spread(() => true); spread((o) => o.type === 'coincident'); }
+    const rank = (o) => (o.dim ? -1 : (o.refs.some((r) => kept.has(r)) ? 0 : 2) + (o.refs.length > 1 ? 0 : 1));
+    return [...sk.cons.values()].filter((o) => o.id !== c.id && (o.dim ? dims && !o.driven : true) && o.type !== 'fix' && o.type !== 'coincident' && o.refs.some((r) => near.has(r)))
+      .sort((a, b) => rank(a) - rank(b));
+  }
+  /* What constraint `cid` (already added) repeats. { none: true }: it adds
+     nothing. { drop }: the relations to remove for it to repeat nothing, with
+     no freedom given back; an empty list when it is fine as it is. null: it
+     repeats something in part, and removing whole relations does not help. */
+  function repeats(sk, cid, keep, reach) {
+    const order = new Map(takeable(sk, sk.cons.get(cid), keep, reach).map((o, i) => [o.id, i]));
+    const { eqs, fixed } = rowsWithFix(sk, cid), all = eqs.filter((q) => q.cid === cid).length;
     // What is neither `cid` nor a candidate comes first in every test below.
-    const sets = clusters.filter((cl) => cl.eqs.some((q) => q.cid === cid)).map((cl) => {
+    const sets = groupEquations(eqs, fixed, sk.X.length).clusters.filter((cl) => cl.eqs.some((q) => q.cid === cid)).map((cl) => {
       const span = new Span(sk.X, cl.cols);
       span.add(cl.eqs.filter((q) => q.cid !== cid && !order.has(q.cid)));
       return { span, rest: span.mark(), mine: cl.eqs.filter((q) => q.cid === cid), theirs: cl.eqs.filter((q) => order.has(q.cid)) };
     });
-    const after = (s, eqs) => { s.span.back(s.rest); return s.span.add(eqs); };
+    const after = (s, list) => { s.span.back(s.rest); return s.span.add(list); };
     // A relation that adds nothing at all, coming after everything that is
     // already there, is refused, not swapped for its twin.
-    if (!sets.some((s) => after(s, s.theirs.concat(s.mine)).filter((q) => q.cid === cid).length < s.mine.length)) return null;
+    let adds = 0;
+    for (const s of sets) adds += s.mine.length - after(s, s.theirs.concat(s.mine)).filter((q) => q.cid === cid).length;
+    if (!adds) return { none: true };
+    if (adds === all) return { drop: [] };
     // A relation goes whole: every one of its equations must be redundant.
     // One that would go only in part (another Collinear) is put before the
     // others, and the search starts again: one of them goes instead.
@@ -2549,34 +2573,87 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       }
       if (!drop.size) return null;
       const part = [...drop].filter((id) => eqs.some((q) => q.cid === id && !dep.has(q)));
-      if (!part.length) return [...drop];
+      if (!part.length) return { drop: [...drop] };
       const next = part.filter((id) => order.get(id) >= 0);
       if (!next.length) return null;
       for (const id of next) order.set(id, --top);
     }
   }
-  /* Collinear on two lines whose direction (or one common point) is already
-     settled by relations that cannot go: one end of the second line on the
-     first is then all that is missing. Returns the id of that relation, or
-     0 when it would not amount to Collinear. */
-  function collinearRest(sk, [a, b]) {
-    const l = sk.get(b);
-    for (const p of [l.p1, l.p2]) {
-      const id = addRel(sk, 'pointOnLine', [p, a]);
-      if (!id) continue;
-      const all = addRel(sk, 'collinear', [a, b], { force: true }), eqs = buildEquations(sk);
-      const same = groupEquations(eqs, fixedParams(sk), sk.X.length).clusters.every((cl) => {
-        const mine = cl.eqs.filter((q) => q.cid === all);
-        if (!mine.length) return true;
-        const span = new Span(sk.X, cl.cols);
-        span.add(cl.eqs.filter((q) => q.cid !== all));
-        return span.add(mine).length === mine.length;
-      });
-      sk.cons.delete(all);
-      if (same) return id;
-      sk.cons.delete(id);
+  /* Does `c`, which may have been removed, hold as things stand? */
+  function holds(sk, c) {
+    const had = sk.cons.get(c.id);
+    sk.cons.set(c.id, c);
+    const ok = buildEquations(sk).every((q) => q.cid !== c.id || Math.abs(q.f(q.p.map((p) => sk.X[p]))) < 1e-6);
+    if (!had) sk.cons.delete(c.id);
+    return ok;
+  }
+  /* Lesser relations that a relation is made of, or comes down to once others
+     hold. Those that it does not imply here are left out by inParts. */
+  function partsOf(sk, { type, refs, data }) {
+    const E = (id) => sk.ents.get(id), [a, b, x] = refs, A = E(a), B = E(b);
+    switch (type) {
+      case 'fix': return sk.ownedPoints(a).map((p) => ['fix', [p]]);
+      case 'collinear': return [['pointOnLine', [B.p1, a]], ['pointOnLine', [B.p2, a]]];
+      case 'coradial': return [['concentric', [a, b]], ['equal', [a, b]]];
+      case 'intersection': return [['pointOnLine', [a, b]], ['pointOnLine', [a, x]]];
+      case 'symmetric': {
+        if (A.type === 'line') return (data && data.swap ? [[A.p1, B.p2], [A.p2, B.p1]] : [[A.p1, B.p1], [A.p2, B.p2]]).map(([p, q]) => ['symmetric', [p, q, x]]);
+        if (A.type !== 'point') return [['symmetric', [A.c, B.c, x]], ['equal', [a, b]]];
+        const l = A.owner && A.owner === B.owner && E(A.owner).type === 'line' ? [['perpendicular', [A.owner, x]]] : [];
+        return [...l, ['pointOnLine', [a, x]], ['coincident', [a, b]]];
+      }
+      default: return [];
     }
-    return 0;
+  }
+  /* Puts the parts of relation `c` that are still missing in its place, if
+     they amount to it. `whole`: nothing may be removed for them. */
+  function inParts(sk, c, keep, whole) {
+    const was = [...sk.cons.values()], ids = [], dropped = [], reduced = [];
+    for (const [type, refs] of partsOf(sk, c)) {
+      const id = addRel(sk, type, refs, { force: true }), more = repeats(sk, id, keep);
+      if (!more || !more.none) { sk.cons.delete(id); continue; } // not implied by c
+      sk.cons.delete(c.id);
+      const r = whole ? repeats(sk, id, keep) : settle(sk, id, keep);
+      if (r && r.ids) { ids.push(...r.ids); dropped.push(...r.dropped); reduced.push(...r.reduced); }
+      else if (r && r.drop && !r.drop.length) ids.push(id);
+      else {
+        const q = whole && !r ? inParts(sk, sk.cons.get(id), keep, true) : null;
+        if (q) ids.push(...q.ids); else sk.cons.delete(id);
+      }
+      sk.cons.set(c.id, c);
+    }
+    const r = ids.length ? repeats(sk, c.id, keep) : null;
+    if (r && r.none) { sk.cons.delete(c.id); return { ids, dropped, reduced }; }
+    setCons(sk, was);
+    return null;
+  }
+  const setCons = (sk, list) => { sk.cons.clear(); for (const c of list) sk.cons.set(c.id, c); };
+  /* Makes room for relation `id` (already added, and satisfied). Returns
+     { none: true } when it adds nothing, null when it cannot be done, or the
+     relations that stand for it (`ids`), those removed for it (`dropped`) and
+     those of which only a part is left (`reduced`). */
+  function settle(sk, id, keep) {
+    const c = sk.cons.get(id), r = repeats(sk, id, keep), was = [...sk.cons.values()];
+    const take = (ids) => ids.map((k) => { const o = sk.cons.get(k); sk.cons.delete(k); return o; });
+    if (r) return r.none ? r : { ids: [id], dropped: take(r.drop), reduced: [] };
+    const p = inParts(sk, c, keep);
+    if (p) return p;
+    const far = repeats(sk, id, keep, { wide: true });
+    if (far) return { ids: [id], dropped: take(far.drop), reduced: [] };
+    // An older relation gives way in part only: Merge on the ends of two
+    // collinear lines leaves one point on the line to ask for.
+    for (const o of takeable(sk, c, keep).reverse()) {
+      sk.cons.delete(o.id);
+      const q = repeats(sk, id, keep);
+      if (q && !q.none) {
+        const dropped = take(q.drop);
+        sk.cons.set(o.id, o);
+        const left = inParts(sk, o, keep, true);
+        if (left) return { ids: [id], dropped, reduced: [{ con: o, as: left.ids.map((k) => sk.cons.get(k)) }] };
+      }
+      setCons(sk, was);
+    }
+    return null;
   }
 
   /* ------------------------------------------------------------------
@@ -2708,7 +2785,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   function addRel(sk, type, refs, opts = {}) {
     if (refs.some((r) => !sk.ents.has(r))) return 0;
     const data = Object.assign(relData(sk, type, refs, opts), opts.data || {});
-    if (type === 'fix') {
+    if (type === 'fix' && !opts.force) {
       const before = analyze(sk).redundant;
       const id = sk.addCon(type, refs, { data, implicit: opts.implicit });
       const after = analyze(sk).redundant;
@@ -2725,33 +2802,51 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     return W;
   }
   /* High-level: add a relation and move geometry to satisfy it. With
-     opts.replace, a relation that is only partly implied is still added,
-     and the relations it makes redundant are removed (listed in `replaced`);
-     `as` is the type of the relation added in place of `type`, if any. */
+     opts.replace, a relation that repeats others in part takes over (settle):
+     `replaced` lists the relations removed, `reduced` those of which a part is
+     left, and `as` the relations added in place of this one, if any. When it is
+     refused, `dims` lists the dimensions that stand in its way. */
   function addRelation(sk, type, refs, opts = {}) {
-    const snap = sk.X.slice();
-    const degen = degenerateSet(sk);
-    let id = addRel(sk, type, refs, opts), replaced = [];
-    if (!id && opts.replace && type !== 'fix') {
-      id = addRel(sk, type, refs, Object.assign({}, opts, { force: true }));
-      const drop = id ? impliedRelations(sk, id, opts.keep) : null;
-      if (drop) {
-        replaced = drop.map((cid) => sk.cons.get(cid));
-        for (const o of replaced) sk.cons.delete(o.id);
-        if (isRedundant(sk, id)) { for (const o of replaced) sk.cons.set(o.id, o); replaced = []; sk.cons.delete(id); id = 0; }
-      } else if (id) { sk.cons.delete(id); id = 0; }
-      if (!id && type === 'collinear') id = collinearRest(sk, refs);
-    }
+    if (opts.replace) return takeOver(sk, type, refs, opts);
+    const snap = sk.X.slice(), degen = degenerateSet(sk), id = addRel(sk, type, refs, opts);
     if (!id) return { status: 'redundant' };
     if (type === 'fix') return { status: 'ok', id };
     const r = solve(sk, { weights: keepWeights(sk, opts.keep) });
-    if (!r.ok || collapsed(sk, degen)) {
-      sk.X = snap; sk.cons.delete(id);
-      for (const o of replaced) sk.cons.set(o.id, o);
-      return { status: 'failed', collapse: r.ok };
+    if (!r.ok || collapsed(sk, degen)) { sk.X = snap; sk.cons.delete(id); return { status: 'failed', collapse: r.ok }; }
+    return { status: 'ok', id };
+  }
+  function takeOver(sk, type, refs, opts) {
+    const X0 = sk.X.slice(), was = [...sk.cons.values()], degen = degenerateSet(sk);
+    const go = () => { const r = solve(sk, { weights: keepWeights(sk, opts.keep) }); return { ok: r.ok && !collapsed(sk, degen), collapse: r.ok }; };
+    const undo = (o) => { sk.X = X0; setCons(sk, was); return o; };
+    const wasOver = analyze(sk).status === 'over';
+    const id = addRel(sk, type, refs, Object.assign({}, opts, { force: true })), c = sk.cons.get(id);
+    if (!id) return { status: 'redundant' };
+    const r = go();
+    // With no solution, what counts is what it repeats from where things
+    // stand: a horizontal side made collinear with a fixed slanted line has to
+    // give up Horizontal first.
+    if (!r.ok) sk.X = X0.slice();
+    const end = settle(sk, id, opts.keep);
+    if (!end) { // are dimensions all that is in the way?
+      const by = repeats(sk, id, opts.keep, { wide: true, dims: true });
+      return undo({ status: 'redundant', dims: by && by.drop ? by.drop.map((k) => sk.cons.get(k)).filter((o) => o && o.dim) : [] });
     }
-    const as = sk.cons.get(id).type;
-    return { status: 'ok', id, replaced, as: as === type ? null : as };
+    if (end.none) return undo({ status: 'redundant' });
+    const as = end.ids[0] === id ? null : end.ids.map((k) => sk.cons.get(k));
+    // Whatever stands for it now, the relation asked for has to hold, and
+    // nothing may be repeated where the solver ends up.
+    const good = () => holds(sk, c) && (wasOver || analyze(sk).status !== 'over');
+    if (as || end.dropped.length || end.reduced.length) {
+      // From the start again, without the repetitions.
+      const X1 = r.ok ? sk.X : null;
+      sk.X = X0.slice();
+      if (!go().ok || !good()) {
+        if (X1) sk.X = X1;
+        if (!X1 || !good()) return undo(r.ok ? { status: 'redundant' } : { status: 'failed', collapse: r.collapse });
+      }
+    } else if (!r.ok) return undo({ status: 'failed', collapse: r.collapse });
+    return { status: 'ok', id: end.ids[0], replaced: end.dropped, reduced: end.reduced, as };
   }
   function addDimension(sk, type, refs, opts = {}) {
     const data = Object.assign(relData(sk, type, refs, opts), opts.data || {});
@@ -4068,7 +4163,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     REL_INFO, DIM_INFO, isDimType,
     buildEquations, solve, analyze, isRedundant, fixedParams, degenerateSet,
     relData, angleData, angleVertex, measureDim, lineDir, sdistPt, reflectPt, lineIntersection,
-    addRel, addRelation, addDimension, setDimValue, dragTo, moveBodies, keepWeights, availableRelations,
+    addRel, addRelation, holds, addDimension, setDimValue, dragTo, moveBodies, keepWeights, availableRelations,
     makeRect, makeCenterRect, make3ptRect, makeSlot, makePolygon, linkChain,
     curveOf, onArc, closestOnCurve, intersectCurves, curveParam, circumcenter,
     trimPlan, trimEntity, cornerAt, filletPreview, filletCorner, mirrorEntities,
@@ -4341,7 +4436,7 @@ function pruneSel() {
   app.sel = app.sel.filter(keyAlive);
   app.selGroups = app.selGroups.filter((g) => app.sk.groups.has(g));
 }
-function selChanged() { pruneSel(); renderPM(); renderSide(); updateStatus(); requestRender(); }
+function selChanged() { hideCtx(); pruneSel(); renderPM(); renderSide(); updateStatus(); requestRender(); }
 /* keepGroups: the change came from the group list, which keeps its own selection. */
 function setSel(keys, keepGroups) { app.sel = [...new Set(keys)]; if (!keepGroups) app.selGroups = []; selChanged(); }
 function toggleSel(k) { const i = app.sel.indexOf(k); if (i >= 0) app.sel.splice(i, 1); else app.sel.push(k); app.selGroups = []; selChanged(); }
@@ -4357,6 +4452,7 @@ function selectAll() {
 const snapshot = () => JSON.stringify(app.sk.toJSON());
 function restoreSnap(s) { app.sk = K.Sketch.fromJSON(JSON.parse(s)); }
 function refresh() {
+  hideCtx();
   app.an = K.analyze(app.sk);
   pruneSel();
   renderPM();
@@ -6326,7 +6422,7 @@ const SelectTool = {
     else if (g.kind === 'picdrag') pictureDragMove(g, ev);
     else if (g.kind === 'box') { g.ex = ev.sx; g.ey = ev.sy; requestRender(); }
   },
-  up() {
+  up(ev) {
     const g = app.gesture;
     app.gesture = null;
     if (!g) return;
@@ -6335,6 +6431,7 @@ const SelectTool = {
       const k = g.hit.kind + g.hit.id;
       if (!g.add && g.hit.handle && isSelN(g.hit.id)) return;
       clickSel(k, g.add);
+      if (g.add && app.sel.includes(k)) offerRelations(ev, 3);
       return;
     }
     if (g.kind === 'drag') endEntityDrag(g);
@@ -6343,7 +6440,7 @@ const SelectTool = {
     else if (g.kind === 'dimdrag') commit(g.before);
     else if (g.kind === 'notedrag') endNoteDrag(g);
     else if (g.kind === 'picdrag') commit(g.before);
-    else if (g.kind === 'box') { boxSelect(g); requestRender(); }
+    else if (g.kind === 'box') { boxSelect(g); offerRelations(ev, 2); requestRender(); }
   },
   dbl(ev) {
     const hit = pick(ev.sx, ev.sy);
@@ -6569,15 +6666,15 @@ function applyRelations(entry) {
   const sk = app.sk, before = snapshot();
   const keep = selEnts().slice(0, 1);
   let added = 0, redundant = 0, failed = null;
-  const replaced = [];
+  const replaced = [], reduced = [], dims = [];
   let as = null, also = null;
   for (const [type, refs, extra] of entry.cons) {
     if (type === 'centered') slideToCentre(...refs);
-    // A relation that is only partly implied replaces the ones it makes redundant.
+    // A relation that repeats others in part takes over from them.
     const r = K.addRelation(sk, type, refs, { keep, replace: true });
     if (extra && r.status !== 'failed') { if (r.status === 'ok') also = type; }
-    else if (r.status === 'ok') { added++; as = as || r.as; replaced.push(...r.replaced || []); }
-    else if (r.status === 'redundant') redundant++;
+    else if (r.status === 'ok') { added++; as = as || r.as; replaced.push(...r.replaced); reduced.push(...r.reduced); }
+    else if (r.status === 'redundant') { redundant++; dims.push(...r.dims || []); }
     else { failed = r; break; }
   }
   if (failed) {
@@ -6585,15 +6682,26 @@ function applyRelations(entry) {
     toast(failed.collapse ? 'This relation would shrink an entity to zero size, so it was not added.' : 'This relation conflicts with the existing relations and dimensions.', 'err');
     return;
   }
-  if (!added) { if (also) restoreSnap(before); refresh(); toast('This would over-define the sketch: existing relations and dimensions already control this geometry.', 'err'); return; }
+  const name = relLabel(entry.cons[0][0]);
+  const names = (list) => list.map((c) => relLabel(c.type) + ' (' + c.refs.map((r) => sk.nameOf(r)).join(', ') + ')').join(', ');
+  if (!added) {
+    if (also) restoreSnap(before);
+    refresh();
+    const by = [...new Set(dims.map((c) => c.name))];
+    toast(by.length ? by.join(', ') + (by.length === 1 ? ' already controls' : ' already control') + ' part of this geometry. Make ' + (by.length === 1 ? 'it' : 'them') + ' driven, or delete ' + (by.length === 1 ? 'it' : 'them') + ', to add ' + name + '.'
+      : 'This would over-define the sketch: existing relations and dimensions already control this geometry.', 'err');
+    return;
+  }
   commit(before);
   const msgs = [];
-  if (replaced.length) {
-    const list = replaced.map((c) => relLabel(c.type) + ' (' + c.refs.map((r) => sk.nameOf(r)).join(', ') + ')').join(', ');
-    msgs.push(list + (replaced.length === 1 ? ' was' : ' were') + ' removed: ' + relLabel(entry.cons[0][0]) + ' now implies ' + (replaced.length === 1 ? 'it.' : 'them.'));
-  }
+  // Relations taken over on the way may be gone for good, or stand in part.
+  const gone = replaced.filter((c) => !sk.cons.has(c.id));
+  const kept = gone.filter((c) => K.holds(sk, c)), lost = gone.filter((c) => !kept.includes(c));
+  if (kept.length) msgs.push(names(kept) + (kept.length === 1 ? ' was' : ' were') + ' removed: ' + name + ' now implies ' + (kept.length === 1 ? 'it.' : 'them.'));
+  if (lost.length) msgs.push(names(lost) + (lost.length === 1 ? ' was' : ' were') + ' removed to make room for ' + name + '.');
+  for (const { con, as: left } of reduced) msgs.push(names([con]) + ' became ' + names(left) + ': ' + name + ' now implies the rest.');
   if (also) msgs.push(relLabel(also) + ' was added too, so that the lines stay ' + relLabel(also).toLowerCase() + '.');
-  if (as) msgs.push('Added as ' + relLabel(as) + ': existing relations already give the rest of ' + relLabel(entry.cons[0][0]) + '.');
+  if (as) msgs.push('Added as ' + names(as) + ': existing relations already give the rest of ' + name + '.');
   if (redundant) msgs.push(redundant + ' of ' + (added + redundant) + ' skipped: existing relations already control them.');
   if (msgs.length) toast(msgs.join(' '));
 }
@@ -7183,7 +7291,7 @@ function pmSketch(out) {
   const kbd = (t) => el('kbd', { text: t });
   out.push(helpSec('Quick tips', el('ul', { class: 'tips' },
     tip('Draw.', 'Relations are added as you snap: watch the yellow badges. Hold ', kbd('Ctrl'), ' to sketch without them.'),
-    tip('Relate.', 'Select entities with ', kbd('Ctrl'), '+click or a box, then pick a relation here.'),
+    tip('Relate.', 'Select entities with ', kbd('Ctrl'), '+click or a box: with two of them, the possible relations come up next to the pointer. They are always here too.'),
     tip('Dimension.', 'Press ', kbd('D'), ', pick entities, click to place, type the value. Type ', kbd('=D1/2'), ' to drive it by an equation.'),
     tip('Link.', 'Select two dimensions and use Link Values: changing one changes both.'),
     tip('Format.', 'Select lines or points to set their color, line style and thickness.'),
@@ -7644,7 +7752,7 @@ function showCtx(ev) {
     if (linked.length) items.push([linked.length === 1 && !K.singleName(sk.cons.get(linked[0]).expr) ? 'Remove equation' : 'Unlink', () => unlinkDimsUI(linked)]);
     if (ents.length) {
       if (items.length) items.push('-');
-      for (const a of K.availableRelations(sk, ents).slice(0, 8)) items.push([relLabel(a.key), () => applyRelations(a)]);
+      items.push(...relationItems(ents));
       items.push('-');
       items.push(['Construction geometry', toggleConstruction]);
     }
@@ -7662,13 +7770,29 @@ function showCtx(ev) {
     if (app.sel.length) items.push(['Delete', deleteSelection]);
   }
   while (items.length && items[items.length - 1] === '-') items.pop();
+  openCtx(ev, items, quickTools());
+}
+/* Relations of a selection, as menu items. */
+const relationItems = (ents) => K.availableRelations(app.sk, ents).slice(0, 8).map((a) => [relLabel(a.key), () => applyRelations(a)]);
+/* The relations come up by themselves, next to the pointer, once the entities
+   to relate are selected: two of them, or up to `max` one click after the
+   other (Symmetric and Intersection take three). Nothing else is offered:
+   the whole menu is a right click away. */
+function offerRelations(ev, max) {
+  const ents = selEnts();
+  if (!ev || ents.length !== app.sel.length || ents.length < 2 || ents.length > max) return;
+  if (K.availableRelations(app.sk, ents).some((a) => a.key !== 'fix')) openCtx(ev, relationItems(ents), null, 14);
+}
+/* Shows the menu with its corner at the pointer, or `gap` px away from it so
+   that a second click or the next entity is not caught by the menu. */
+function openCtx(ev, items, head, gap = 0) {
   const menu = $('ctx');
-  menu.replaceChildren(quickTools(), ...(items.length ? [el('hr')] : []),
+  menu.replaceChildren(...(head ? [head] : []), ...(head && items.length ? [el('hr')] : []),
     ...items.map((it) => it === '-' ? el('hr') : el('button', { type: 'button', role: 'menuitem', text: it[0], onclick: () => { hideCtx(); it[1](); } })));
   menu.hidden = false;
-  const w = menu.offsetWidth || 200, h = menu.offsetHeight || 200;
-  menu.style.left = clamp(ev.sx, 4, Math.max(4, app.W - w - 4)) + 'px';
-  menu.style.top = clamp(ev.sy, 4, Math.max(4, app.H - h - 4)) + 'px';
+  const put = (at, size, room) => (gap && at + gap + size > room - 4 ? Math.max(4, at - gap - size) : clamp(at + gap, 4, Math.max(4, room - size - 4)));
+  menu.style.left = put(ev.sx, menu.offsetWidth || 200, app.W) + 'px';
+  menu.style.top = put(ev.sy, menu.offsetHeight || 200, app.H) + 'px';
 }
 
 /* ---- Croquis UI, part 4: storage, export/import, input wiring, startup ---- */
@@ -8382,7 +8506,7 @@ function wireUI() {
   });
   $('btnAddRel').addEventListener('click', () => {
     if (app.tool !== 'select') setTool('select');
-    if (selEnts().length < 1) toast('Select the entities to relate (Ctrl+click or drag a box), then pick a relation in the panel.');
+    if (selEnts().length < 1) toast('Select the entities to relate (Ctrl+click or drag a box), then pick a relation next to the pointer or in the panel.');
     openPanelOnNarrow(true);
   });
   $('btnConstruct').addEventListener('click', toggleConstruction);
@@ -8428,7 +8552,8 @@ function wireUI() {
   wireExtras();
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.menu-wrap')) hideMenus();
-    if (!e.target.closest('#ctx')) hideCtx();
+    // On the drawing, the press has already closed the menu; what is open now came with the release.
+    if (!e.target.closest('#ctx') && e.target !== app.cv) hideCtx();
     if (!e.target.closest('#pop')) hidePop();
   });
   $('fileInput').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; onFilePicked(f); });
