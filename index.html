@@ -1391,6 +1391,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         entities, constraints, groups, layers, notes, vars, activeLayer: this.activeLayer,
       };
       if (this.hideConstruction) out.hideConstruction = true;
+      if (typeof this.showRel === 'boolean') out.showRel = this.showRel;
       if (this.sheet) out.sheet = JSON.parse(JSON.stringify(this.sheet));
       if (cleanReal(this.real)) out.real = cleanReal(this.real);
       if (this.pictures.size) out.pictures = [...this.pictures.values()].map((p) => Object.assign({}, p));
@@ -1507,6 +1508,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       sk.real = cleanReal(j.real);
       sk.units = j.units === 'in' ? 'in' : 'mm';
       sk.hideConstruction = !!j.hideConstruction;
+      if (typeof j.showRel === 'boolean') sk.showRel = j.showRel;
       for (const o of arr(j.pictures)) {
         const p = cleanPicture(o);
         if (p) sk.pictures.set(p.id, p);
@@ -1596,6 +1598,20 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     for (const k of REAL_KEYS) if (posMm(o[k])) r[k] = posMm(o[k]);
     return r.on || Object.keys(r).length > 1 ? r : null;
   }
+  const ARROW_KEYS = ['start', 'end', 'both'];
+  /* The label of a closed shape, kept in the style of one of its edges: its
+     text, size (mm; or size in px until the web app opens it), color, align
+     and bold. */
+  function cleanLabel(v) {
+    const o = typeof v === 'string' ? { text: v } : v;
+    if (!o || typeof o !== 'object' || typeof o.text !== 'string' || !o.text.trim()) return null;
+    const r = { text: o.text.slice(0, 2000) };
+    if (posMm(o.mm)) r.mm = posMm(o.mm); else if (posMm(o.size)) r.size = clamp(+o.size, 1, 400);
+    if (cleanColor(o.color)) r.color = o.color;
+    if (o.align === 'left' || o.align === 'right') r.align = o.align;
+    if (o.bold) r.bold = true;
+    return r;
+  }
   function cleanStyle(s) {
     if (!s || typeof s !== 'object') return null;
     const o = {};
@@ -1605,7 +1621,10 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     if (Number.isFinite(+s.width) && +s.width > 0) o.width = clamp(+s.width, 0.3, 12);
     if (MARKER_KEYS.includes(s.marker)) o.marker = s.marker;
     if (Number.isFinite(+s.size) && +s.size > 0) o.size = clamp(+s.size, 0.5, 20);
-    Object.assign(o, sizesMm(s, ['widthMm', 'sizeMm']));
+    if (ARROW_KEYS.includes(s.arrow)) o.arrow = s.arrow;
+    Object.assign(o, sizesMm(s, ['widthMm', 'sizeMm', 'arrowMm']));
+    const lab = cleanLabel(s.label);
+    if (lab) o.label = lab;
     const fill = cleanColor(s.fill);
     if (fill) { o.fill = fill; if (Number.isFinite(+s.fillOp)) o.fillOp = clamp(+s.fillOp, 0.05, 1); }
     return Object.keys(o).length ? o : null;
@@ -1687,6 +1706,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     if (o.type === 'support' && !['fixed', 'pin', 'roller'].includes(n.kind)) n.kind = 'pin';
     if (o.hidden) n.hidden = true;
     if (o.type === 'text' && +o.mm > 0 && Number.isFinite(+o.mm)) n.mm = +o.mm;
+    if (o.type === 'text' && (o.align === 'center' || o.align === 'right')) n.align = o.align;
+    if (o.type === 'text' && o.bold) n.bold = true;
     Object.assign(n, sizesMm(o));
     if (sk.groups.has(o.group | 0)) n.group = o.group | 0;
     if (o.tk | 0) n.tk = o.tk | 0;
@@ -3815,6 +3836,13 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       else { const cp = sk.P(e.c); nid = sk.addArc(cp.x, cp.y, plan.hi.x, plan.hi.y, bp.x, bp.y, { construction: e.construction }); }
       const N = sk.get(nid);
       inherit(N);
+      // Each half keeps the arrowhead of its own end; the label stays on the first.
+      if (e.style && (e.style.arrow || e.style.label)) {
+        const a = e.style.arrow;
+        delete N.style.label;
+        if (a === 'start') delete N.style.arrow; else if (a) N.style.arrow = 'end';
+        if (a === 'end') delete e.style.arrow; else if (a) e.style.arrow = 'start';
+      }
       const eb = sk.get(B);
       if (eb.style) { sk.get(N.p2).style = eb.style; delete eb.style; }
       for (const c of sk.cons.values()) if (c.refs.includes(B)) c.refs = c.refs.map((r) => (r === B ? N.p2 : r));
@@ -3944,6 +3972,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       if (made.length > n0) {
         const ne = sk.get(made[made.length - 1]);
         if (e.style) ne.style = Object.assign({}, e.style);
+        if (e.type === 'arc' && e.style && e.style.arrow && e.style.arrow !== 'both') ne.style.arrow = e.style.arrow === 'start' ? 'end' : 'start';
         // Formats of ends and centers; a mirrored arc runs the other way.
         for (const r of ['p1', 'p2', 'c']) {
           const p = e[r] && sk.get(e[r]), q = ne[e.type === 'arc' && r !== 'c' ? (r === 'p1' ? 'p2' : 'p1') : r];
@@ -3964,20 +3993,58 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
      the same distance when the source changes.
      ------------------------------------------------------------------ */
   const left = (u) => ({ x: -u.y, y: u.x });
-  /* Which ends of these lines and arcs meet: ends, each with its node, and
-     the ends at each node. */
+  /* Which ends of these lines and arcs meet: ends, each with its node and the
+     other end of its edge, and the ends at each node. */
   function endNodes(sk, segs) {
     const ends = [];
     for (const e of segs) for (const role of ['p1', 'p2']) ends.push({ e, role, p: sk.P(e[role]), node: -1 });
+    for (let i = 0; i < ends.length; i += 2) { ends[i].other = ends[i + 1]; ends[i + 1].other = ends[i]; }
     let nodes = 0;
+    // Sorted by x, so that only near neighbours are compared.
+    const byX = ends.slice().sort((a, b) => a.p.x - b.p.x);
+    byX.forEach((a, i) => { a.at = i; });
     for (const a of ends) {
       if (a.node >= 0) continue;
       a.node = nodes++;
-      for (const b of ends) if (b.node < 0 && hyp(a.p.x - b.p.x, a.p.y - b.p.y) < 1e-6 * Math.max(1, Math.abs(a.p.x), Math.abs(a.p.y))) b.node = a.node;
+      const tol = 1e-6 * Math.max(1, Math.abs(a.p.x), Math.abs(a.p.y));
+      for (const dir of [1, -1]) for (let i = a.at + dir; byX[i] && Math.abs(byX[i].p.x - a.p.x) < tol; i += dir) {
+        const b = byX[i];
+        if (b.node < 0 && hyp(a.p.x - b.p.x, a.p.y - b.p.y) < tol) b.node = a.node;
+      }
     }
     const at = new Map();
     for (const x of ends) { if (!at.has(x.node)) at.set(x.node, []); at.get(x.node).push(x); }
     return { ends, at };
+  }
+  /* The shape that an edge bounds: the shortest way round from one of its ends
+     to the other. Between equally short ones, edges made together win, so a
+     rectangle is found among its neighbours. net is endNodes() of the edges to
+     look among. Null when the edge is not on a closed outline. */
+  function loopThrough(net, id) {
+    const s = net.ends.find((x) => x.e.id === id && x.role === 'p2');
+    if (!s) return null;
+    const goal = s.other.node, items = [{ e: s.e, rev: false }];
+    if (goal === s.node) return { items, closed: true };
+    const best = new Map([[s.node, { cost: 0, from: null, x: null }]]), done = new Set();
+    for (;;) {
+      let u = -1, c = Infinity;
+      for (const [n, b] of best) if (!done.has(n) && b.cost < c) { c = b.cost; u = n; }
+      if (u < 0 || c > 200) return null;
+      if (u === goal) break;
+      done.add(u);
+      for (const x of net.at.get(u)) {
+        if (x.e === s.e) continue;
+        const v = x.other.node;
+        // Two lines between the same corners enclose nothing.
+        if (u === s.node && v === goal && x.e.type === 'line' && s.e.type === 'line') continue;
+        const cost = c + 1 + Math.min(Math.abs(x.e.id - id), 1e5) * 1e-6;
+        if (!best.has(v) || cost < best.get(v).cost) best.set(v, { cost, from: u, x });
+      }
+    }
+    const back = [];
+    for (let n = goal; n !== s.node; n = best.get(n).from) back.push(best.get(n).x);
+    for (const x of back.reverse()) items.push({ e: x.e, rev: x.role === 'p2' });
+    return { items, closed: true };
   }
   /* The regions that lines and arcs of one fill enclose, however many meet at
      a corner: closed loops to paint together with the even-odd rule, and the
@@ -3989,7 +4056,6 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   function closedRegions(sk, ids) {
     const { ends, at } = endNodes(sk, ids.map((id) => sk.get(id)));
     const loops = [], edges = new Set();
-    for (let i = 0; i < ends.length; i += 2) { ends[i].other = ends[i + 1]; ends[i + 1].other = ends[i]; }
     const drop = (x) => { for (const y of [x, x.other]) { const l = at.get(y.node); l.splice(l.indexOf(y), 1); } };
     const loose = [...at.values()];
     while (loose.length) {
@@ -4157,7 +4223,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     return { ok: true, segs, joints, closed: chain.closed };
   }
   /* Polygon area of a closed chain in walking order (positive = CCW). */
-  function chainArea(sk, chain) {
+  /* Points along a chain; arcs are cut into 16. */
+  function chainPts(sk, chain) {
     const pts = [];
     for (const it of chain.items) {
       const si = segInfo(sk, it);
@@ -4167,6 +4234,10 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         pts.push({ x: si.C.x + si.R * Math.cos(a), y: si.C.y + si.R * Math.sin(a) });
       }
     }
+    return pts;
+  }
+  function chainArea(sk, chain) {
+    const pts = chainPts(sk, chain);
     let s = 0;
     for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; s += a.x * b.y - b.x * a.y; }
     return s / 2;
@@ -4222,7 +4293,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     const made = [], pairs = [];
     const inherit = (src, id) => {
       const n = sk.get(id);
-      if (src.style) n.style = Object.assign({}, src.style);
+      if (src.style) { n.style = Object.assign({}, src.style); delete n.style.label; }
       if (src.group) n.group = src.group;
       made.push(id); pairs.push([src.id, id]);
     };
@@ -4318,7 +4389,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     makeRect, makeCenterRect, make3ptRect, makeSlot, makePolygon, linkChain,
     curveOf, onArc, closestOnCurve, intersectCurves, curveParam, circumcenter,
     trimPlan, trimEntity, cornerAt, filletPreview, filletCorner, mirrorEntities,
-    offsetChains, closedRegions, planOffset, applyOffset, offRaw,
+    offsetChains, closedRegions, endNodes, loopThrough, chainPts, cleanLabel, ARROW_KEYS, planOffset, applyOffset, offRaw,
     SHEET_SIZES, SHEET_FIELDS, defaultSheet, sheetPaper, sheetK, cleanSheet, cleanPicture, cleanTemplate,
     buildExample,
 
@@ -4711,7 +4782,12 @@ function selectAll() {
 
 /* ---------- model pipeline: snapshot, commit, undo ---------- */
 const snapshot = () => JSON.stringify(app.sk.toJSON());
-function restoreSnap(s) { app.sk = K.Sketch.fromJSON(JSON.parse(s)); }
+/* Showing the relation badges is a way of looking, not a change: undo leaves it. */
+function restoreSnap(s) {
+  const rel = app.sk && app.sk.showRel;
+  app.sk = K.Sketch.fromJSON(JSON.parse(s));
+  if (typeof rel === 'boolean') app.sk.showRel = rel;
+}
 function refresh() {
   hideCtx();
   app.an = K.analyze(app.sk);
@@ -4879,7 +4955,7 @@ function drawScene(R) {
     if (app.showDims) drawDims(Q);
     drawNotes(Q);
   });
-  if (!R.exp && app.showRel) drawGlyphs(R);
+  if (!R.exp && relShown()) drawGlyphs(R);
 }
 /* Grid steps to choose from, in the unit of the drawing. */
 const GRID_STEPS = [0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1];
@@ -4964,6 +5040,162 @@ function mirrorRole(id) {
   if (app.ts.axis === id) return 2;
   return app.ts.ents && app.ts.ents.includes(id) ? 1 : 0;
 }
+/* Arrowheads of a line or arc (style.arrow: start, end or both): pts, the
+   triangles, and trace(), its path stopped inside them so that a thick line
+   does not show past the tips. Null when it has none. */
+function arrowHeads(R, e, w) {
+  const st = e.style;
+  if (!st || !st.arrow || (e.type !== 'line' && e.type !== 'arc')) return null;
+  const sk = app.sk, ctx = R.ctx, start = st.arrow !== 'end', end = st.arrow !== 'start';
+  const a = sk.P(e.p1), b = sk.P(e.p2), A = R.toS(a.x, a.y), B = R.toS(b.x, b.y), g = e.type === 'arc' ? sk.arcGeom(e) : null;
+  const L = g ? g.r * g.sweep * R.s : hyp(B[0] - A[0], B[1] - A[1]);
+  if (!(L > 1e-6)) return null;
+  const len = Math.min(Math.max(st.arrowMm ? toPx(st.arrowMm) : symPx('arrow'), w * 3), L * (start && end ? 0.45 : 0.9)), cut = len * 0.8;
+  const C = g && R.toS(g.c.x, g.c.y), r = g && g.r * R.s;
+  // The point at a length t along, from the start.
+  const at = (t) => { if (!g) return [A[0] + (B[0] - A[0]) * t / L, A[1] + (B[1] - A[1]) * t / L]; const q = g.a1 + t / r; return [C[0] + r * Math.cos(q), C[1] - r * Math.sin(q)]; };
+  const head = (T, F) => { const d = hyp(T[0] - F[0], T[1] - F[1]) || 1; return headPts(T[0], T[1], (T[0] - F[0]) / d, (T[1] - F[1]) / d, len, len * 0.34); };
+  const pts = [];
+  if (start) pts.push(head(at(0), at(len)));
+  if (end) pts.push(head(at(L), at(L - len)));
+  const t0 = start ? cut : 0, t1 = end ? L - cut : L;
+  return { pts, trace() {
+    const P = at(t0), Q = at(t1);
+    ctx.moveTo(P[0], P[1]);
+    if (g) ctx.arc(C[0], C[1], r, -(g.a1 + t0 / r), -(g.a1 + t1 / r), true); else ctx.lineTo(Q[0], Q[1]);
+  } };
+}
+/* ---------- labels of closed shapes ----------
+   A label is written in the middle of its shape, wrapped to the width there
+   is at each line (so a diamond or a circle holds more in its middle), and
+   made smaller only if it does not fit. It is laid out in mm with the app's
+   font, so it breaks the same way at any zoom and in every export. */
+const LABEL_LH = 1.2;
+const wordEm = new Map();
+function emOf(text, bold) {
+  const k = (bold ? 'b' : 'r') + text;
+  if (!wordEm.has(k)) {
+    if (wordEm.size > 5000) wordEm.clear();
+    const m = textMeasurer();
+    m.font = (bold ? 600 : 500) + ' 100px ' + FONT_UI;
+    wordEm.set(k, m.measureText(text).width / 100);
+  }
+  return wordEm.get(k);
+}
+/* Breaks text into rows inside a polygon (mm, y up): rows of { t, x, y, w },
+   y at the top of the row, x where align puts it. */
+const labelFits = new Map(); // kept while neither the shape nor the text changes
+function fitLabel(poly, text, size, align, bold) {
+  let k = size + '|' + (align || '') + (bold ? '|b|' : '|') + text;
+  for (const p of poly) k += '|' + p.x + ',' + p.y;
+  if (!labelFits.has(k)) {
+    if (labelFits.size > 2000) labelFits.clear();
+    labelFits.set(k, layLabel(poly, text, size, align, bold));
+  }
+  return labelFits.get(k);
+}
+function layLabel(poly, text, size, align, bold) {
+  let A = 0, cx = 0, cy = 0;
+  const O = poly[0];
+  poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length], k = (p.x - O.x) * (q.y - O.y) - (q.x - O.x) * (p.y - O.y); A += k; cx += (p.x + q.x - 2 * O.x) * k; cy += (p.y + q.y - 2 * O.y) * k; });
+  if (!(Math.abs(A) > 1e-12)) return null;
+  cx = O.x + cx / (3 * A); cy = O.y + cy / (3 * A);
+  // Half the width around the middle at a height.
+  const half = (y) => {
+    let l = -Infinity, r = Infinity, inside = false;
+    poly.forEach((p, i) => {
+      const q = poly[(i + 1) % poly.length];
+      if ((p.y <= y) === (q.y <= y)) return;
+      const x = p.x + (q.x - p.x) * (y - p.y) / (q.y - p.y);
+      if (x > cx) { inside = !inside; r = Math.min(r, x); } else l = Math.max(l, x);
+    });
+    return inside && l > -Infinity ? Math.min(cx - l, r - cx) : 0;
+  };
+  const paras = scriptText(text).split('\n').map((s) => s.split(/\s+/).filter(Boolean)), gap = emOf(' ', bold);
+  const attempt = (sz) => {
+    const lh = LABEL_LH * sz;
+    for (let n = Math.max(1, paras.length); n < 200; n++) {
+      const top = cy + n * lh / 2, room = [];
+      for (let i = 0; i < n; i++) room.push(2 * Math.min(half(top - i * lh - lh * 0.08), half(top - (i + 1) * lh + lh * 0.08), half(top - (i + 0.5) * lh)) - 0.6 * sz);
+      if (room[0] <= 0 || room[n - 1] <= 0) return null;
+      if (align) room.fill(Math.min(...room));
+      const rows = [];
+      let i = 0, ok = true;
+      for (const words of paras) {
+        let line = [], w = 0;
+        const put = () => { rows.push({ t: line.join(' '), i, w: w * sz }); i++; line = []; w = 0; };
+        for (const word of words) {
+          const ew = emOf(word, bold);
+          if (line.length && (w + gap + ew) * sz > room[i]) put();
+          while (!line.length && i < n && ew * sz > room[i]) i++;
+          if (i >= n) { ok = false; break; }
+          w += (line.length ? gap : 0) + ew; line.push(word);
+        }
+        if (!ok || i >= n) { ok = false; break; }
+        put();
+      }
+      if (!ok) continue;
+      // Rows left empty at the top or bottom by the breaks: centred again.
+      const x = cx + (align === 'left' ? -room[0] / 2 : align === 'right' ? room[0] / 2 : 0);
+      return { size: sz, rows: rows.filter((r) => r.t).map((r) => ({ t: r.t, w: r.w, x, y: top - r.i * lh })) };
+    }
+    return null;
+  };
+  for (let k = 1; k > 0.2; k *= 0.93) { const f = attempt(size * k); if (f) return f; }
+  // No room at all: one row for each line of the text, at a fifth of the size.
+  const sz = size * 0.2, lh = LABEL_LH * sz;
+  return { size: sz, rows: paras.map((ws, i) => ({ t: ws.join(' '), w: 0, x: cx, y: cy + paras.length * lh / 2 - i * lh })) };
+}
+const outlineNet = (sk) => K.endNodes(sk, [...sk.ents.values()].filter((e) => (e.type === 'line' || e.type === 'arc') && !e.construction && sk.entVisible(e.id)));
+/* The outline (mm) of the shape that holds the label of e, or null. */
+function labelShape(sk, e, net) {
+  if (e.type === 'circle') { const c = sk.P(e.c), r = sk.X[e.r]; return Array.from({ length: 48 }, (_, i) => ({ x: c.x + r * Math.cos(i * TAU / 48), y: c.y + r * Math.sin(i * TAU / 48) })); }
+  const ch = K.loopThrough(net, e.id);
+  return ch && K.chainPts(sk, ch);
+}
+/* Every label to draw, laid out in mm; s is the scale of R, for a label that
+   has a size in pixels only. */
+function labelLayouts(s) {
+  const sk = app.sk, out = [];
+  let net = null;
+  for (const e of sk.ents.values()) {
+    const l = e.style && e.style.label;
+    if (!l || e.type === 'point' || !sk.entVisible(e.id)) continue;
+    if (e.type !== 'circle' && !net) net = outlineNet(sk);
+    const poly = labelShape(sk, e, net);
+    if (!poly) continue;
+    const f = fitLabel(poly, l.text, l.mm || (l.size || 14) * symPx('text') / SYMBOL.text / s, l.align, l.bold);
+    if (f) out.push({ size: f.size, rows: f.rows, e, label: l });
+  }
+  return out;
+}
+function drawLabels(R) {
+  const ctx = R.ctx;
+  for (const { e, label, size, rows } of labelLayouts(R.s)) {
+    const px = size * R.s;
+    if (!R.exp && px * (R.z || 1) < 0.8) continue;
+    ctx.save();
+    ctx.font = (label.bold ? 600 : 500) + ' ' + px.toFixed(3) + 'px ' + FONT_UI;
+    ctx.textAlign = label.align || 'center'; ctx.textBaseline = 'top';
+    ctx.textRendering = 'geometricPrecision'; ctx.exactSize = true;
+    ctx.fillStyle = labelColor(R, e, label);
+    for (const r of rows) {
+      const [x, y] = R.toS(r.x, r.y), yy = y + (LABEL_LH - 1) / 2 * px, w = r.w * R.s;
+      if (w > 0 && ctx.measureText(r.t).width > w * 1.01) ctx.fillText(r.t, x, yy, w); else ctx.fillText(r.t, x, yy);
+    }
+    ctx.exactSize = false;
+    ctx.restore();
+  }
+}
+/* Its own color, or what can be read on the fill of the shape. */
+function labelColor(R, e, label) {
+  const dark = R.exp ? false : DARK, st = e.style;
+  if (label.color) return colorOf(label.color, dark) || R.pal.ink;
+  const m = st.fill && (st.fillOp === undefined ? FILL_OPACITY : st.fillOp) >= 0.5 && /^#(..)(..)(..)$/.exec(colorOf(st.fill, dark) || '');
+  if (!m) return R.pal.ink;
+  const [r, g, b] = m.slice(1).map((h) => parseInt(h, 16) / 255);
+  return 0.3 * r + 0.59 * g + 0.11 * b < 0.6 ? '#ffffff' : '#14181c';
+}
 function drawEntities(R) {
   drawFills(R);
   const sk = app.sk, ctx = R.ctx;
@@ -4980,19 +5212,26 @@ function drawEntities(R) {
       else if (mr === 2 || app.hot.has(e.id)) { col = R.pal.hover; w = Math.max(w + 0.8 / z, 2.4 / z); }
       w = hair(R, w);
     }
+    const heads = arrowHeads(R, e, lk.width);
     ctx.beginPath();
-    tracePath(R, e);
+    if (heads) heads.trace(); else tracePath(R, e);
     ctx.setLineDash(lk.dash);
     ctx.lineCap = lk.cap;
     ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke();
+    if (heads) {
+      ctx.fillStyle = col;
+      for (const P of heads.pts) { ctx.beginPath(); ctx.moveTo(P[0], P[1]); ctx.lineTo(P[2], P[3]); ctx.lineTo(P[4], P[5]); ctx.closePath(); ctx.fill(); }
+    }
   }
   ctx.setLineDash([]);
   ctx.lineCap = 'butt';
+  drawLabels(R);
   // Where a point has its own format, the plain dots of the other ends that
   // meet there are left out, so they do not cover it.
   const at = (e) => { const p = sk.P(e.id), [x, y] = R.toS(p.x, p.y); return Math.round(x * 4) + ',' + Math.round(y * 4); };
   const marked = new Set();
   for (const e of sk.ents.values()) if (e.type === 'point' && e.style && !(R.exp && e.construction) && sk.entVisible(e.id)) marked.add(at(e));
+  for (const e of curves) if (e.style && e.style.arrow && e.type !== 'circle') for (const r of ['p1', 'p2']) if (e.style.arrow !== (r === 'p1' ? 'end' : 'start')) marked.add(at(sk.get(e[r])));
   for (const e of sk.ents.values()) {
     if (e.type !== 'point' || e.origin || sk.textOf(e.id) || !sk.entVisible(e.id)) continue;
     if (R.exp && ((e.owner && !e.style) || e.construction)) continue;
@@ -5547,7 +5786,7 @@ function pick(sx, sy, o = {}) {
   if (notes) { const h = pickNoteHandle(sx, sy) || pickPictureHandle(sx, sy); if (h) return h; }
   if (!o.geomOnly && !o.curvesOnly) {
     for (const [cid, b] of app.dimBoxes) if (sx >= b.x - 2 && sx <= b.x + b.w + 2 && sy >= b.y - 2 && sy <= b.y + b.h + 2) return { kind: 'c', id: cid, dim: true };
-    if (app.showRel) for (const g of app.glyphs) if (Math.abs(sx - g.x) <= 8.5 && Math.abs(sy - g.y) <= 8.5) return { kind: 'c', id: g.cid, glyph: true };
+    if (relShown()) for (const g of app.glyphs) if (Math.abs(sx - g.x) <= 8.5 && Math.abs(sy - g.y) <= 8.5) return { kind: 'c', id: g.cid, glyph: true };
   }
   if (notes) { const n = pickTextPt(sx, sy, o.add) || pickTextSide(sx, sy, o.add) || pickNote(sx, sy, true); if (n) return n; }
   let best = null, bd = tol;
@@ -7913,6 +8152,7 @@ function applyStyle(items, patch) {
       if (k === 'dash' && e.type === 'point') continue;
       if ((k === 'marker' || k === 'size' || k === 'sizeMm') && e.type !== 'point') continue;
       if ((k === 'fill' || k === 'fillOp') && e.type === 'point') continue;
+      if ((k === 'arrow' || k === 'arrowMm') && e.type !== 'line' && e.type !== 'arc') continue;
       if (patch[k] === null || patch[k] === undefined) delete st[k]; else st[k] = patch[k];
     }
     if (Object.keys(st).length) e.style = st; else delete e.style;
@@ -7948,6 +8188,13 @@ function pmStyle(out, items) {
     for (const v of WIDTHS) gw.append(optBtn(linePreview([], v, false), w === v, pxName(v), () => applyStyle(curves, { width: usual(v), widthMm: null })));
     kids.push(styleRow('Thickness', gw));
     real(...sizeField('pmRealW', 'Real thickness', curves, (e) => (e.style && e.style.widthMm) || toMm(entLook(RR, e).width), (v) => applyStyle(curves, { widthMm: v, width: null })));
+    const ends = curves.filter((e) => e.type !== 'circle');
+    if (ends.length) {
+      const ar = common(ends, (e) => (e.style && e.style.arrow) || 'none');
+      kids.push(styleRow('Arrowheads', segmented('segArrow', [['none', 'None'], ['start', 'Start'], ['end', 'End'], ['both', 'Both']], ar, (v) => applyStyle(ends, v === 'none' ? { arrow: null, arrowMm: null } : { arrow: v }))));
+      const arrowed = ends.filter((e) => e.style && e.style.arrow);
+      if (arrowed.length) real(...sizeField('pmRealArrowE', 'Arrow length', arrowed, (e) => e.style.arrowMm || toMm(symPx('arrow')), (v) => applyStyle(arrowed, { arrowMm: v })));
+    }
   }
   if (pts.length) {
     const mk = common(pts, (e) => (e.style && e.style.marker) || 'dot');
@@ -7969,9 +8216,33 @@ function pmStyle(out, items) {
     real(...sizeField('pmRealP', 'Real diameter', pts, (e) => (e.style && e.style.sizeMm) || toMm(2 * pointR(e)), (v) => applyStyle(pts, { sizeMm: v, size: null })));
   }
   if (curves.length) pmFill(kids, curves);
-  if (items.some((e) => e.style)) kids.push(el('div', { class: 'btn-row' }, el('button', { class: 'btn', type: 'button', text: 'Reset format', onclick: () => applyStyle(fillTargets(items), { color: null, dash: null, width: null, widthMm: null, marker: null, size: null, sizeMm: null, fill: null, fillOp: null }) })));
+  if (items.some((e) => e.style)) kids.push(el('div', { class: 'btn-row' }, el('button', { class: 'btn', type: 'button', text: 'Reset format', onclick: () => applyStyle(fillTargets(items), { color: null, dash: null, width: null, widthMm: null, marker: null, size: null, sizeMm: null, fill: null, fillOp: null, arrow: null, arrowMm: null }) })));
   if (app.colorMode === 'status') kids.push(el('p', { class: 'note-line', text: 'Status colors are on under Display, so lines show their definition status instead of these colors.' }));
   out.push(sec(curves.length ? 'Line format' : 'Point format', ...kids));
+  if (curves.length) pmLabelOf(out, curves);
+}
+/* The label of the closed shape that the selected curves belong to. */
+function pmLabelOf(out, curves) {
+  const sk = app.sk, one = curves[0];
+  if (one.construction && one.type !== 'circle') return;
+  const ch = one.type === 'circle' ? { items: [{ e: one }] } : K.loopThrough(outlineNet(sk), one.id);
+  const holder = (ch && ch.items.map((it) => it.e).find((e) => e.style && e.style.label)) || one, l = (holder.style && holder.style.label) || null;
+  if (!ch && !l) return;
+  if (ch && !curves.every((e) => ch.items.some((it) => it.e === e))) return;
+  const set = (patch) => {
+    const label = K.cleanLabel(Object.assign({ mm: newTextMM() }, l, patch));
+    applyStyle([holder], { label });
+  };
+  const ta = el('textarea', { class: 'field-text', id: 'pmShapeLabel', rows: '2', 'aria-label': 'Label of the shape' });
+  ta.value = l ? l.text : '';
+  ta.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ta.blur(); } });
+  ta.addEventListener('change', () => { if (ta.value !== (l ? l.text : '')) set({ text: ta.value }); });
+  const kids = [ta, el('p', { class: 'note-line', text: ch ? 'Written inside the closed shape, wrapped and centered. It gets smaller if it does not fit.' : 'Not shown: this line is no longer part of a closed shape.' })];
+  if (l) kids.push(el('div', { class: 'fields' }, ...numField('pmLabelSize', 'Size', l.mm, 'mm', false, (v) => { if (v > 0) set({ mm: v }); else { toast('Use a value above zero.', 'err'); renderPM(); } })),
+    el('div', { style: 'height:8px' }), segmented('segLabelAlign', ALIGNS, l.align || 'center', (v) => set({ align: v })), el('div', { style: 'height:6px' }),
+    checkbox('pmLabelBold', 'Bold', !!l.bold, (v) => set({ bold: v })),
+    styleRow('Text color', swatchPicker(l.color || null, (v) => set({ color: v || undefined }), 'auto')));
+  out.push(sec('Label', ...kids));
 }
 function itemOf(key) {
   const id = +key.slice(1);
@@ -8008,7 +8279,20 @@ function updateStatus() {
   void hid;
 }
 const setPressed = (id, v) => { const b = $(id); if (b) b.setAttribute('aria-pressed', String(!!v)); };
-function setShowRel(v) { app.showRel = v; setPressed('btnRel', v); savePrefs(); renderPM(); renderSide(); requestRender(); }
+/* Relation badges: the choice made in this drawing (sk.showRel, saved with
+   it), else the last one made anywhere, but a drawing opened with a great many
+   relations starts without them. */
+const MANY_RELATIONS = 150;
+function relShown() {
+  if (app.readonly) return app.showRel;
+  const own = app.sk && app.sk.showRel;
+  return typeof own === 'boolean' ? own : app.showRel && !(app.doc && app.doc.manyRel);
+}
+function setShowRel(v) {
+  app.showRel = v;
+  if (app.sk.cons.size) { app.sk.showRel = v; markDirty(); }
+  setPressed('btnRel', v); savePrefs(); renderPM(); renderSide(); requestRender();
+}
 function setShowDims(v) {
   app.showDims = v;
   setPressed('btnDims', v);
@@ -8232,6 +8516,7 @@ function loadSketch(sk, meta, view) {
   K.solve(sk);
   app.sk = sk;
   app.doc = { id: meta.id || null, name: meta.name || 'Untitled sketch', where: meta.where || null, dirty: !!meta.dirty, example: !!meta.example };
+  if ([...sk.cons.values()].filter((c) => !c.dim).length > MANY_RELATIONS) app.doc.manyRel = true;
   app.undo = []; app.redo = []; app.sel = []; app.hover = null; app.hoverCon = null;
   app.selGroups = []; app.hoverGroup = 0; app.hideMemo = null;
   closeNoteEditor(false);
@@ -8536,6 +8821,15 @@ function buildDXF() {
   const s = realOn() ? 1 / realK() : 4, vw = exportView(s);
   const R = makeRC(textMeasurer(), { exp: true, V: vw.V, W: vw.W, H: vw.H });
   const W = (x, y) => R.toW(x, y);
+  const solid = (lay, a, b, c) => E.push('0', 'SOLID', ...lay, '10', n(a[0]), '20', n(a[1]), '30', '0.0', '11', n(b[0]), '21', n(b[1]), '31', '0.0', '12', n(c[0]), '22', n(c[1]), '32', '0.0', '13', n(c[0]), '23', n(c[1]), '33', '0.0');
+  // 72: 1 centred, 2 right, about the point 11, 21.
+  const text = (lay, p, h, align, t) => E.push('0', 'TEXT', ...lay, '10', n(p[0]), '20', n(p[1]), '30', '0.0', '40', n(h), '1', dxfText(t), ...(align === 'center' || align === 'right' ? ['72', align === 'center' ? '1' : '2', '11', n(p[0]), '21', n(p[1]), '31', '0.0'] : []));
+  for (const e of sk.ents.values()) {
+    if (e.construction || !sk.entVisible(e.id)) continue;
+    const heads = arrowHeads(R, e, entLook(R, e).width);
+    if (heads) for (const P of heads.pts) solid(props(e), W(P[0], P[1]), W(P[2], P[3]), W(P[4], P[5]));
+  }
+  for (const { e, label, size, rows } of labelLayouts(s)) for (const r of rows) text(props(e).slice(0, 2), [r.x, r.y - size * (0.8 + (LABEL_LH - 1) / 2)], size * 0.72, label.align || 'center', r.t);
   for (const nt of sk.notes.values()) {
     if (!noteVisible(nt)) continue;
     const dl = noteDL(R, nt);
@@ -8559,8 +8853,7 @@ function buildDXF() {
       } else if (it.t === 'fill') {
         const P = it.pts, m = P.length / 2;
         for (let i = 1; i + 1 < m; i++) {
-          const a = W(P[0], P[1]), b = W(P[2 * i], P[2 * i + 1]), c = W(P[2 * i + 2], P[2 * i + 3]);
-          E.push('0', 'SOLID', ...lay, '10', n(a[0]), '20', n(a[1]), '30', '0.0', '11', n(b[0]), '21', n(b[1]), '31', '0.0', '12', n(c[0]), '22', n(c[1]), '32', '0.0', '13', n(c[0]), '23', n(c[1]), '33', '0.0');
+          solid(lay, W(P[0], P[1]), W(P[2 * i], P[2 * i + 1]), W(P[2 * i + 2], P[2 * i + 3]));
         }
       } else if (it.t === 'circ') {
         const c = W(it.x, it.y);
@@ -8568,8 +8861,8 @@ function buildDXF() {
       } else if (it.t === 'text') {
         it.lines.forEach((ln, i) => {
           if (!ln.trim()) return;
-          const p = W(it.x + (it.dx || 0), it.y + i * it.lh + (it.lh - it.size) / 2 + it.size * 0.8);
-          E.push('0', 'TEXT', ...lay, '10', n(p[0]), '20', n(p[1]), '30', '0.0', '40', n(it.size * 0.72 / s), '1', dxfText(ln));
+          const p = W(alignX(it), it.y + i * it.lh + (it.lh - it.size) / 2 + it.size * 0.8);
+          text(lay, p, it.size * 0.72 / s, it.align, ln);
         });
       }
     }
@@ -8869,7 +9162,7 @@ function onKeyDown(e) {
   if (e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 'h') { e.preventDefault(); if (e.shiftKey) showAllHidden(); else hideToggle(); return; }
-  if (k === 'r' && e.shiftKey) { e.preventDefault(); setShowRel(!app.showRel); toast(app.showRel ? 'Relations shown.' : 'Relations hidden. Shift+R shows them again.'); return; }
+  if (k === 'r' && e.shiftKey) { e.preventDefault(); setShowRel(!relShown()); toast(relShown() ? 'Relations shown.' : 'Relations hidden. Shift+R shows them again.'); return; }
   if (k === 'd' && e.shiftKey) { e.preventDefault(); setShowDims(!app.showDims); toast(app.showDims ? 'Dimensions shown.' : 'Dimensions hidden. Shift+D shows them again.'); return; }
   if (k === 'n') { stepGrid(e.shiftKey ? -1 : 1); return; }
   if (k === 't' && e.shiftKey) { setTool('ntext'); return; }
@@ -8967,7 +9260,7 @@ function wireUI() {
   new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => requestRender());
   // Texts are measured again once their font is there.
-  if (document.fonts && document.fonts.load) document.fonts.load('500 100px "Barlow Semi Condensed"').then(() => { if (app.sk && !app.placing && !app.gesture) { fitTexts(); refresh(); } }).catch(() => {});
+  if (document.fonts && document.fonts.load) Promise.all([500, 600].map((w) => document.fonts.load(w + ' 100px "Barlow Semi Condensed"'))).then(() => { wordEm.clear(); labelFits.clear(); if (app.sk && !app.placing && !app.gesture) { fitTexts(); refresh(); } }).catch(() => {});
 }
 function openPanelOnNarrow(open, force) {
   if (!force && !window.matchMedia('(max-width: 760px)').matches) return;
@@ -9088,6 +9381,8 @@ function sectorPts(C, r, a0, a1) {
   for (let i = 0; i <= 10; i++) { const a = a0 + (a1 - a0) * i / 10; out.push(C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)); }
   return out;
 }
+/* Where the lines of a text item start, end or have their middle. */
+const alignX = (it) => (it.align === 'center' ? it.x + it.w / 2 : it.align === 'right' ? it.x + it.w : it.x + (it.dx || 0));
 function textItem(R, str, size, weight) {
   const ctx = R.ctx;
   const font = (weight || 500) + ' ' + size + 'px ' + FONT_UI;
@@ -9110,8 +9405,8 @@ const TEXT_PAD = 0.28, TEXT_LH = 1.25;
 const TEXT_YIELD = 3;
 const textLines = (n) => scriptText(n.text || ' ').split('\n');
 /* Width of the longest line, per unit of size. */
-function textEm(ctx, lines) {
-  ctx.font = '500 100px ' + FONT_UI;
+function textEm(ctx, lines, bold) {
+  ctx.font = (bold ? 600 : 500) + ' 100px ' + FONT_UI;
   let w = 0;
   for (const ln of lines) w = Math.max(w, ctx.measureText(ln).width);
   return w / 100;
@@ -9119,15 +9414,15 @@ function textEm(ctx, lines) {
 /* The box around a text, in mm, with the room a frame takes. */
 function textBox(n) {
   const lines = textLines(n), pad = TEXT_PAD * n.mm;
-  return { w: textEm(textMeasurer(), lines) * n.mm + 2 * pad, h: lines.length * TEXT_LH * n.mm + 2 * pad, pad };
+  return { w: textEm(textMeasurer(), lines, n.bold) * n.mm + 2 * pad, h: lines.length * TEXT_LH * n.mm + 2 * pad, pad };
 }
 /* The same text as a display item. Its place and width come from its box;
    where the font is another one (PDF, CLI), it is centred in it, or
    condensed (`fit`) by the contexts that can when it is wider. */
 function boxedText(R, n) {
-  const lines = textLines(n), px = n.mm * R.s, tw = textEm(R.ctx, lines) * px, lh = TEXT_LH * px;
+  const lines = textLines(n), px = n.mm * R.s, tw = textEm(R.ctx, lines, n.bold) * px, lh = TEXT_LH * px;
   const w = n.box ? (n.box.w - 2 * n.box.pad) * R.s : tw;
-  return { t: 'text', mm: true, lines, font: '500 ' + px.toFixed(3) + 'px ' + FONT_UI, size: px, lh, w, h: lh * lines.length, x: 0, y: 0, pad: TEXT_PAD * px, dx: Math.max(0, (w - tw) / 2), fit: tw > w * 1.001 ? w / tw : 1 };
+  return { t: 'text', mm: true, lines, align: n.align, font: (n.bold ? 600 : 500) + ' ' + px.toFixed(3) + 'px ' + FONT_UI, size: px, lh, w, h: lh * lines.length, x: 0, y: 0, pad: TEXT_PAD * px, dx: Math.max(0, (w - tw) / 2), fit: tw > w * 1.001 ? w / tw : 1 };
 }
 /* 1, 1.2, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8 and their multiples by ten. */
 function niceSize(v) {
@@ -9153,6 +9448,10 @@ function newTextMM() {
    Runs when a drawing opens and on every change. */
 function fitTexts() {
   const sk = app.sk;
+  for (const e of sk.ents.values()) {
+    const l = e.style && e.style.label;
+    if (l && !(l.mm > 0)) { e.style.label = Object.assign({}, l, { mm: +((l.size || 14) / textScale()).toPrecision(2) }); delete e.style.label.size; }
+  }
   let held = false;
   for (const n of sk.notes.values()) {
     if (n.type !== 'text') continue;
@@ -9461,7 +9760,7 @@ function noteDL(R, n) {
     case 'text': {
       const A = aS(R, n.a);
       if (!A) return null;
-      const it = n.mm > 0 ? boxedText(R, n) : Object.assign(textItem(R, n.text || ' ', +((n.size || 14) * symPx('text') / SYMBOL.text).toFixed(3), 500), { pad: 4 });
+      const it = n.mm > 0 ? boxedText(R, n) : Object.assign(textItem(R, n.text || ' ', +((n.size || 14) * symPx('text') / SYMBOL.text).toFixed(3), n.bold ? 600 : 500), { pad: 4, align: n.align });
       it.x = A[0] + n.off.x * s; it.y = A[1] - n.off.y * s;
       it.frame = !!n.frame;
       if (n.leader) {
@@ -9510,11 +9809,11 @@ function drawDL(R, dl, col) {
       const pad = it.pad || 2;
       if (it.frame) { ctx.lineWidth = hair(R, dl.exact || 1); ctx.setLineDash([]); ctx.strokeRect(it.x - pad, it.y - pad, it.w + 2 * pad, it.h + 2 * pad); }
       if (it.mm && it.size * (R.z || 1) < 0.8) continue; // too far away to be read
-      ctx.font = it.font; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.font = it.font; ctx.textAlign = it.align || 'left'; ctx.textBaseline = 'top';
       // Letters that scale smoothly on screen, and at their exact size in TikZ.
       if (it.mm) { ctx.textRendering = 'geometricPrecision'; ctx.exactSize = true; }
       it.lines.forEach((ln, i) => {
-        const x = it.x + (it.dx || 0), y = it.y + i * it.lh + (it.lh - it.size) / 2;
+        const x = alignX(it), y = it.y + i * it.lh + (it.lh - it.size) / 2;
         if (it.fit < 1) ctx.fillText(ln, x, y, ctx.measureText(ln).width * it.fit); else ctx.fillText(ln, x, y);
       });
       ctx.exactSize = false;
@@ -9892,7 +10191,7 @@ let noteEd = null;
 function noteEditorOpen() { return !!noteEd; }
 function sizeNoteEditor() {
   const ta = $('noteEd'), m = textMeasurer();
-  m.font = '500 ' + (parseFloat(ta.style.fontSize) || 14) + 'px ' + FONT_UI;
+  m.font = (ta.style.fontWeight || '500') + ' ' + (parseFloat(ta.style.fontSize) || 14) + 'px ' + FONT_UI;
   let w = 0;
   for (const ln of ta.value.split('\n')) w = Math.max(w, m.measureText(ln || ' ').width);
   ta.style.width = Math.min(Math.max(150, w + 30), Math.max(160, app.W - 16)) + 'px';
@@ -9901,11 +10200,13 @@ function sizeNoteEditor() {
 }
 /* The editor shows a text at its size on screen, within reason. */
 const editorPx = (mm) => clamp(Math.round(mm * app.V.s), 12, 48);
-function openTextEditor(sx, sy, value, size, onCommit, onCancel) {
+function openTextEditor(sx, sy, value, size, onCommit, onCancel, n) {
   if (noteEd) closeNoteEditor(true);
   const ta = $('noteEd');
   ta.value = value || '';
   ta.style.fontSize = (size || 14) + 'px';
+  ta.style.fontWeight = n && n.bold ? '600' : '';
+  ta.style.textAlign = (n && n.align) || '';
   ta.style.left = clamp(sx, 4, Math.max(4, app.W - 170)) + 'px';
   ta.style.top = clamp(sy, 4, Math.max(4, app.H - 44)) + 'px';
   ta.hidden = false;
@@ -9949,7 +10250,7 @@ function editNoteText(id) {
     if (cur.type === 'text' && !text.trim()) { app.sk.removeNote(id); commit(before); toast('Removed the empty note.'); return; }
     cur.text = text;
     commit(before);
-  });
+  }, null, n);
 }
 
 /* ---------- PropertyManager for notes ---------- */
@@ -10037,6 +10338,7 @@ function dirInfo(n) {
   }
   return null;
 }
+const ALIGNS = [['left', 'Left'], ['center', 'Center'], ['right', 'Right']];
 function pmNoteFields(out, n) {
   const set = (patch) => patchNotes([n], patch);
   const rows = [];
@@ -10054,6 +10356,8 @@ function pmNoteFields(out, n) {
       out.push(sec('Text', ta, el('p', { class: 'note-line', text: 'Use _ and ^ for subscripts and superscripts: F_1, m^2.' })));
       num('pmNoteSize', 'Size', n.mm, 'mm', (v) => setTextMM([n], v));
       out.push(sec('Options', fields(), el('p', { class: 'note-line', text: TEXT_SIZE_HINT }), el('div', { style: 'height:6px' }),
+        segmented('segAlign', ALIGNS, n.align || 'left', (v) => set({ align: v })), el('div', { style: 'height:6px' }),
+        checkbox('pmBold', 'Bold', !!n.bold, (v) => set({ bold: v })),
         checkbox('pmLeader', 'Leader arrow', n.leader, (v) => set({ leader: v })),
         checkbox('pmFrame', 'Frame', n.frame, (v) => set({ frame: v }))));
       out.push(textPlacement(n));
@@ -10512,7 +10816,7 @@ function showSection() {
   };
   return el('section', { class: 'sb-sec', 'aria-label': 'Show' }, sectionHead('Show'),
     el('ul', { class: 'sb-list' },
-      row('i-relation', 'Relations', app.showRel, setShowRel, 'Relation badges (horizontal, tangent, coincident…). Shift+R shows or hides them.'),
+      row('i-relation', 'Relations', relShown(), setShowRel, 'Relation badges (horizontal, tangent, coincident…). Shift+R shows or hides them, and the drawing remembers it.'),
       row('i-dim', 'Dimensions', app.showDims, setShowDims, 'Dimensions and their values. Shift+D shows or hides them.')));
 }
 function sectionHead(title, ...tools) { return el('header', { class: 'sb-h' }, el('h3', { text: title }), ...tools); }
@@ -11600,7 +11904,11 @@ function scaleSketch(sk, k) {
     mul(n, ['mm', ...K.MM_KEYS]);
     mul(n.box, ['w', 'h', 'pad']);
   }
-  for (const e of sk.ents.values()) mul(e.style, K.MM_KEYS);
+  for (const e of sk.ents.values()) {
+    mul(e.style, K.MM_KEYS);
+    // Copies of a style share its label object.
+    if (e.style && e.style.label && e.style.label.mm) e.style.label = Object.assign({}, e.style.label, { mm: e.style.label.mm * k });
+  }
   for (const c of sk.cons.values()) mul(c.fmt, K.MM_KEYS);
   mul(sk.real, ['k', ...K.REAL_KEYS]);
   if (app.doc && app.doc.textMM > 0) app.doc.textMM *= k;
@@ -11650,6 +11958,7 @@ function promptBox(title, text, value, unit) {
 const extLink = (href, text, icon) => el('a', { href, target: '_blank', rel: 'noopener' }, icon ? svgUse(icon) : null, text);
 
 /* ---------- Share dialog ---------- */
+const LONG_LINK = 30000; // characters
 async function openShareDialog() {
   hideMenus();
   if (app.readonly) return;
@@ -11682,7 +11991,7 @@ async function openShareDialog() {
     } else {
       text = base + '#' + st.mode + '=' + data;
       meta.textContent = (st.mode === 'view' ? 'Opens the drawing read-only, with pan and zoom. ' : 'Opens a copy in the editor, in a new tab. ') + text.length.toLocaleString() + ' characters.';
-      if (text.length > 30000) { meta.textContent += ' Long links can be cut short by some chat apps: for big drawings, send the .json file instead.'; meta.classList.add('warn'); }
+      if (text.length > LONG_LINK) { meta.textContent += ' Long links can be cut short by some chat apps: for big drawings, send the .json file instead.'; meta.classList.add('warn'); }
     }
     if (hadPics) kids.push(el('p', { class: 'share-meta warn', text: 'Pictures are not included in links. Export the sketch as .json to share them too.' }));
     if (location.protocol === 'file:') kids.push(el('p', { class: 'share-meta', text: 'You opened Croquis from a file, so the link points to the public app at ' + APP_URL + '.' }));
@@ -13346,6 +13655,9 @@ function headlessApi() {
     pdf: () => buildPDFBytes(),
     tikz: (o) => buildTikz(Object.assign({ size: sheetShown() ? 'sheet' : 'fit', width: 12, dims: app.showDims, notes: true, standalone: false }, o || {})),
     unfilled: (sk) => unfilledEdges(sk),
+    colors: PALETTE.map((p) => p.key),
+    longLink: LONG_LINK,
+    unlabelled: (sk) => { const net = outlineNet(sk); return [...sk.ents.values()].filter((e) => e.style && e.style.label && sk.entVisible(e.id) && !labelShape(sk, e, net)).map((e) => e.id); },
     fitSheet: (sh, forced) => fitSheet(sh, forced),
     dxf: () => buildDXF(),
     /* Puts a dimension's text on one side of what it measures: "above",

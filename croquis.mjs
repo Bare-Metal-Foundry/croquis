@@ -29,14 +29,17 @@ const REPO = 'https://github.com/Bare-Metal-Foundry/croquis';
 const HELV = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
   1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
   333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
+const HELV_BOLD = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611,
+  975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556,
+  333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584];
 function measureShim() {
   const ctx = {
     font: '12px sans-serif',
     measureText(t) {
       const m = /(\d+(?:\.\d+)?)px/.exec(this.font), size = m ? +m[1] : 12;
-      const mono = /mono/i.test(this.font);
+      const mono = /mono/i.test(this.font), W = /^\s*(bold|[6-9]00)\s/.test(this.font) ? HELV_BOLD : HELV;
       let w = 0;
-      for (const ch of String(t)) { const c = ch.codePointAt(0); w += mono ? 600 : c >= 32 && c <= 126 ? HELV[c - 32] : 600; }
+      for (const ch of String(t)) { const c = ch.codePointAt(0); w += mono ? 600 : c >= 32 && c <= 126 ? W[c - 32] : 600; }
       return { width: w * size / 1000 };
     },
   };
@@ -83,9 +86,85 @@ const DIM_ALIASES = {
 };
 class SpecError extends Error {}
 
+/* ------------------------------------------------------------------ */
+/* Fields the description may have, to catch typos                      */
+/* ------------------------------------------------------------------ */
+const words = (s) => s.split(' ');
+const FIELDS = {
+  top: words('name units real entities relations dimensions notes measure sheet groups layers showRelations hideConstruction'),
+  real: words('line text arrow point'),
+  entity: { all: words('id type construction style label group hidden'), point: ['at'], line: ['from', 'to'], circle: ['center', 'r', 'd'], arc: words('center from to r start end'), rect: words('from to corner size'), slot: words('from to width'), polygon: words('center vertex sides inscribed') },
+  style: words('color dash width marker size widthMm sizeMm fill fillOpacity fillOp arrow arrowMm'),
+  label: words('text size textMm color align bold'),
+  relation: ['type', 'refs'],
+  dimension: words('type refs value driven name offset side hidden group widthMm textMm arrowMm'),
+  note: {
+    all: words('type text color hidden group layer widthMm sizeMm textMm arrowMm'), text: words('at offset leader size frame align bold'), force: words('at angle length push'),
+    moment: words('at radius ccw angle'), torque: words('at radius ccw angle'), load: words('from to q q0 q1 side'), support: words('at kind angle'), spring: ['from', 'to'], damper: ['from', 'to'], frame: words('at angle length x y'), mass: ['at'],
+  },
+  measure: words('name type refs'),
+  group: words('id name color hidden'),
+  layer: words('id name color hidden locked'),
+  sheet: words('size orient scale projection zones fields'),
+};
+/* How many letters to change to turn a into b. */
+function editDistance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+/* Lists what a description holds that Croquis does not know. "comment" and
+   names starting with $ or _ are left to the author. */
+function unknownFields(spec, K, H) {
+  const out = [];
+  const look = (o, known, where) => {
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return;
+    for (const k of Object.keys(o)) {
+      if (known.includes(k) || k === 'comment' || /^[$_]/.test(k)) continue;
+      const near = known.map((q) => [editDistance(k.toLowerCase(), q.toLowerCase()), q]).sort((a, b) => a[0] - b[0])[0];
+      out.push((where ? where + ': ' : '') + 'unknown field "' + k + '"' + (near && near[0] <= 2 && near[0] < k.length ? ' (did you mean "' + near[1] + '"?)' : '') + ', ignored.');
+    }
+  };
+  const each = (key, fn) => { if (Array.isArray(spec[key])) spec[key].forEach((o, i) => { if (o && typeof o === 'object') fn(o, key + '[' + i + ']' + (o.id ? ' (' + o.id + ')' : '')); }); };
+  const typed = (table, o) => (Object.hasOwn(table, o.type) ? table.all.concat(table[o.type]) : null);
+  const color = (v, where) => { if (v !== undefined && v !== null && !H.colors.includes(v) && !/^#[0-9a-f]{6}$/i.test(v)) out.push(where + ': "' + v + '" is not a color Croquis knows, ignored.'); };
+  look(spec, FIELDS.top, '');
+  look(spec.real, FIELDS.real, 'real');
+  each('entities', (o, w) => {
+    const known = typed(FIELDS.entity, o);
+    if (known) look(o, known, w);
+    look(o.label, FIELDS.label, w + '.label');
+    if (o.label) color(o.label.color, w + '.label.color');
+    const st = o.style;
+    if (!st || typeof st !== 'object') return;
+    look(st, FIELDS.style, w + '.style');
+    const ok = K.cleanStyle(Object.assign({}, st, { fillOp: st.fillOpacity !== undefined ? st.fillOpacity : st.fillOp })) || {};
+    for (const k of FIELDS.style) {
+      if (st[k] === undefined || st[k] === null) continue;
+      if (k === 'color' || k === 'fill') color(st[k], w + '.style.' + k);
+      else if (k === 'fillOpacity' || k === 'fillOp') { if (!Number.isFinite(+st[k])) out.push(w + '.style.' + k + ': "' + st[k] + '" is not a number, ignored.'); }
+      else if (ok[k] === undefined) out.push(w + '.style.' + k + ': "' + st[k] + '" is not a value Croquis knows, ignored.');
+    }
+  });
+  each('relations', (o, w) => look(o, FIELDS.relation, w));
+  each('dimensions', (o, w) => look(o, FIELDS.dimension, w));
+  each('notes', (o, w) => { const known = typed(FIELDS.note, o); if (known) look(o, known, w); color(o.color, w + '.color'); });
+  each('measure', (o, w) => look(o, FIELDS.measure, w));
+  each('groups', (o, w) => { look(o, FIELDS.group, w); color(o.color, w + '.color'); });
+  each('layers', (o, w) => { look(o, FIELDS.layer, w); color(o.color, w + '.color'); });
+  look(spec.sheet, FIELDS.sheet, 'sheet');
+  if (spec.sheet) look(spec.sheet.fields, Object.keys(K.defaultSheet().fields), 'sheet.fields');
+  return out;
+}
+
 /* Builds the sketch described by spec (see `node croquis.mjs help`).
-   Returns the sketch, a report and export functions. */
-export async function build(spec) {
+   Returns the sketch, a report and export functions. With { strict: true },
+   an unknown field is an error instead of a warning. */
+export async function build(spec, options = {}) {
   const { K, H } = load();
   if (!spec || typeof spec !== 'object') throw new SpecError('The description must be a JSON object.');
   const units = spec.units === 'in' ? 'in' : 'mm';
@@ -103,7 +182,29 @@ export async function build(spec) {
     if (r.line || r.text) { r.k = r.line ? r.line / 1.6 : r.text / 13; r.own = true; }
     sk.real = K.cleanReal(r);
   }
-  const report = { ok: true, name, units, status: '', dof: 0, problems: [], warnings: [], dimensions: [], measures: [] };
+  const report = { ok: true, name, units, status: '', dof: 0, problems: [], warnings: unknownFields(spec, K, H), dimensions: [], measures: [] };
+  if (options.strict && report.warnings.length) throw new SpecError(report.warnings.map((w) => w.replace(/, ignored\.$/, '.')).join('\n'));
+  if (typeof spec.showRelations === 'boolean') sk.showRel = spec.showRelations;
+  if (spec.hideConstruction) sk.hideConstruction = true;
+
+  // groups and note layers, that items name by their id
+  const groups = new Map(), layers = new Map();
+  for (const [key, into] of [['groups', groups], ['layers', layers]]) (spec[key] || []).forEach((o, i) => {
+    const where = key + '[' + i + ']';
+    if (!o || typeof o.id !== 'string' || !o.id) throw new SpecError(where + ': give an "id" that items can refer to.');
+    if (into.has(o.id)) throw new SpecError(where + ': the id "' + o.id + '" is used twice.');
+    const color = K.cleanColor(o.color), label = String(o.name || o.id).slice(0, 80);
+    const id = key === 'groups' ? sk.addGroup(label, color) : sk.addLayer(label, color);
+    const it = (key === 'groups' ? sk.groups : sk.layers).get(id);
+    if (o.hidden) it.hidden = true;
+    if (key === 'layers' && o.locked) it.locked = true;
+    into.set(o.id, id);
+  });
+  const member = (o, where, into, key) => {
+    if (o[key] === undefined || o[key] === null) return 0;
+    if (!into.has(o[key])) throw new SpecError(where + ': unknown ' + key + ' "' + o[key] + '". ' + (into.size ? 'Known: ' + [...into.keys()].join(', ') + '.' : 'Declare it in "' + key + 's".'));
+    return into.get(o[key]);
+  };
   const named = new Map([['origin', { kind: 'point', id: sk.originId }]]);
   const def = (id, v, where) => {
     if (typeof id !== 'string' || !/^[A-Za-z_][\w-]*$/.test(id)) throw new SpecError(where + ': "id" must be a name such as base or hole_1.');
@@ -130,7 +231,7 @@ export async function build(spec) {
   };
   const style = (e, st) => {
     if (!st) return;
-    const s = K.cleanStyle(Object.assign({}, st, { fillOp: st.fillOpacity !== undefined ? st.fillOpacity : st.fillOp }));
+    const s = K.cleanStyle(Object.assign({}, st, { label: undefined, fillOp: st.fillOpacity !== undefined ? st.fillOpacity : st.fillOp }));
     if (s) e.style = s;
   };
 
@@ -188,6 +289,16 @@ export async function build(spec) {
     }
     if (made.id) style(sk.get(made.id), o.style);
     else if (o.style) for (const id of Object.values(made.parts)) { const e = sk.get(id); if (e && e.type !== 'point') style(e, o.style); }
+    const own = (made.id ? [made.id] : Object.values(made.parts)).map((id) => sk.get(id)).filter((e) => e && !e.owner);
+    const gid = member(o, where, groups, 'group');
+    for (const e of own) { if (gid) e.group = gid; if (o.hidden) e.hidden = true; }
+    if (o.label !== undefined && o.label !== null) {
+      // written in the middle of the closed shape that this edge belongs to
+      const l = typeof o.label === 'object' ? Object.assign({}, o.label, { mm: o.label.textMm }) : { text: String(o.label) };
+      const holder = o.type === 'point' ? null : own.find((e) => e.type !== 'point' && (!e.construction || o.construction)), label = K.cleanLabel(l);
+      if (!holder) throw new SpecError(where + ': a point has no room for a "label"; use a text note.');
+      if (label) holder.style = Object.assign({}, holder.style, { label });
+    }
     def(o.id || (o.type + (i + 1)), made, where);
   });
 
@@ -230,6 +341,9 @@ export async function build(spec) {
     if (o.side !== undefined && !['above', 'below', 'left', 'right'].includes(o.side)) throw new SpecError(where + ': "side" must be above, below, left or right.');
     const r = K.addDimension(sk, type, refs, opts);
     if (r.id && K.sizesMm(o)) sk.cons.get(r.id).fmt = K.sizesMm(o);
+    const gid = member(o, where, groups, 'group');
+    if (r.id && gid) sk.cons.get(r.id).group = gid;
+    if (r.id && o.hidden) sk.cons.get(r.id).hidden = true;
     const tag = where + ' ' + o.type + ' ' + (o.refs || []).join(', ') + (value !== undefined ? ' = ' + o.value : '');
     if (r.status === 'redundant') { report.problems.push(tag + ': the geometry is already fixed by other constraints, so this dimension would over-define it. Remove it or set "driven": true.'); report.ok = false; }
     else if (r.status !== 'ok') { report.problems.push(tag + ': the sketch cannot reach this value with its other relations and dimensions.'); report.ok = false; }
@@ -255,6 +369,10 @@ export async function build(spec) {
     const p = { text: o.text === undefined ? '' : String(o.text) };
     if (o.color) p.color = o.color;
     Object.assign(p, K.sizesMm(o));
+    const gid = member(o, where, groups, 'group'), lid = member(o, where, layers, 'layer');
+    if (gid) p.group = gid;
+    if (lid) p.layer = lid;
+    if (o.hidden) p.hidden = true;
     if (t === 'text' && p.textMm) p.mm = p.textMm;
     switch (t) {
       case 'text':
@@ -262,6 +380,9 @@ export async function build(spec) {
         p.off = o.offset ? { x: L(o.offset[0], where), y: L(o.offset[1], where) } : { x: 3 * k, y: 3 * k };
         if (o.size) p.size = +o.size;
         if (o.frame) p.frame = true;
+        if (o.align !== undefined && !['left', 'center', 'right'].includes(o.align)) throw new SpecError(where + ': "align" must be left, center or right.');
+        if (o.align && o.align !== 'left') p.align = o.align;
+        if (o.bold) p.bold = true;
         break;
       case 'force': p.a = anchor(o.at, where + '.at'); p.dir = { ang: +o.angle || 0, ref: 0 }; p.len = o.length ? L(o.length, where) : 20; p.head = !!o.push; break;
       case 'moment': case 'torque': p.a = anchor(o.at, where + '.at'); p.r = o.radius ? L(o.radius, where) : 8; p.ccw = o.ccw !== false; p.ang = o.angle !== undefined ? +o.angle : 90; break;
@@ -290,6 +411,9 @@ export async function build(spec) {
     for (const p of parts) report.warnings.push(p + ': has a fill but is not part of a closed outline of that fill, so nothing is filled.');
   }
 
+  const bare = new Set(H.unlabelled(sk));
+  for (const [id, v] of named) if ((v.id ? [v.id] : Object.values(v.parts)).some((e) => bare.has(e))) report.warnings.push(id + ': has a "label" but is not part of a closed outline, so it is not shown.');
+
   // optional drawing sheet
   if (spec.sheet) {
     const s = spec.sheet, sh = K.defaultSheet();
@@ -297,7 +421,7 @@ export async function build(spec) {
     if (s.orient === 'portrait') sh.orient = 'portrait';
     if (['first', 'third', 'none'].includes(s.projection)) sh.projection = s.projection;
     if (s.zones === false) sh.zones = false;
-    Object.assign(sh.fields, s.fields || {});
+    Object.assign(sh.fields, { tolerance: '' }, s.fields || {});
     if (!sh.fields.title) sh.fields.title = name;
     sk.sheet = sh;
     H.use(sk, { name });
@@ -429,6 +553,7 @@ Options
   --tikz-width <cm> width of the TikZ figure (default 12)
   --standalone      TikZ as a complete .tex document
   --quiet           no report on stdout
+  --strict          an unknown field in the description is an error (exit 1), not a warning
 
 Exit codes: 0 ok · 1 bad input · 2 conflicts or over-defined · 3 not fully defined (with --require-full)
 The report (JSON on stdout) gives the status, the degrees of freedom left, every conflict with
@@ -449,8 +574,14 @@ Description (JSON; lengths in "units", angles in degrees)
     optional on any entity: "style": {"color":"blue"|"#rrggbb","dash":"dash|hidden|dot|dashdot|center|phantom",
                                       "width":1.6, "fill":"blue", "fillOpacity":0.3}
                  on a point also: "marker":"dot|circle|square|diamond|cross|x", "size":2.9
+                 on a line or arc also: "arrow":"start|end|both" (arrowheads; length "arrowMm" in mm)
                  real sizes in mm: "widthMm":0.35 instead of "width", "sizeMm":2 (diameter) instead of "size"
+    optional on any closed shape: "label": "Text" | {"text":"…","size":14,"textMm":3,"color":"blue","align":"left|center|right","bold":true}
+                 written in its middle, wrapped to fit (for lines and arcs, on one edge of the outline)
+    optional on entities, dimensions and notes: "group":"id", "hidden":true; on notes also "layer":"id"
   ],
+  "groups": [ {"id":"holes","name":"Mounting holes","color":"green","hidden":false} ],
+  "layers": [ {"id":"loads","name":"Loads","color":"magenta","hidden":false,"locked":false} ],   for notes
   references: "id", "id.start", "id.end", "id.center", rect/slot/polygon parts, and "origin".
   Colors: ink grey red orange amber green teal cyan blue violet magenta brown, or #rrggbb.
 
@@ -467,6 +598,7 @@ Description (JSON; lengths in "units", angles in degrees)
       length: one line · distance: two points, point + line, or two parallel lines ·
       horizontal / vertical: two points or one line · angle: two lines
   "notes": [ {"type":"text","at":ref|[x,y],"text":"Bracket","offset":[dx,dy]},
+                 (also "size":14, "align":"left|center|right", "bold":true, "frame":true, "leader":false)
              {"type":"force","at":ref,"angle":-90,"length":20,"text":"F_1","push":false},
              {"type":"moment","at":ref,"radius":8,"ccw":true,"text":"M"},
              {"type":"load","from":ref,"to":ref,"q":8,"text":"q"},
@@ -481,6 +613,8 @@ Description (JSON; lengths in "units", angles in degrees)
   "real": true | {"line":0.35,"text":2.5,"arrow":2,"point":1.2}
       real sizes instead of pixels: every line, text and arrow has a size in "units" of the
       part, the same in every output (true: usual sizes for the size of the part or of the sheet).
+  "hideConstruction": true   leaves out construction lines (the axis of a slot, the circle of a polygon)
+  "showRelations": false     hides the relation badges when the drawing is opened in the web app
   "measure": [ {"name":"stroke","type":"distance","refs":[...]} ]   values reported, nothing drawn
   "sheet": {"size":"A4|A3|A2|A1|A0|Letter|Tabloid","orient":"landscape|portrait","scale":"1:2"|"auto",
             "projection":"first|third|none","fields":{"company":"","number":"","rev":"A","drawn":""}}
@@ -507,6 +641,7 @@ async function main(argv) {
     else if (a === '--no-dims') opts.noDims = true;
     else if (a === '--standalone') opts.standalone = true;
     else if (a === '--quiet') opts.quiet = true;
+    else if (a === '--strict') opts.strict = true;
     else if (a === '--tikz-width') opts.tikzWidth = +rest[++i];
     else if (!input) input = a;
     else { process.stderr.write('Unexpected argument "' + a + '".\n'); return 1; }
@@ -516,7 +651,7 @@ async function main(argv) {
   try { text = input === '-' ? readFileSync(0, 'utf8') : readFileSync(input, 'utf8'); }
   catch (e) { process.stderr.write('Cannot read ' + input + ': ' + e.message + '\n'); return 1; }
   let d;
-  try { d = cmd === 'build' ? await build(JSON.parse(text)) : await open(text); }
+  try { d = cmd === 'build' ? await build(JSON.parse(text), { strict: opts.strict }) : await open(text); }
   catch (e) {
     const msg = e instanceof SyntaxError ? 'The input is not valid JSON: ' + e.message : e.message;
     if (opts.quiet) process.stderr.write(msg + '\n'); else process.stdout.write(JSON.stringify({ ok: false, error: msg }, null, 2) + '\n');
@@ -530,7 +665,10 @@ async function main(argv) {
   if (opts.out.dxf) { writeFileSync(opts.out.dxf, await d.dxf()); files.push(opts.out.dxf); }
   if (opts.out.json) { writeFileSync(opts.out.json, d.json()); files.push(opts.out.json); }
   const report = Object.assign({}, d.report, { files });
-  if (opts.link) report.link = await d.link(opts.link);
+  if (opts.link) {
+    report.link = await d.link(opts.link);
+    if (report.link.length > load().H.longLink) report.warnings = (report.warnings || []).concat('The link is ' + report.link.length + ' characters long: some chat and mail apps cut long links short. Send the --json file instead.');
+  }
   if (!opts.quiet) process.stdout.write(JSON.stringify(report, null, 2) + '\n');
   if (!d.report.ok) return 2;
   if (opts.requireFull && d.report.status !== 'fully defined') return 3;

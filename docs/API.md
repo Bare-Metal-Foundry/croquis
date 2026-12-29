@@ -46,6 +46,9 @@ Exit codes: `0` ok · `1` invalid input (the report's `error` names the faulty i
 | `--require-full` | Fail (exit 3) unless every entity is pinned down. |
 | `--no-dims` | Leave dimensions out of the figures. |
 | `--quiet` | No report. |
+| `--strict` | An unknown field in the description is an error (exit 1) instead of a warning. |
+
+A field that Croquis does not know, such as a typo, is ignored and listed in `warnings`, with the nearest known name. `comment` and names starting with `$` or `_` are left to you.
 
 `node croquis.mjs render drawing.json --svg out.svg` renders a file saved from the web app.
 
@@ -103,6 +106,21 @@ Every entity has an `id` that the rest of the description refers to. `"construct
 
 Optional `style` on any entity: `color` (`ink grey red orange amber green teal cyan blue violet magenta brown` or `#rrggbb`), `dash` (`dash hidden dot dashdot center phantom`), `width` (px), `fill` (a color: fills a circle or a closed outline) and `fillOpacity` (0–1). A filled outline with a filled hole of the same fill shows the hole empty. Outlines may share a corner or an edge; an edge whose fill has no closed outline is listed in `warnings`. On a `point`: `marker` (`dot circle square diamond cross x`), `size` (px, the radius of the marker) and `width` (px, the stroke of circle, cross and x). Instead of px, `widthMm` (thickness) and `sizeMm` (diameter of a point's marker) give real sizes in mm: see [Real sizes](#real-sizes-optional).
 
+Arrowheads: `"arrow": "start" | "end" | "both"` in the `style` of a line or arc (`arrowMm` for their length in mm).
+
+Labels: `"label": "Text"` on a closed shape (`rect`, `slot`, `polygon`, `circle`, or one line or arc of a closed outline) writes it in the middle, wrapped to the shape and made smaller only if it does not fit. For more control: `"label": { "text": "…", "size": 14, "textMm": 3, "color": "blue", "align": "left", "bold": true }`. Without a color it stays readable on the fill.
+
+### Groups and layers
+
+```json
+"groups": [{ "id": "holes", "name": "Mounting holes", "color": "green", "hidden": false }],
+"layers": [{ "id": "loads", "name": "Loads", "color": "magenta", "hidden": false, "locked": false }]
+```
+
+Then `"group": "holes"` on an entity, a dimension or a note, and `"layer": "loads"` on a note. The web app lists both in its Browser. `"hidden": true` on an entity, a dimension or a note keeps it in the sketch but out of the figures: a hidden dimension still constrains.
+
+`"hideConstruction": true` at the top level leaves out all construction lines, among them the axis of a slot and the circle of a polygon. `"showRelations": false` hides the relation badges when the drawing is opened in the web app (above 150 relations it opens without them anyway).
+
 ### Relations
 
 `{ "type": …, "refs": [ … ] }`
@@ -143,7 +161,7 @@ Anchors: a point (`"rod.end"`), a line midpoint (`"rod.mid"`), a position along 
 
 | Type | Fields |
 | --- | --- |
-| `text` | `at`, `text`, `offset: [dx, dy]`, `leader`, `size` (px), `frame` |
+| `text` | `at`, `text`, `offset: [dx, dy]`, `leader`, `size` (px), `frame`, `align` (`left`, `center`, `right`), `bold` |
 | `force` | `at`, `angle` (deg, direction of the arrow), `length`, `push` (arrowhead on the point), `text` |
 | `moment` | `at`, `radius`, `ccw`, `angle`, `text` |
 | `load` | `from`, `to`, `q` (or `q0`, `q1` for a linear load), `side` (1 or -1), `text` |
@@ -171,14 +189,14 @@ Items can have their own, in mm: `widthMm` and `sizeMm` in a `style`, `widthMm` 
            "fields": { "company": "ACME", "number": "BMF-0001", "rev": "A", "drawn": "J. Doe", "material": "S235" } }
 ```
 
-Sizes `A4 A3 A2 A1 A0 Letter Tabloid`; `scale` like `"1:2"` or `"2:1"`, or `"auto"` (largest standard scale that fits). Either way the drawing is centred above the title block for the scale used; if it does not fit at the scale you asked for, the report says so in `warnings`. PDF, SVG and TikZ then output the whole sheet with an ISO frame and title block.
+Sizes `A4 A3 A2 A1 A0 Letter Tabloid`; `scale` like `"1:2"` or `"2:1"`, or `"auto"` (largest standard scale that fits). Either way the drawing is centred above the title block for the scale used; if it does not fit at the scale you asked for, the report says so in `warnings`. The general tolerances box stays empty unless `fields.tolerance` is given, e.g. `"ISO 2768-m"`. PDF, SVG and TikZ then output the whole sheet with an ISO frame and title block.
 
 ## As a library
 
 ```js
 import { build, open } from './croquis.mjs';          // or 'croquis' after npm install github:Bare-Metal-Foundry/croquis
 
-const d = await build(spec);
+const d = await build(spec);                          // build(spec, { strict: true }) refuses unknown fields
 if (!d.report.ok) throw new Error(d.report.problems.join('\n'));
 await fs.writeFile('figure.svg', await d.svg());
 await fs.writeFile('figure.pdf', await d.pdf());       // Uint8Array
