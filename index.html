@@ -37,6 +37,8 @@
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Crect x='1.5' y='1.5' width='23' height='23' rx='5' fill='%23161a1f'/%3E%3Cpath d='M6 19.5L14.5 6.5' stroke='%23fbfcfd' stroke-width='1.7' fill='none'/%3E%3Cpath d='M14.5 6.5a6.5 6.5 0 0 1 5 6.5' stroke='%230a98ae' stroke-width='1.7' fill='none'/%3E%3Ccircle cx='6' cy='19.5' r='1.8' fill='%23fbfcfd'/%3E%3Ccircle cx='14.5' cy='6.5' r='1.8' fill='%23fbfcfd'/%3E%3C/svg%3E">
 <style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700&text=CROQUIS.&display=swap">
@@ -237,6 +239,7 @@ body.embed .stage { border: 0; border-radius: 0; }
 .link-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 2px; padding: 0; list-style: none; }
 .link-list a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); color: var(--ink); text-decoration: none; font-weight: 500; }
 .link-list a:hover { border-color: var(--select); }
+.install-ways { display: grid; gap: 6px; margin: 0 0 10px; padding-left: 18px; }
 .dlg-body a.inline { color: var(--select-ink); }
 .keys-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .keys-table td { padding: 4px 6px; border-bottom: 1px solid var(--rule); vertical-align: top; }
@@ -546,7 +549,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   .lcol, .rcol { display: contents; }
   .topbar { grid-area: top; flex-direction: row; align-items: center; }
   .topbar .doc, .lcol > .credit, .dr-head { display: none; }
-  .tb-row .grow { display: none; }
+  .tb-row .grow, #btnInstall { display: none; }
   .actions { flex: 1; justify-content: flex-end; }
   .drawings { grid-area: tabs; max-height: none; padding: 2px; }
   .doctabs { flex-direction: row; overflow-x: auto; overflow-y: hidden; }
@@ -625,6 +628,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     <symbol id="i-new" viewBox="0 0 24 24"><path d="M6.5 3.5h7.5l4 4v13H6.5z"/><path d="M14 3.5v4h4M12.2 11v6.4M9 14.2h6.4"/></symbol>
     <symbol id="i-open" viewBox="0 0 24 24"><path d="M3.5 7.2V18a1.5 1.5 0 0 0 1.5 1.5h14A1.5 1.5 0 0 0 20.5 18V9.6A1.5 1.5 0 0 0 19 8.1h-7l-2-2.6H5a1.5 1.5 0 0 0-1.5 1.7z"/></symbol>
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></symbol>
+    <symbol id="i-install" viewBox="0 0 24 24"><path d="M12 4v8.5M8.5 9l3.5 3.5L15.5 9"/><path d="M8 5.5H4v11h16v-11h-4M9 20h6"/></symbol>
     <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 14.5V4M8 8l4-4 4 4"/><path d="M5 12.5V19.5h14v-7"/></symbol>
     <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 4v10.5M8 10.5l4 4 4-4"/><path d="M5 12.5V19.5h14v-7"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/></symbol>
@@ -695,6 +699,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     <span class="vb-note" id="vbNote">View only</span>
     <span class="grow"></span>
     <button class="btn" type="button" id="vbFit"><svg class="i sm"><use href="#i-fit"/></svg>Fit</button>
+    <button class="btn" type="button" id="vbHome" hidden>My drawings</button>
     <button class="btn primary" type="button" id="vbEdit"><svg class="i sm"><use href="#i-new"/></svg>Edit a copy</button>
   </div>
 
@@ -705,6 +710,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         <div class="tb-row">
           <button class="brand" id="btnBrand" type="button" title="About Croquis"><svg aria-hidden="true"><use href="#i-brand"/></svg><span class="word">CROQUIS<span class="dot">.</span></span></button>
           <span class="grow"></span>
+          <button class="ab icon-only" id="btnInstall" type="button" title="Install Croquis as an app" aria-label="Install Croquis as an app" hidden><svg class="i sm"><use href="#i-install"/></svg></button>
           <button class="ab icon-only" id="btnFull" type="button" title="Full screen" aria-label="Full screen" aria-pressed="false"><svg class="i sm"><use href="#i-expand"/></svg></button>
           <button class="ab icon-only" id="btnTheme" type="button" title="Light or dark theme" aria-label="Light or dark theme"><svg class="i sm"><use href="#i-moon"/></svg></button>
           <div class="menu-wrap">
@@ -712,6 +718,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
             <div class="menu" id="helpMenu" role="menu" hidden>
               <button role="menuitem" data-act="about">About Croquis <span class="ext"></span></button>
               <button role="menuitem" data-act="keys">Keyboard shortcuts <span class="ext"></span></button>
+              <button role="menuitem" data-act="install" id="miInstall">Install as an app <span class="ext">works offline</span></button>
               <button role="menuitem" data-act="helptexts" id="miHelpTexts">Hide tutorial texts <span class="ext"></span></button>
               <button role="menuitem" data-act="feature">Request a feature <span class="ext">GitHub</span></button>
               <button role="menuitem" data-act="design">Suggest a design improvement <span class="ext">GitHub</span></button>
@@ -11906,19 +11913,95 @@ async function startViewer(mode, hp) {
   // a hosted file is read again whenever the page comes back into view
   if (!hp.get(key) && hp.get('src')) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(false); });
   $('vbFit').addEventListener('click', zoomFit);
+  $('vbHome').hidden = app.embed || !inAppWindow();
+  $('vbHome').addEventListener('click', () => goTo(''));
   $('vbEdit').addEventListener('click', () => {
     const q = hp.get(key) ? 'edit=' + hp.get(key) : 'edit&src=' + encodeURIComponent(hp.get('src') || '');
-    history.replaceState(null, '', location.pathname + location.search + '#' + q);
-    location.reload();
+    goTo('#' + q);
   });
 }
 function startDocuments() {
   window.addEventListener('hashchange', () => { const h = hashParams(); if (h.has('view') || h.has('embed') || (h.has('edit') && !app.readonly)) location.reload(); });
   const hp = hashParams();
   if (hp.has('embed')) { startViewer('embed', hp); return; }
+  wireLaunches();
   if (hp.has('view')) { startViewer('view', hp); return; }
   restoreTabs();
+  wireInstall();
+  startOffline();
   if (hp.has('edit')) importSharedLink(hp);
+}
+
+/* ---------- installed app: Install command, offline copy, one window ----------
+   manifest.webmanifest describes the app the browser installs; sw.js keeps the
+   page and its fonts for when there is no connection. */
+const inAppWindow = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+let installAsk = null; // the browser's own install dialog, when it offers one
+function wireInstall() {
+  const installed = inAppWindow();
+  $('miInstall').hidden = installed;
+  $('btnInstall').addEventListener('click', installApp);
+  // Drawings live in the browser's storage: ask it not to clear them when space runs low.
+  if (installed && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  const offer = (e) => { installAsk = e; $('btnInstall').hidden = !e; };
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); offer(e); });
+  window.addEventListener('appinstalled', () => { offer(null); toast('Croquis is installed: open it from your applications, like any other program.'); });
+}
+function installApp() {
+  hideMenus();
+  // An offer serves once; the browser sends another one if this one is turned down.
+  if (installAsk) { const ask = installAsk; installAsk = null; $('btnInstall').hidden = true; ask.prompt(); return; }
+  const way = (name, text) => el('li', {}, el('b', { text: name + ': ' }), text);
+  const web = location.protocol === 'http:' || location.protocol === 'https:';
+  showDialog({
+    title: 'Install Croquis', narrow: true,
+    body: [
+      el('p', { text: 'Croquis then has its own window and icon, opens without a connection, and updates itself. Your browser installs it: there is no file to download.' }),
+      web ? null : el('p', {}, 'You opened Croquis from a file, which cannot be installed. Open ', el('a', { class: 'inline', href: APP_URL, target: '_blank', rel: 'noopener', text: 'the public app' }), ' first.'),
+      el('ul', { class: 'install-ways' },
+        way('Chrome or Edge', 'press the install icon at the right of the address bar. If it is not there, Croquis may be installed already: look among your applications.'),
+        way('Safari on a Mac', 'choose File › Add to Dock.'),
+        way('iPhone or iPad', 'choose Share › Add to Home Screen.'),
+        way('Firefox', 'it cannot install Croquis on every system, but the page still opens there without a connection.')),
+      el('p', { class: 'hint', text: 'With Safari, the app does not see the drawings saved in the browser: export them as .json and import them in the app.' }),
+    ].filter(Boolean),
+    foot: [el('button', { class: 'btn primary', type: 'button', text: 'Close', onclick: hideDialog })],
+  });
+}
+function startOffline() {
+  const sw = navigator.serviceWorker;
+  if (!sw || !window.isSecureContext) return;
+  // On the first visit the fonts were loaded before the worker could keep them: read their style sheets again through it.
+  if (!sw.controller) {
+    sw.addEventListener('controllerchange', () => {
+      for (const l of document.querySelectorAll('link[rel="stylesheet"][href^="https://fonts.googleapis.com/"]')) fetch(l.href).catch(() => {});
+    }, { once: true });
+  }
+  const start = () => sw.register('sw.js').catch(() => { /* a copy without sw.js, or storage blocked: online only */ });
+  if (document.readyState === 'complete') start(); else window.addEventListener('load', start, { once: true });
+}
+/* Two windows on the same drawings would overwrite each other's list of tabs,
+   so the installed app has only one (launch_handler in the manifest). Opening
+   it again, or opening a Croquis link in it, calls this window instead. */
+function wireLaunches() {
+  if (!window.launchQueue) return;
+  const openedAt = location.href, nav = performance.getEntriesByType('navigation')[0];
+  let first = true;
+  window.launchQueue.setConsumer((p) => {
+    // The first call is about the page just opened, or is sent again after a reload.
+    const own = first && (p.targetURL === openedAt || (nav && nav.type === 'reload'));
+    first = false;
+    if (own || !p.targetURL) return;
+    const hash = new URL(p.targetURL).hash, hp = new URLSearchParams(hash.slice(1));
+    if (hp.has('edit') && !app.readonly) importSharedLink(hp);
+    else if (hp.has('edit') || hp.has('view') || hp.has('embed')) goTo(hash);
+    else if (app.readonly) goTo('');
+  });
+}
+/* Opens the page again on another link, or on the drawings when there is none. */
+function goTo(hash) {
+  history.replaceState(null, '', location.pathname + location.search + hash);
+  location.reload();
 }
 
 /* ---------- the first dimension sets the scale ---------- */
@@ -12337,6 +12420,7 @@ function wireExtras() {
     hideMenus();
     if (act === 'about') openAbout();
     else if (act === 'keys') openShortcuts();
+    else if (act === 'install') installApp();
     else if (act === 'helptexts') setShowHelp(!app.showHelp);
     else openIssue(act);
   });

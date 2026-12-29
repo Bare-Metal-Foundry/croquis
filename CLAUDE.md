@@ -9,6 +9,7 @@ Constrained 2D sketcher (SolidWorks-style relations and dimensions) that runs in
   - The UI follows, in parts marked `/* ---- Croquis UI, part N: … ---- */`: 1 state and rendering, 2 picking and tools, 3 tools, PropertyManager, menus, 4 storage, export/import, input wiring, 5 notes, 6 Browser panel (groups, layers, variables), 7 tabs, share links, embeds, 8 sheet, offset, pictures, 9 PDF/SVG/TikZ exports, 10 quarter turns (R) and templates.
   - Top-level `const`/`function`s are not on `window`. For debugging in the browser use `window.Croquis` (sketch, view, state, tabs, app, buildPDFBytes, buildTikz…).
 - `croquis.mjs` is the Node CLI and library. It loads the code from `index.html` with `CROQUIS_HEADLESS = true` and uses `window.CroquisHeadless` (`headlessApi()` in index.html). Any change to the kernel or the renderer changes the CLI too. Keep new kernel behaviour opt-in when the CLI should not get it (as `addRelation(…, { replace: true })`, used only by the UI).
+- `manifest.webmanifest`, `sw.js` and `icons/` make the page installable and let it open offline. `index.html` still works alone, without them.
 - `docs/API.md` (headless format), `docs/examples/` (specs and SVGs), `llms.txt`, `README.md` (features and the keyboard shortcut table).
 
 ## Things worth knowing
@@ -54,6 +55,10 @@ Constrained 2D sketcher (SolidWorks-style relations and dimensions) that runs in
   - Sizes in mm: `widthMm`, `sizeMm`, `textMm`, `arrowMm` (`K.MM_KEYS`), in the style of an entity, in `c.fmt` of a dimension, on a note itself. They win over the px ones (`toPx`). `scaleSketch` must scale any new one.
 - The *Construction* group of the Browser (`constructionRow`) is built in, not one of `sk.groups`: `sk.hideConstruction` (saved with the drawing) makes `entVisible` false for every entity with `construction`. Tools that draw construction geometry show it again first (`revealConstruction`).
 - Toolbar buttons that share a place carry the same `data-fly`: `showFly` leaves only the last one used visible, and `holdOpens` (also used by the snap button) opens the list (`openFly`). The hidden ones stay in the page, so their ids and listeners work as usual.
+- Installed app (part 7: `wireInstall`, `installApp`, `startOffline`, `wireLaunches`):
+  - `sw.js` takes the page from the network first and keeps a copy for when the network fails, answers with an error or takes over 4 s. So there is no version number to raise when `index.html` changes. It also keeps the two Google Fonts style sheets and every font file they name; a new font host must be added there.
+  - One window only (`launch_handler` in the manifest), because two windows on the same drawings overwrite each other's list of tabs (`saveTabIndex`). Launches and Croquis links then reach the open window through `launchQueue`. Chrome sends the last launch again after a reload: `wireLaunches` ignores it.
+  - Embeds never register the worker. The app window has no address bar, so the viewer shows *My drawings* there (`vbHome`).
 - When adding a shortcut, also update the shortcut list (`openShortcuts`), the sidebar tips (`pmSketch`) and the README table.
 
 ## Testing
@@ -61,6 +66,7 @@ Constrained 2D sketcher (SolidWorks-style relations and dimensions) that runs in
 - No test suite, and Node is not installed in this WSL. Test in the user's Chrome with the Claude-in-Chrome tools:
   - Serve the folder: `python3 -m http.server 8765 --bind 127.0.0.1` (run it in the background and stop it afterwards).
   - Open `http://localhost:8765/index.html` in a new tab, check with `window.Croquis` and screenshots, read the console for errors, then close the tab.
+  - The offline worker stays on that origin too: with the server stopped, the page still opens, from its copy. Check that the server runs before trusting what you see.
   - Test drawings stay in that origin's localStorage. Use a "New drawing" tab rather than changing the example.
 - If the Chrome extension is not connected, the Windows Chrome works headless from WSL (`chrome.exe --headless=new --user-data-dir=<new folder in the Windows temp> --virtual-time-budget=30000 --dump-dom` or `--screenshot`) on a small page that drives `index.html` in an iframe. In such a page, replace `requestAnimationFrame` by a timer before reading canvas pixels. Delete the folder afterwards.
 - After a change in the kernel, compare with the previous version (`git show HEAD:index.html`) in two iframes: same relations, drags and dimensions on both, then positions, `analyze` and `isRedundant` on the same state. Tangled random sketches can end elsewhere after a change of rounding alone: compare the count with the old version against itself, its positions nudged by 1e-12.

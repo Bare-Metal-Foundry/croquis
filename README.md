@@ -23,6 +23,13 @@ Two things to know:
 - **To add a relation**, Ctrl+click two entities and pick one of the icons that appear.
 - **A corner mark on a toolbar button** means it holds several tools: press and hold it to choose.
 
+### Install it as an app
+
+Croquis can have its own window and icon, and open without a connection. It updates itself.
+
+- **Chrome or Edge**: press the install button next to the logo, or **?** › *Install as an app*. The app and the page share the same drawings.
+- **Safari**: *File › Add to Dock* on a Mac, *Share › Add to Home Screen* on an iPhone or iPad. The app starts without your drawings: export them as `.json` to bring them along.
+
 ## Features
 
 - **Sketch**: lines, arrows, rectangles, polygons, circles, arcs and slots, with relations added as you draw. Millimetres or inches.
@@ -93,7 +100,7 @@ Hold `Ctrl` while drawing to skip automatic relations. `Esc` cancels. The usual 
 
 ## Run it yourself
 
-The app is a single file with no build step: download the repository and open `index.html`. To publish your own copy, turn on GitHub Pages for the `main` branch.
+The app is a single file with no build step: download the repository and open `index.html`. To publish your own copy, turn on GitHub Pages for the `main` branch. Keep `manifest.webmanifest`, `sw.js` and `icons/` next to it so that it can be installed and open offline.
 
 ## Feedback
 
