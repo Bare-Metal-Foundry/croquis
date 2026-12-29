@@ -32,12 +32,19 @@ const HELV = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 3
 const HELV_BOLD = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611,
   975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556,
   333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584];
+// The same for Times, regular and bold: the "serif" font of texts.
+const TIMES = [250, 333, 408, 500, 500, 833, 778, 180, 333, 333, 500, 564, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 278, 278, 564, 564, 564, 444,
+  921, 722, 667, 667, 722, 611, 556, 722, 722, 333, 389, 722, 611, 889, 722, 722, 556, 722, 667, 556, 611, 722, 722, 944, 722, 722, 611, 333, 278, 333, 469, 500,
+  333, 444, 500, 444, 500, 444, 333, 500, 500, 278, 278, 500, 278, 778, 500, 500, 500, 500, 333, 389, 278, 500, 500, 722, 500, 500, 444, 480, 200, 480, 541];
+const TIMES_BOLD = [250, 333, 555, 500, 500, 1000, 833, 278, 333, 333, 500, 570, 250, 333, 250, 278, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 570, 570, 570, 500,
+  930, 722, 667, 722, 722, 667, 611, 778, 778, 389, 500, 778, 667, 944, 722, 778, 611, 778, 722, 556, 667, 722, 722, 1000, 722, 722, 667, 333, 278, 333, 581, 500,
+  333, 500, 556, 444, 556, 444, 333, 500, 556, 278, 333, 556, 278, 833, 556, 500, 556, 556, 444, 389, 333, 556, 500, 722, 500, 500, 444, 394, 220, 394, 520];
 function measureShim() {
   const ctx = {
     font: '12px sans-serif',
     measureText(t) {
       const m = /(\d+(?:\.\d+)?)px/.exec(this.font), size = m ? +m[1] : 12;
-      const mono = /mono/i.test(this.font), W = /^\s*(bold|[6-9]00)\s/.test(this.font) ? HELV_BOLD : HELV;
+      const mono = /mono/i.test(this.font), bold = /^\s*(italic\s+)?(bold|[6-9]00)\s/.test(this.font), W = /Times/.test(this.font) ? (bold ? TIMES_BOLD : TIMES) : bold ? HELV_BOLD : HELV;
       let w = 0;
       for (const ch of String(t)) { const c = ch.codePointAt(0); w += mono ? 600 : c >= 32 && c <= 126 ? W[c - 32] : 600; }
       return { width: w * size / 1000 };
@@ -95,11 +102,12 @@ const FIELDS = {
   real: words('line text arrow point'),
   entity: { all: words('id type construction style label group hidden'), point: ['at'], line: ['from', 'to'], circle: ['center', 'r', 'd'], arc: words('center from to r start end'), rect: words('from to corner size'), slot: words('from to width'), polygon: words('center vertex sides inscribed') },
   style: words('color dash width marker size widthMm sizeMm fill fillOpacity fillOp opacity arrow arrowMm'),
-  label: words('text size textMm color align bold'),
+  label: words('text size textMm color align valign bold italic underline font'),
+  part: words('text size textMm color bold italic underline font'),
   relation: ['type', 'refs'],
   dimension: words('type refs value driven name offset side hidden group widthMm textMm arrowMm'),
   note: {
-    all: words('type text color hidden group layer widthMm sizeMm textMm arrowMm'), text: words('at offset leader size frame align bold'), force: words('at angle length push'),
+    all: words('type text color hidden group layer widthMm sizeMm textMm arrowMm'), text: words('at offset leader width size frame align bold italic underline font'), force: words('at angle length push'),
     moment: words('at radius ccw angle'), torque: words('at radius ccw angle'), load: words('from to q q0 q1 side'), support: words('at kind angle'), spring: ['from', 'to'], damper: ['from', 'to'], frame: words('at angle length x y'), mass: ['at'],
   },
   measure: words('name type refs'),
@@ -132,6 +140,7 @@ function unknownFields(spec, K, H) {
   const each = (key, fn) => { if (Array.isArray(spec[key])) spec[key].forEach((o, i) => { if (o && typeof o === 'object') fn(o, key + '[' + i + ']' + (o.id ? ' (' + o.id + ')' : '')); }); };
   const typed = (table, o) => (Object.hasOwn(table, o.type) ? table.all.concat(table[o.type]) : null);
   const color = (v, where) => { if (v !== undefined && v !== null && !H.colors.includes(v) && !/^#[0-9a-f]{6}$/i.test(v)) out.push(where + ': "' + v + '" is not a color Croquis knows, ignored.'); };
+  const parts = (text, where) => { if (Array.isArray(text)) text.forEach((p, i) => { look(p, FIELDS.part, where + '[' + i + ']'); if (p) color(p.color, where + '[' + i + '].color'); }); };
   look(spec, FIELDS.top, '');
   look(spec.real, FIELDS.real, 'real');
   each('entities', (o, w) => {
@@ -139,6 +148,7 @@ function unknownFields(spec, K, H) {
     if (known) look(o, known, w);
     look(o.label, FIELDS.label, w + '.label');
     if (o.label) color(o.label.color, w + '.label.color');
+    if (Array.isArray(o.label)) parts(o.label, w + '.label'); else parts(o.label && o.label.text, w + '.label.text');
     const st = o.style;
     if (!st || typeof st !== 'object') return;
     look(st, FIELDS.style, w + '.style');
@@ -152,7 +162,7 @@ function unknownFields(spec, K, H) {
   });
   each('relations', (o, w) => look(o, FIELDS.relation, w));
   each('dimensions', (o, w) => look(o, FIELDS.dimension, w));
-  each('notes', (o, w) => { const known = typed(FIELDS.note, o); if (known) look(o, known, w); color(o.color, w + '.color'); });
+  each('notes', (o, w) => { const known = typed(FIELDS.note, o); if (known) look(o, known, w); color(o.color, w + '.color'); if (o.type === 'text') parts(o.text, w + '.text'); });
   each('measure', (o, w) => look(o, FIELDS.measure, w));
   each('groups', (o, w) => { look(o, FIELDS.group, w); color(o.color, w + '.color'); });
   each('layers', (o, w) => { look(o, FIELDS.layer, w); color(o.color, w + '.color'); });
@@ -186,6 +196,28 @@ export async function build(spec, options = {}) {
   if (options.strict && report.warnings.length) throw new SpecError(report.warnings.map((w) => w.replace(/, ignored\.$/, '.')).join('\n'));
   if (typeof spec.showRelations === 'boolean') sk.showRel = spec.showRelations;
   if (spec.hideConstruction) sk.hideConstruction = true;
+
+  /* The words and the look of a text: o.text is a string, or a list of strings
+     and parts with their own look. Sizes of parts are relative to the text's. */
+  const styled = (o, where) => {
+    const font = (v, w) => { if (v !== undefined && v !== 'default' && !K.TEXT_FONTS.includes(v)) throw new SpecError(w + ': "font" must be ' + K.TEXT_FONTS.join(', ') + ' or default.'); return v === 'default' ? 'ui' : v; };
+    const out = { bold: o.bold, italic: o.italic, underline: o.underline, font: font(o.font, where) };
+    if (!Array.isArray(o.text)) return Object.assign(out, { text: o.text === undefined || o.text === null ? '' : String(o.text) });
+    out.runs = o.text.map((p, i) => {
+      const w = where + '.text[' + i + ']', q = p && typeof p === 'object' ? p : { text: p };
+      if (q.text === undefined || q.text === null) throw new SpecError(w + ': give its "text".');
+      const r = { t: String(q.text), bold: q.bold, italic: q.italic, underline: q.underline, font: font(q.font, w), color: q.color };
+      for (const [key, usual] of [['textMm', 0], ['size', o.textMm ? 0 : 14]]) {
+        if (q[key] === undefined) continue;
+        if (!(+q[key] > 0)) throw new SpecError(w + ': "' + key + '" must be a number above zero.');
+        if (!(+o[key] > 0 || usual)) throw new SpecError(w + ': give "' + key + '" to the whole text too, so that the sizes compare.');
+        r.k = +q[key] / (+o[key] || usual);
+      }
+      return r;
+    });
+    out.text = out.runs.map((r) => r.t).join('');
+    return out;
+  };
 
   // groups and note layers, that items name by their id
   const groups = new Map(), layers = new Map();
@@ -294,7 +326,9 @@ export async function build(spec, options = {}) {
     for (const e of own) { if (gid) e.group = gid; if (o.hidden) e.hidden = true; }
     if (o.label !== undefined && o.label !== null) {
       // written in the middle of the closed shape that this edge belongs to
-      const l = typeof o.label === 'object' ? Object.assign({}, o.label, { mm: o.label.textMm }) : { text: String(o.label) };
+      const g = Array.isArray(o.label) || typeof o.label !== 'object' ? { text: o.label } : o.label;
+      if (g.valign !== undefined && !['top', 'middle', 'bottom'].includes(g.valign)) throw new SpecError(where + '.label: "valign" must be top, middle or bottom.');
+      const l = Object.assign({}, g, styled(g, where + '.label'), { mm: g.textMm });
       const holder = o.type === 'point' ? null : own.find((e) => e.type !== 'point' && (!e.construction || o.construction)), label = K.cleanLabel(l);
       if (!holder) throw new SpecError(where + ': a point has no room for a "label"; use a text note.');
       if (label) holder.style = Object.assign({}, holder.style, { label });
@@ -366,7 +400,8 @@ export async function build(spec, options = {}) {
   (spec.notes || []).forEach((o, i) => {
     const where = 'notes[' + i + ']';
     const t = String(o && o.type);
-    const p = { text: o.text === undefined ? '' : String(o.text) };
+    if (t !== 'text' && o.text && typeof o.text === 'object') throw new SpecError(where + ': "text" must be a string. Only text notes and labels take a list of parts.');
+    const p = t === 'text' ? {} : { text: o.text === undefined ? '' : String(o.text) };
     if (o.color) p.color = o.color;
     Object.assign(p, K.sizesMm(o));
     const gid = member(o, where, groups, 'group'), lid = member(o, where, layers, 'layer');
@@ -382,7 +417,11 @@ export async function build(spec, options = {}) {
         if (o.frame) p.frame = true;
         if (o.align !== undefined && !['left', 'center', 'right'].includes(o.align)) throw new SpecError(where + ': "align" must be left, center or right.');
         if (o.align && o.align !== 'left') p.align = o.align;
-        if (o.bold) p.bold = true;
+        {
+          const x = styled(o, where), runs = K.cleanRuns(Object.assign({}, x, K.cleanLook(x), { runs: x.runs }));
+          Object.assign(p, { text: x.text }, K.cleanLook(x), runs ? { runs } : {});
+        }
+        if (o.width !== undefined) { p.wrap = L(o.width, where + '.width'); if (!(p.wrap > 0)) throw new SpecError(where + ': "width" must be above zero.'); }
         break;
       case 'force': p.a = anchor(o.at, where + '.at'); p.dir = { ang: +o.angle || 0, ref: 0 }; p.len = o.length ? L(o.length, where) : 20; p.head = !!o.push; break;
       case 'moment': case 'torque': p.a = anchor(o.at, where + '.at'); p.r = o.radius ? L(o.radius, where) : 8; p.ccw = o.ccw !== false; p.ang = o.angle !== undefined ? +o.angle : 90; break;
@@ -576,8 +615,11 @@ Description (JSON; lengths in "units", angles in degrees)
                  on a point also: "marker":"dot|circle|square|diamond|cross|x", "size":2.9
                  on a line or arc also: "arrow":"start|end|both" (arrowheads; length "arrowMm" in mm)
                  real sizes in mm: "widthMm":0.35 instead of "width", "sizeMm":2 (diameter) instead of "size"
-    optional on any closed shape: "label": "Text" | {"text":"…","size":14,"textMm":3,"color":"blue","align":"left|center|right","bold":true}
+    optional on any closed shape: "label": "Text" | {"text":"…","size":14,"textMm":3,"color":"blue","align":"left|center|right",
+                                                     "valign":"top|middle|bottom","bold":true,"italic":true,"underline":true,"font":"sans|serif|mono"}
                  written in its middle, wrapped to fit (for lines and arcs, on one edge of the outline)
+                 in a label or a text note, "text" can be a list of parts with their own look:
+                 [{"text":"Idle\\n","bold":true,"size":16}, "waits for ", {"text":"start","font":"mono","color":"blue"}]
     optional on entities, dimensions and notes: "group":"id", "hidden":true; on notes also "layer":"id"
   ],
   "groups": [ {"id":"holes","name":"Mounting holes","color":"green","hidden":false} ],
@@ -598,7 +640,8 @@ Description (JSON; lengths in "units", angles in degrees)
       length: one line · distance: two points, point + line, or two parallel lines ·
       horizontal / vertical: two points or one line · angle: two lines
   "notes": [ {"type":"text","at":ref|[x,y],"text":"Bracket","offset":[dx,dy]},
-                 (also "size":14, "align":"left|center|right", "bold":true, "frame":true, "leader":false)
+                 (also "size":14, "align":"left|center|right", "bold":true, "italic":true, "underline":true,
+                  "font":"sans|serif|mono", "frame":true, "leader":false, "width":40 to wrap longer lines)
              {"type":"force","at":ref,"angle":-90,"length":20,"text":"F_1","push":false},
              {"type":"moment","at":ref,"radius":8,"ccw":true,"text":"M"},
              {"type":"load","from":ref,"to":ref,"q":8,"text":"q"},
@@ -606,8 +649,10 @@ Description (JSON; lengths in "units", angles in degrees)
              {"type":"spring"|"damper","from":ref,"to":ref,"text":"k"},
              {"type":"frame","at":ref,"angle":0}, {"type":"mass","at":ref} ]
       note anchors: a point ("rod.end"), a line midpoint ("rod.mid"), a position along a curve
-      ("rod@0.25", or "circle@90" in degrees), or a free position [x, y]. "_" and "^" make
-      sub/superscripts: F_1, m^2.
+      ("rod@0.25", or "circle@90" in degrees), or a free position [x, y].
+      "_" and "^" make sub/superscripts: F_1, m^2. A subscript of more than two letters or
+      digits needs braces, F_{max}: names such as run_test and go_to_end stay as they are. For a plain
+      character write \\\\_ or \\\\^ (in JSON): is\\\\_ok.
       Dimensions and notes also take sizes in mm: "widthMm" (lines), "textMm", "arrowMm", and
       "sizeMm" for the symbol of a support, mass, spring or damper.
   "real": true | {"line":0.35,"text":2.5,"arrow":2,"point":1.2}

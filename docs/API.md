@@ -108,7 +108,7 @@ Optional `style` on any entity: `color` (`ink grey red orange amber green teal c
 
 Arrowheads: `"arrow": "start" | "end" | "both"` in the `style` of a line or arc (`arrowMm` for their length in mm).
 
-Labels: `"label": "Text"` on a closed shape (`rect`, `slot`, `polygon`, `circle`, or one line or arc of a closed outline) writes it in the middle, wrapped to the shape and made smaller only if it does not fit. For more control: `"label": { "text": "…", "size": 14, "textMm": 3, "color": "blue", "align": "left", "bold": true }`. Without a color it stays readable on the fill.
+Labels: `"label": "Text"` on a closed shape (`rect`, `slot`, `polygon`, `circle`, or one line or arc of a closed outline) writes it in the middle, wrapped to the shape and made smaller only if it does not fit. For more control: `"label": { "text": "…", "size": 14, "textMm": 3, "color": "blue", "align": "left", "valign": "top", "bold": true, "italic": true, "underline": true, "font": "mono" }` (see [the look of texts](#the-look-of-texts)). `valign` is `top`, `middle` or `bottom`. Without a color it stays readable on the fill.
 
 ### Groups and layers
 
@@ -157,11 +157,11 @@ Placing the text: `"side": "above" | "below" | "left" | "right"` puts it on that
 
 ### Notes (annotations that follow the geometry)
 
-Anchors: a point (`"rod.end"`), a line midpoint (`"rod.mid"`), a position along a line or arc (`"rod@0.25"`, or `"wheel@90"` in degrees on a circle), or a free position `[x, y]`. Text supports `F_1` and `m^2` sub/superscripts, Greek letters and `⌀` (drawn as lines in PDF, written `Ø` in SVG so it shows with any font).
+Anchors: a point (`"rod.end"`), a line midpoint (`"rod.mid"`), a position along a line or arc (`"rod@0.25"`, or `"wheel@90"` in degrees on a circle), or a free position `[x, y]`. Text supports `F_1` and `m^2` sub/superscripts (see [below](#subscripts-and-underscores)), Greek letters and `⌀` (drawn as lines in PDF, written `Ø` in SVG so it shows with any font).
 
 | Type | Fields |
 | --- | --- |
-| `text` | `at`, `text`, `offset: [dx, dy]`, `leader`, `size` (px), `frame`, `align` (`left`, `center`, `right`), `bold` |
+| `text` | `at`, `text`, `offset: [dx, dy]`, `leader`, `size` (px), `frame`, `align` (`left`, `center`, `right`), `width` (wraps longer lines, in `units`), `bold`, `italic`, `underline`, `font` |
 | `force` | `at`, `angle` (deg, direction of the arrow), `length`, `push` (arrowhead on the point), `text` |
 | `moment` | `at`, `radius`, `ccw`, `angle`, `text` |
 | `load` | `from`, `to`, `q` (or `q0`, `q1` for a linear load), `side` (1 or -1), `text` |
@@ -169,6 +169,35 @@ Anchors: a point (`"rod.end"`), a line midpoint (`"rod.mid"`), a position along 
 | `spring`, `damper` | `from`, `to`, `text` |
 | `frame` | `at`, `angle`, `length`, `x`, `y` (axis names) |
 | `mass` | `at`, `text` |
+
+### The look of texts
+
+Text notes and labels take `bold`, `italic`, `underline`, `size` (px) or `textMm`, `color`, and `font`: `sans` (Arial), `serif` (Times) or `mono` (Courier in the exports). Without `font`, they use that of the drawing.
+
+To mix several looks in one text, give `text` as a list. A string takes the look of the whole; an object has its own, with any of `bold`, `italic`, `underline`, `font`, `size` or `textMm`, and `color`:
+
+```json
+"label": {
+  "valign": "top",
+  "text": [
+    { "text": "Idle\n", "bold": true, "size": 18 },
+    "waits for ",
+    { "text": "run_test.sh", "font": "mono", "color": "blue" }
+  ]
+}
+```
+
+`"bold": false` takes the bold of the whole away from a part, and `"font": "default"` its font. A `size` in a part compares with that of the whole (14 if it has none). DXF texts have a single look.
+
+### Subscripts and underscores
+
+| Written | Drawn |
+| --- | --- |
+| `F_1`, `F_12`, `x_ij` | a subscript of one or two digits or small letters |
+| `F_{max}`, `v_{load}`, `F_{R}` | any other subscript: longer, a capital, or a letter with no subscript character (b, c, d, f, g, q, w, y, z) |
+| `m^2`, `10^-3`, `x^{ab}` | a superscript: digits and signs, or anything between braces |
+| `run_test.sh`, `log_level`, `go_to_end` | as typed: more than two letters or digits after the `_`, or several `_` in one name |
+| `is\_ok`, `a\^2` | a plain `_` or `^` (in JSON, the backslash is doubled: `"is\\_ok"`) |
 
 ### Measures
 

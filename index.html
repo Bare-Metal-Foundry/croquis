@@ -42,7 +42,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700&text=CROQUIS.&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&family=B612+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:ital,wght@0,400;0,500;0,600;1,500;1,600&family=B612+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap">
 <style>
 /* Layout: CAD workspace. A CommandManager ribbon of sketch tools sits over a
    PropertyManager rail and a drafting sheet; status bar reports definition. */
@@ -575,7 +575,17 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .fields.two { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px 6px; }
 .two .unit { display: none; }
 .pm-body .field-text { field-sizing: content; max-height: 140px; }
+.pm-body .rich { overflow-y: auto; line-height: 1.3; }
 .pm-body #pmNoteText { min-height: 48px; }
+.pm-body .fmt-row .select, .note-bar .select { padding: 3px 4px; height: 26px; font-size: 13px; }
+.note-bar .opt { flex: none; width: 26px; height: 26px; padding: 0 3px; }
+.note-bar .sw { flex: none; width: 20px; height: 20px; }
+.fmt-row > .select { flex: 1; }
+.fmt-row .optgrid.trio { flex: none; width: 88px; margin-left: auto; }
+.fmt-row .optgrid.trio .opt { padding: 0 2px; }
+.fmt-row .chk { flex: none; }
+.lenf { display: flex; flex: none; align-items: center; gap: 6px; width: 82px; }
+.lenf .num { padding: 3px 5px; font-size: 12.5px; }
 .pm-body .chks { display: flex; flex-wrap: wrap; gap: 0 14px; }
 .refs { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-soft); }
 @media (pointer: fine) {
@@ -600,7 +610,12 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
 /* ---------- popover, note editor ---------- */
 .pop { position: fixed; z-index: 60; width: 236px; padding: 10px; display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; box-shadow: 0 12px 30px var(--shadow); }
 .pop h4 { margin: 0; font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); }
-.note-ed { position: absolute; z-index: 22; min-width: 150px; min-height: 30px; padding: 4px 7px; border: 1.5px solid var(--select); border-radius: 5px; background: var(--field); color: var(--ink); font: 500 14px/1.3 var(--font-ui); resize: none; overflow: hidden; box-shadow: 0 8px 20px var(--shadow); outline: none; }
+.note-ed { position: absolute; z-index: 22; min-width: 150px; min-height: 30px; padding: 4px 7px; border: 1.5px solid var(--select); border-radius: 5px; background: var(--field); color: var(--ink); font: 500 14px/1.3 var(--font-ui); width: max-content; overflow: auto; box-shadow: 0 8px 20px var(--shadow); outline: none; }
+.note-bar { position: absolute; z-index: 22; display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--rule); border-radius: 7px; background: var(--panel); box-shadow: 0 8px 20px var(--shadow); }
+.note-bar .select { width: 92px; }
+.rich { white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.rich:empty::before { content: attr(data-empty); color: var(--ink-soft); }
+::highlight(crq-text) { background-color: var(--active-bg); }
 
 /* ---------- equations dialog ---------- */
 .eq-sec + .eq-sec { margin-top: 18px; }
@@ -871,7 +886,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     </div>
     <section class="stage" id="stage">
       <canvas id="cv" tabindex="0" aria-label="Sketch canvas"></canvas>
-      <textarea id="noteEd" class="note-ed" rows="1" spellcheck="true" aria-label="Note text" hidden></textarea>
+      <div id="noteEd" class="note-ed rich" role="textbox" aria-multiline="true" spellcheck="true" aria-label="Note text" hidden></div>
+      <div id="noteBar" class="note-bar" role="toolbar" aria-label="Format of the text" hidden></div>
       <div class="modify" id="modify" hidden>
         <div class="modify-head"><span id="modTitle">Modify</span><span class="unit" id="modUnit">mm</span></div>
         <div class="modify-row">
@@ -1657,9 +1673,42 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     return r.on || Object.keys(r).length > 1 ? r : null;
   }
   const ARROW_KEYS = ['start', 'end', 'both'];
+  /* The look of a whole text: bold, italic, underline and font (without one,
+     that of the app). */
+  const TEXT_FONTS = ['sans', 'serif', 'mono'], TEXT_FLAGS = ['bold', 'italic', 'underline'];
+  function cleanLook(o) {
+    const r = {};
+    for (const k of TEXT_FLAGS) if (o[k]) r[k] = true;
+    if (TEXT_FONTS.includes(o.font)) r.font = o.font;
+    return r;
+  }
+  /* The parts of a text that have a look of their own, or null: [{ t, bold,
+     italic, underline, font, k, color }]. Their t make up o.text, or they are
+     dropped. A part has only what differs from the whole text: bold can be
+     false, font 'ui' is that of the app, and k multiplies the size. */
+  function cleanRuns(o) {
+    if (!Array.isArray(o.runs)) return null;
+    const out = [];
+    let left = o.text.length, all = '', last = '';
+    for (const r of o.runs) {
+      if (!r || typeof r.t !== 'string') return null;
+      const t = r.t.slice(0, left), q = {};
+      if (!t) continue;
+      left -= t.length; all += t;
+      for (const k of TEXT_FLAGS) if (r[k] !== undefined && !!r[k] !== !!o[k]) q[k] = !!r[k];
+      if ((r.font === 'ui' || TEXT_FONTS.includes(r.font)) && r.font !== (o.font || 'ui')) q.font = r.font;
+      if (posMm(r.k) && Math.abs(r.k - 1) > 1e-6) q.k = clamp(+r.k, 0.05, 20);
+      if (cleanColor(r.color)) q.color = r.color;
+      const look = JSON.stringify(q);
+      if (out.length && look === last) out[out.length - 1].t += t; else out.push(Object.assign({ t }, q));
+      last = look;
+    }
+    return all === o.text && out.some((q) => Object.keys(q).length > 1) ? out : null;
+  }
+  const VALIGN_KEYS = ['top', 'bottom'];
   /* The label of a closed shape, kept in the style of one of its edges: its
-     text, size (mm; or size in px until the web app opens it), color, align
-     and bold. */
+     text, size (mm; or size in px until the web app opens it), color, align,
+     valign, look and parts with their own look (runs). */
   function cleanLabel(v) {
     const o = typeof v === 'string' ? { text: v } : v;
     if (!o || typeof o !== 'object' || typeof o.text !== 'string' || !o.text.trim()) return null;
@@ -1667,7 +1716,10 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     if (posMm(o.mm)) r.mm = posMm(o.mm); else if (posMm(o.size)) r.size = clamp(+o.size, 1, 400);
     if (cleanColor(o.color)) r.color = o.color;
     if (o.align === 'left' || o.align === 'right') r.align = o.align;
-    if (o.bold) r.bold = true;
+    if (VALIGN_KEYS.includes(o.valign)) r.valign = o.valign;
+    Object.assign(r, cleanLook(o));
+    const runs = cleanRuns(Object.assign({}, r, { runs: o.runs }));
+    if (runs) r.runs = runs;
     return r;
   }
   function cleanStyle(s) {
@@ -1766,7 +1818,12 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     if (o.hidden) n.hidden = true;
     if (o.type === 'text' && +o.mm > 0 && Number.isFinite(+o.mm)) n.mm = +o.mm;
     if (o.type === 'text' && (o.align === 'center' || o.align === 'right')) n.align = o.align;
-    if (o.type === 'text' && o.bold) n.bold = true;
+    if (o.type === 'text') {
+      Object.assign(n, cleanLook(o));
+      const runs = cleanRuns(Object.assign({}, n, { runs: o.runs }));
+      if (runs) n.runs = runs;
+      if (posMm(o.wrap)) n.wrap = posMm(o.wrap); // width of its box in mm: longer lines wrap
+    }
     Object.assign(n, sizesMm(o));
     if (sk.groups.has(o.group | 0)) n.group = o.group | 0;
     if (o.tk | 0) n.tk = o.tk | 0;
@@ -4448,7 +4505,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     makeRect, makeCenterRect, make3ptRect, makeSlot, makePolygon, linkChain,
     curveOf, onArc, closestOnCurve, intersectCurves, curveParam, circumcenter,
     trimPlan, trimEntity, cornerAt, filletPreview, filletCorner, mirrorEntities,
-    offsetChains, closedRegions, endNodes, loopThrough, chainPts, cleanLabel, ARROW_KEYS, planOffset, applyOffset, offRaw,
+    offsetChains, closedRegions, endNodes, loopThrough, chainPts, cleanLabel, cleanLook, cleanRuns, TEXT_FONTS, VALIGN_KEYS, ARROW_KEYS, planOffset, applyOffset, offRaw,
     SHEET_SIZES, SHEET_FIELDS, defaultSheet, sheetPaper, sheetK, cleanSheet, cleanPicture, cleanTemplate,
     buildExample,
 
@@ -4738,6 +4795,7 @@ function atRealSize(R, draw) {
 }
 /* The contexts of the exports have no scale(): this one takes symbol pixels
    and hands them over z times larger. */
+const scaledFont = (font, z) => String(font).replace(/(\d+(?:\.\d+)?)px/, (m, q) => +(q * z).toFixed(4) + 'px');
 function scaledCtx(ctx, z) {
   if (Math.abs(z - 1) < 1e-9) return ctx;
   const XY = { moveTo: 2, lineTo: 2, quadraticCurveTo: 4, rect: 4, fillRect: 4, strokeRect: 4, arc: 3 };
@@ -4750,11 +4808,12 @@ function scaledCtx(ctx, z) {
       if (k === 'setLineDash') return (d) => t.setLineDash(d.map((x) => x * z));
       if (k === 'fillText') return (s, x, y, max) => (max === undefined ? t.fillText(s, x * z, y * z) : t.fillText(s, x * z, y * z, max * z));
       if (k === 'fillTextRot') return (s, x, y, a) => t.fillTextRot(s, x * z, y * z, a);
+      if (k === 'fillRow') return (parts, x, y, align, max) => t.fillRow(parts.map((q) => Object.assign({}, q, { font: scaledFont(q.font, z), size: q.size * z, em: q.em * z, up: q.up * z })), x * z, y * z, align, max === undefined ? max : max * z);
       const n = XY[k] || 0;
       return (...a) => v.apply(t, a.map((x, i) => (i < n ? x * z : x)));
     },
     set(t, k, v) {
-      t[k] = k === 'lineWidth' ? v * z : k === 'font' ? String(v).replace(/(\d+(?:\.\d+)?)px/, (m, q) => +(q * z).toFixed(4) + 'px') : v;
+      t[k] = k === 'lineWidth' ? v * z : k === 'font' ? scaledFont(v, z) : v;
       return true;
     },
   });
@@ -5132,35 +5191,39 @@ function arrowHeads(R, e, w) {
    font, so it breaks the same way at any zoom and in every export. */
 const LABEL_LH = 1.2;
 const wordEm = new Map();
-function emOf(text, bold) {
-  const k = (bold ? 'b' : 'r') + text;
+/* Width of a text in a look, per unit of size. */
+function emOf(text, st) {
+  const k = (st.italic ? 'i' : '') + (st.bold ? 'b' : 'r') + (FONT_STACKS[st.font] ? st.font : '') + '|' + text;
   if (!wordEm.has(k)) {
     if (wordEm.size > 5000) wordEm.clear();
+    needFont(st);
     const m = textMeasurer();
-    m.font = (bold ? 600 : 500) + ' 100px ' + FONT_UI;
+    m.font = cssFont(st, 100);
     wordEm.set(k, m.measureText(text).width / 100);
   }
   return wordEm.get(k);
 }
-/* Breaks text into rows inside a polygon (mm, y up): rows of { t, x, y, w },
-   y at the top of the row, x where align puts it. */
+/* Breaks the text of a label into rows inside a polygon (mm, y up): rows of
+   { t, x, y, w }, y at the top of the row, x where align puts it; with p, k
+   instead of t alone when its parts have their own look (see layStyled). */
 const labelFits = new Map(); // kept while neither the shape nor the text changes
-function fitLabel(poly, text, size, align, bold) {
-  let k = size + '|' + (align || '') + (bold ? '|b|' : '|') + text;
+function fitLabel(poly, l, size) {
+  let k = JSON.stringify([size, l.align, l.valign, l.text, l.runs, l.bold, l.italic, l.underline, l.font]);
   for (const p of poly) k += '|' + p.x + ',' + p.y;
   if (!labelFits.has(k)) {
     if (labelFits.size > 2000) labelFits.clear();
-    labelFits.set(k, layLabel(poly, text, size, align, bold));
+    labelFits.set(k, (l.valign || styledText(l) ? layStyled : layLabel)(poly, l, size));
   }
   return labelFits.get(k);
 }
-function layLabel(poly, text, size, align, bold) {
+/* The middle of a polygon, its height, and half the width there is around
+   the middle at a height. Null when it has no area. */
+function shapeRoom(poly) {
   let A = 0, cx = 0, cy = 0;
   const O = poly[0];
   poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length], k = (p.x - O.x) * (q.y - O.y) - (q.x - O.x) * (p.y - O.y); A += k; cx += (p.x + q.x - 2 * O.x) * k; cy += (p.y + q.y - 2 * O.y) * k; });
   if (!(Math.abs(A) > 1e-12)) return null;
   cx = O.x + cx / (3 * A); cy = O.y + cy / (3 * A);
-  // Half the width around the middle at a height.
   const half = (y) => {
     let l = -Infinity, r = Infinity, inside = false;
     poly.forEach((p, i) => {
@@ -5171,7 +5234,14 @@ function layLabel(poly, text, size, align, bold) {
     });
     return inside && l > -Infinity ? Math.min(cx - l, r - cx) : 0;
   };
-  const paras = scriptText(text).split('\n').map((s) => s.split(/\s+/).filter(Boolean)), gap = emOf(' ', bold);
+  const ys = poly.map((p) => p.y);
+  return { cx, cy, half, y0: Math.min(...ys), y1: Math.max(...ys) };
+}
+function layLabel(poly, l, size) {
+  const shape = shapeRoom(poly), align = l.align;
+  if (!shape) return null;
+  const { cx, cy, half } = shape;
+  const paras = scriptText(l.text).split('\n').map((s) => s.split(/\s+/).filter(Boolean)), gap = emOf(' ', l);
   const attempt = (sz) => {
     const lh = LABEL_LH * sz;
     for (let n = Math.max(1, paras.length); n < 200; n++) {
@@ -5185,7 +5255,7 @@ function layLabel(poly, text, size, align, bold) {
         let line = [], w = 0;
         const put = () => { rows.push({ t: line.join(' '), i, w: w * sz }); i++; line = []; w = 0; };
         for (const word of words) {
-          const ew = emOf(word, bold);
+          const ew = emOf(word, l);
           if (line.length && (w + gap + ew) * sz > room[i]) put();
           while (!line.length && i < n && ew * sz > room[i]) i++;
           if (i >= n) { ok = false; break; }
@@ -5206,6 +5276,73 @@ function layLabel(poly, text, size, align, bold) {
   const sz = size * 0.2, lh = LABEL_LH * sz;
   return { size: sz, rows: paras.map((ws, i) => ({ t: ws.join(' '), w: 0, x: cx, y: cy + paras.length * lh / 2 - i * lh })) };
 }
+/* The same for a label whose parts have their own look, or that is held at the
+   top or the bottom of the shape. Rows are as high as their largest letters,
+   and each goes down until the shape is wide enough for its first word. */
+function layStyled(poly, l, size) {
+  const shape = shapeRoom(poly), align = l.align;
+  if (!shape) return null;
+  const { cx, cy, half, y0, y1 } = shape, paras = [[]];
+  let word = null, gap = null;
+  for (const c of styledChars(l)) {
+    const words = paras[paras.length - 1];
+    if (c.c === '\n') { words.k = words.k || c.st.k; paras.push([]); word = gap = null; } else if (/\s/.test(c.c)) { if (word) gap = Object.assign({}, c, { c: ' ' }); word = null; } else {
+      if (!word) { word = { cs: [], gap, gw: gap ? charsEm([gap]) : 0 }; words.push(word); gap = null; }
+      word.cs.push(c);
+    }
+  }
+  for (const words of paras) {
+    for (const w of words) { w.w = charsEm(w.cs); w.k = Math.max(...w.cs.map((c) => c.st.k)); }
+    words.k = words.length ? Math.max(...words.map((w) => w.k)) : words.k || 1;
+  }
+  const row = (words, y, room, w, k) => { const cs = words.flatMap((q, i) => (i && q.gap ? [q.gap, ...q.cs] : q.cs)), p = piecesOf(cs); return { p, t: plainOf(p), w, k, y, room }; };
+  // From top down to bottom, no wider than cap; null if it does not fit.
+  const flow = (sz, top, bottom, cap) => {
+    const rows = [], lh = LABEL_LH * sz, low = bottom - 1e-9 * size;
+    const room = (y, k) => Math.min(cap, 2 * Math.min(half(y - lh * k * 0.08), half(y - lh * k * 0.92), half(y - lh * k / 2)) - 0.6 * sz);
+    let y = top;
+    for (const words of paras) {
+      if (!words.length) { y -= lh * words.k; continue; }
+      let line = [], w = 0, k = 0;
+      const put = () => { rows.push(row(line, y, room(y, k), w * sz, k)); y -= lh * k; line = []; };
+      for (const q of words) {
+        if (line.length) {
+          const w2 = w + q.gw + q.w, k2 = Math.max(k, q.k);
+          if (w2 * sz <= room(y, k2)) { line.push(q); w = w2; k = k2; continue; }
+          put();
+        }
+        while (q.w * sz > room(y, q.k)) { y -= lh / 4; if (y - lh * q.k < low) return null; }
+        line = [q]; w = q.w; k = q.k;
+      }
+      put();
+    }
+    return y < low ? null : rows;
+  };
+  const least = paras.reduce((h, words) => h + words.k, 0) * LABEL_LH;
+  const place = (sz, cap) => {
+    const pad = 0.3 * sz, step = LABEL_LH * sz / 4;
+    if (l.valign === 'top') return flow(sz, y1 - pad, y0 + pad, cap);
+    for (let h = least * sz; h <= y1 - y0; h += step) {
+      const rows = l.valign === 'bottom' ? flow(sz, y0 + pad + h, y0 + pad, cap) : flow(sz, cy + h / 2, cy - h / 2, cap);
+      if (rows) return rows;
+    }
+    return null;
+  };
+  for (let m = 1; m > 0.2; m *= 0.93) {
+    const sz = size * m;
+    let cap = Infinity, rows = place(sz, cap);
+    // Aligned on a side: every row has the room of the narrowest one.
+    for (let i = 0; rows && rows.length && align && i < 20; i++) {
+      const narrow = Math.min(...rows.map((r) => r.room));
+      if (narrow >= cap - 1e-9 * size) break;
+      cap = narrow; rows = place(sz, cap);
+    }
+    if (rows) return { size: sz, rows: rows.map((r) => Object.assign(r, { x: cx + (align === 'left' ? -cap / 2 : align === 'right' ? cap / 2 : 0) })) };
+  }
+  const sz = size * 0.2;
+  let y = cy + least * sz / 2;
+  return { size: sz, rows: paras.filter((words) => { words.y = y; y -= LABEL_LH * sz * words.k; return words.length; }).map((words) => Object.assign(row(words, words.y, 0, 0, words.k), { x: cx })) };
+}
 const outlineNet = (sk) => K.endNodes(sk, [...sk.ents.values()].filter((e) => (e.type === 'line' || e.type === 'arc') && !e.construction && sk.entVisible(e.id)));
 /* The outline (mm) of the shape that holds the label of e, or null. */
 function labelShape(sk, e, net) {
@@ -5224,7 +5361,7 @@ function labelLayouts(s) {
     if (e.type !== 'circle' && !net) net = outlineNet(sk);
     const poly = labelShape(sk, e, net);
     if (!poly) continue;
-    const f = fitLabel(poly, l.text, l.mm || (l.size || 14) * symPx('text') / SYMBOL.text / s, l.align, l.bold);
+    const f = fitLabel(poly, l, l.mm || (l.size || 14) * symPx('text') / SYMBOL.text / s);
     if (f) out.push({ size: f.size, rows: f.rows, e, label: l });
   }
   return out;
@@ -5235,12 +5372,13 @@ function drawLabels(R) {
     const px = size * R.s;
     if (!R.exp && px * (R.z || 1) < 0.8) continue;
     ctx.save();
-    ctx.font = (label.bold ? 600 : 500) + ' ' + px.toFixed(3) + 'px ' + FONT_UI;
+    ctx.font = cssFont(label, px.toFixed(3));
     ctx.textAlign = label.align || 'center'; ctx.textBaseline = 'top';
     ctx.textRendering = 'geometricPrecision'; ctx.exactSize = true;
     ctx.fillStyle = labelColor(R, e, label);
     for (const r of rows) {
       const [x, y] = R.toS(r.x, r.y), yy = y + (LABEL_LH - 1) / 2 * px, w = r.w * R.s;
+      if (r.p) { writeRow(R, r.p, px, x, y + ((LABEL_LH - 1) / 2 + emTop(ctx)) * r.k * px, label.align || 'center', w, ctx.fillStyle); continue; }
       if (w > 0 && ctx.measureText(r.t).width > w * 1.01) ctx.fillText(r.t, x, yy, w); else ctx.fillText(r.t, x, yy);
     }
     ctx.exactSize = false;
@@ -7899,7 +8037,8 @@ const DRAW_TOOLS = ['line', 'arrow', 'rect', 'circle', 'arc', 'slot', 'polygon',
 let pmAbout = { doc: null, key: '' };
 function renderPM() {
   if (!app.sk || !app.an) return;
-  const body = $('pmBody');
+  const body = $('pmBody'), held = pmText && pmText.hold();
+  pmText = null;
   app.pmFields = [];
   app.pmEntity = null;
   const frag = [];
@@ -7914,6 +8053,7 @@ function renderPM() {
   pmAbout = { doc: app.doc, key };
   body.replaceChildren(...frag);
   body.scrollTop = top;
+  if (held && pmText && pmText.key === held.key) pmText.restore(held);
 }
 function pmTool(out) {
   const name = app.tool;
@@ -7999,6 +8139,7 @@ function pmSketch(out) {
     tip('Grid.', kbd('G'), ' snaps to the grid. ', kbd('N'), ' and ', kbd('Shift+N'), ' change its step; hold the snap button for the list.'),
     tip('Annotate.', 'Text adds a note. Hold the button next to it for forces, torques, supports, springs and more. They all stay attached to the geometry.'),
     tip('Place a text.', 'Its four corners and its middle are points: drag one onto the geometry, or use them in relations and dimensions.'),
+    tip('Format a text.', 'Select some of its letters, here or while you type, then set their font, size, color, bold or italic. With none selected it applies to the whole text.'),
     tip('Move.', 'Drag anything blue. Black geometry is fully defined. With several items selected, dragging one moves them all.'),
     tip('Copy.', kbd('Ctrl+C'), ' copies the selection with its relations and dimensions; ', kbd('Ctrl+V'), ' pastes it and ', kbd('Ctrl+D'), ' duplicates it. The copy follows the mouse until you click; ', kbd('Esc'), ' cancels it.'),
     tip('Turn.', kbd('R'), ' turns the selection 90°, or a copy while you place it. With nothing selected, ', kbd('R'), ' draws a rectangle.'),
@@ -8362,6 +8503,11 @@ function alignPreview(kind) {
   s.append(svgEl('path', { d: [14, 8, 11].map((w, i) => 'M' + x(w) + ' ' + (3 + 4 * i) + 'h' + w).join(''), stroke: 'currentColor', 'stroke-width': '1.6' }));
   return s;
 }
+function valignPreview(kind) {
+  const s = svgEl('svg', { viewBox: '0 0 16 14', 'aria-hidden': 'true' }), y = { top: 3.5, middle: 5.5, bottom: 7.5 }[kind];
+  s.append(svgEl('path', { d: 'M1 .8h14M1 13.2h14', stroke: 'currentColor', 'stroke-width': '1', opacity: '.55' }), svgEl('path', { d: 'M4 ' + y + 'h8M4 ' + (y + 3) + 'h8', stroke: 'currentColor', 'stroke-width': '1.6' }));
+  return s;
+}
 function pmStyle(out, items) {
   if (!items.length) return;
   const curves = items.filter((e) => e.type !== 'point'), pts = items.filter((e) => e.type === 'point');
@@ -8435,22 +8581,19 @@ function pmLabelOf(out, curves) {
   if (!ch && !l) return;
   if (ch && !curves.every((e) => ch.items.some((it) => it.e === e))) return;
   const set = (patch) => {
-    const label = K.cleanLabel(Object.assign({ mm: newTextMM() }, l, patch));
+    const label = K.cleanLabel(Object.assign({ mm: newTextMM() }, holder.style && holder.style.label, patch));
     applyStyle([holder], { label });
   };
-  const ta = el('textarea', { class: 'field-text', id: 'pmShapeLabel', rows: '1', placeholder: 'Text inside the shape', 'aria-label': 'Label of the shape', title: 'Written inside the closed shape, wrapped and centered. It gets smaller if it does not fit.' });
-  ta.value = l ? l.text : '';
-  ta.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ta.blur(); } });
-  ta.addEventListener('change', () => { if (ta.value !== (l ? l.text : '')) set({ text: ta.value }); });
-  const kids = [ta];
+  const f = textField({
+    id: 'pmShapeLabel', key: 'l' + holder.id, value: l || { text: '', mm: newTextMM() }, mode: 'auto', label: 'Label of the shape', empty: 'Text inside the shape',
+    title: 'Written inside the closed shape, wrapped to fit. It gets smaller if it does not fit. ' + TEXT_HINT, onCommit: set,
+  });
+  const kids = [f.node];
   if (!ch) kids.push(el('p', { class: 'note-line', text: 'Not shown: this line is no longer part of a closed shape.' }));
   if (l) {
-    const ga = el('div', { class: 'optgrid three', id: 'segLabelAlign', role: 'group', 'aria-label': 'Alignment' });
-    for (const [v, lab] of ALIGNS) ga.append(optBtn(alignPreview(v), (l.align || 'center') === v, lab, () => set({ align: v })));
-    const bold = optBtn(el('b', { text: 'B' }), !!l.bold, 'Bold', () => set({ bold: !l.bold }));
-    bold.id = 'pmLabelBold';
-    kids.push(fmtRow(colorBtn(l.color || null, 'Text color', 'auto', (v) => set({ color: v || undefined })), bold, ga,
-      bare(numField('pmLabelSize', 'Text size', l.mm, 'mm', false, (v) => { if (v > 0) set({ mm: v }); else { toast('Use a value above zero.', 'err'); renderPM(); } }))));
+    const pick = (id, name, list, icon, now, key) => el('div', { class: 'optgrid trio', id, role: 'group', 'aria-label': name }, list.map(([v, lab]) => optBtn(icon(v), now === v, lab, () => set({ [key]: v }))));
+    kids.push(fmtRow(f.bar.font, f.bar.size, pick('segLabelValign', 'Vertical alignment', VALIGNS, valignPreview, l.valign || 'middle', 'valign')),
+      fmtRow(...f.bar.buttons, pick('segLabelAlign', 'Alignment', ALIGNS, alignPreview, l.align || 'center', 'align')));
   }
   out.push(sec('Label', ...kids));
 }
@@ -8910,7 +9053,9 @@ class SvgCtx {
   strokeRect(x, y, w, h) { this.beginPath(); this.rect(x, y, w, h); this.stroke(); }
   fontSize() { const m = /(\d+(?:\.\d+)?)px/.exec(this.st.font); return m ? +m[1] : 12; }
   fontFamily() { const m = /\d(?:\.\d+)?px\s+(.+)$/.exec(this.st.font); return m ? m[1] : 'monospace'; }
-  fontWeight() { const m = /^\s*(\d{3}|bold)\s/.exec(this.st.font); return m ? m[1] : '400'; }
+  fontWeight() { const m = /^\s*(?:italic\s+)?(\d{3}|bold)\s/.exec(this.st.font); return m ? m[1] : '400'; }
+  fontLook() { return '" font-weight="' + this.fontWeight() + (/^\s*italic\s/.test(this.st.font) ? '" font-style="italic' : ''); }
+  get emTop() { return 0.8; }
   measureText(t) {
     if (this.measurer) { this.measurer.font = this.st.font; return this.measurer.measureText(t); }
     return { width: String(t).length * this.fontSize() * (/mono/i.test(this.fontFamily()) ? 0.6 : 0.5) };
@@ -8920,7 +9065,7 @@ class SvgCtx {
      replacement, which is wider (this.spare). */
   _text(t, x, y, a, max) {
     const s = this.st, fs = this.fontSize(), own = this.measureText(t).width;
-    const w = Math.min(max === undefined ? Infinity : max, this.spare ? Math.max(own, this.spare(t, fs, +this.fontWeight() >= 600 || this.fontWeight() === 'bold')) : own);
+    const w = Math.min(max === undefined ? Infinity : max, this.spare ? Math.max(own, this.spare(t, fs, faceOf(this.st.font))) : own);
     const l = s.textAlign === 'center' ? -w / 2 : s.textAlign === 'right' || s.textAlign === 'end' ? -w : 0;
     const base = s.textBaseline === 'middle' ? fs * 0.35 : s.textBaseline === 'top' ? fs * 0.8 : 0, c = Math.cos(a), n = Math.sin(a);
     for (const u of [l, l + w]) for (const v of [base - fs, base + fs * 0.3]) this._pt(x + u * c - v * n, y + u * n + v * c);
@@ -8930,9 +9075,27 @@ class SvgCtx {
     const s = this.st, fs = this.fontSize();
     const anchor = s.textAlign === 'center' ? 'middle' : s.textAlign === 'right' || s.textAlign === 'end' ? 'end' : 'start';
     const dy = s.textBaseline === 'middle' ? fs * 0.35 : s.textBaseline === 'top' ? fs * 0.8 : 0;
-    this.parts.push('<text x="' + nf(x) + '" y="' + nf(y + dy) + '" font-family="' + esc(this.fontFamily()) + '" font-size="' + nf(fs) + '" font-weight="' + this.fontWeight() + '" text-anchor="' + anchor + '" fill="' + s.fillStyle + '">' + esc(t) + '</text>');
+    this.parts.push('<text x="' + nf(x) + '" y="' + nf(y + dy) + '" font-family="' + esc(this.fontFamily()) + '" font-size="' + nf(fs) + this.fontLook() + '" text-anchor="' + anchor + '" fill="' + s.fillStyle + '">' + esc(t) + '</text>');
     // Without a width to keep to, this context writes the text as it is.
     this._text(t, x, y, a, this.exact ? max : undefined);
+  }
+  /* One line of parts in different looks (rowParts), which stands at y. */
+  fillRow(parts, x, y, align, max) {
+    const keep = this.st.font, anchor = align === 'center' ? 'middle' : align === 'right' ? 'end' : 'start';
+    let own = 0, wide = 0, up = 0, top = 0, low = 0, out = '';
+    for (const q of parts) {
+      const t = q.t.replace(/⌀/g, 'Ø');
+      this.st.font = q.font;
+      own += this.measureText(t).width;
+      if (this.spare) wide += this.spare(t, q.size, faceOf(q.font));
+      top = Math.max(top, q.size + q.up); low = Math.max(low, 0.3 * q.size - q.up);
+      out += '<tspan' + (q.up !== up ? ' dy="' + nf(up - q.up) + '"' : '') + ' font-family="' + esc(this.fontFamily()) + '" font-size="' + nf(q.size) + this.fontLook() + '" fill="' + q.color + '"' + (q.underline ? ' text-decoration="underline"' : '') + '>' + esc(t) + '</tspan>';
+      up = q.up;
+    }
+    this.st.font = keep;
+    this.parts.push('<text x="' + nf(x) + '" y="' + nf(y) + '" text-anchor="' + anchor + '" xml:space="preserve">' + out + '</text>');
+    const w = Math.min(this.exact && max !== undefined ? max : Infinity, Math.max(own, wide)), l = align === 'center' ? -w / 2 : align === 'right' ? -w : 0;
+    this._pt(x + l, y - top); this._pt(x + l + w, y + low);
   }
 }
 function exportView(scale) {
@@ -9070,7 +9233,7 @@ function buildDXF() {
     const heads = arrowHeads(R, e, entLook(R, e).width);
     if (heads) for (const P of heads.pts) solid(props(e), W(P[0], P[1]), W(P[2], P[3]), W(P[4], P[5]));
   }
-  for (const { e, label, size, rows } of labelLayouts(s)) for (const r of rows) text(props(e).slice(0, 2), [r.x, r.y - size * (0.8 + (LABEL_LH - 1) / 2)], size * 0.72, label.align || 'center', r.t);
+  for (const { e, label, size, rows } of labelLayouts(s)) for (const r of rows) text(props(e).slice(0, 2), [r.x, r.y - size * (r.k || 1) * (0.8 + (LABEL_LH - 1) / 2)], size * (r.k || 1) * 0.72, label.align || 'center', r.t);
   for (const nt of sk.notes.values()) {
     if (!noteVisible(nt)) continue;
     const dl = noteDL(R, nt);
@@ -9100,7 +9263,8 @@ function buildDXF() {
         const c = W(it.x, it.y);
         E.push('0', 'CIRCLE', ...lay, '10', n(c[0]), '20', n(c[1]), '30', '0.0', '40', n(it.r / s));
       } else if (it.t === 'text') {
-        it.lines.forEach((ln, i) => {
+        if (it.rows) for (const r of it.rows) if (r.t.trim()) text(lay, W(alignX(it), it.y + r.y + r.size * 0.8), r.size * 0.72 / s, it.align, r.t);
+        if (it.lines) it.lines.forEach((ln, i) => {
           if (!ln.trim()) return;
           const p = W(alignX(it), it.y + i * it.lh + (it.lh - it.size) / 2 + it.size * 0.8);
           text(lay, p, it.size * 0.72 / s, it.align, ln);
@@ -9503,8 +9667,7 @@ function wireUI() {
   if (mq && mq.addEventListener) mq.addEventListener('change', repaint);
   new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => requestRender());
-  // Texts are measured again once their font is there.
-  if (document.fonts && document.fonts.load) Promise.all([500, 600].map((w) => document.fonts.load(w + ' 100px "Barlow Semi Condensed"'))).then(() => { wordEm.clear(); labelFits.clear(); if (app.sk && !app.placing && !app.gesture) { fitTexts(); refresh(); } }).catch(() => {});
+  if (document.fonts && document.fonts.load) Promise.all([500, 600].map((w) => document.fonts.load(w + ' 100px "Barlow Semi Condensed"'))).then(measureAgain).catch(() => {});
 }
 function openPanelOnNarrow(open, force) {
   if (!force && !window.matchMedia('(max-width: 760px)').matches) return;
@@ -9585,16 +9748,190 @@ function noteColor(R, n) {
 }
 function noteWidth(n) { return n.widthMm ? toPx(n.widthMm) : n.w || (app.sk.real && app.sk.real.line ? symPx('line') / SYMBOL.line : 1) * (n.type === 'text' ? 1.2 : n.type === 'support' || n.type === 'mass' || n.type === 'frame' ? 1.4 : 1.8); }
 
-/* F_1 -> F₁, m^2 -> m², x_{max} -> xₘₐₓ (only when every character exists). */
+/* F_1 -> F₁, m^2 -> m², x_{max} -> xₘₐₓ. Without braces, a word after "_" is a
+   subscript up to two letters or digits, and not in a name with several "_", so
+   that run_test and go_to_end stay as they are. "\\_" and "\\^" stand for the
+   characters themselves. */
 const SUB = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉', a: 'ₐ', e: 'ₑ', h: 'ₕ', i: 'ᵢ', j: 'ⱼ', k: 'ₖ', l: 'ₗ', m: 'ₘ', n: 'ₙ', o: 'ₒ', p: 'ₚ', r: 'ᵣ', s: 'ₛ', t: 'ₜ', u: 'ᵤ', v: 'ᵥ', x: 'ₓ', '+': '₊', '-': '₋', '=': '₌', '(': '₍', ')': '₎' };
 const SUP = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '+': '⁺', '-': '⁻', n: 'ⁿ', i: 'ⁱ' };
-function scriptText(s) {
-  const conv = (map, str) => ([...str].every((ch) => map[ch]) ? [...str].map((ch) => map[ch]).join('') : null);
-  return String(s == null ? '' : s)
-    .replace(/_\{([^}]*)\}/g, (m, g) => conv(SUB, g) || m)
-    .replace(/\^\{([^}]*)\}/g, (m, g) => conv(SUP, g) || m)
-    .replace(/_([0-9a-z]+)/g, (m, g) => conv(SUB, g) || m)
-    .replace(/\^([0-9+-]+)/g, (m, g) => conv(SUP, g) || m);
+const SCRIPT_RE = /\\([_^])|[_^]\{([^}\n]*)\}|_([\p{L}\p{N}]+)|\^([0-9+-]+)/gu;
+/* The characters to draw: { c, i, sh }, i its place in the text as typed. sh
+   is -1 or 1 for a subscript or a superscript between braces that has no
+   character of its own: it is drawn smaller, below or above the line. */
+function scriptChars(s) {
+  const src = String(s == null ? '' : s), out = [];
+  const put = (a, b, map, sh = 0) => { for (let i = a; i < b;) { const c = String.fromCodePoint(src.codePointAt(i)); out.push({ c: map ? map[c] : c, i, sh }); i += c.length; } };
+  let done = 0;
+  for (const m of src.matchAll(SCRIPT_RE)) {
+    const a = m.index, z = a + m[0].length, sub = src[a] === '_', map = sub ? SUB : SUP, exists = (t) => !!t && [...t].every((c) => map[c]);
+    put(done, a); done = z;
+    if (m[1]) put(a + 1, z);
+    else if (m[2] !== undefined) {
+      if (exists(m[2])) put(a + 2, z - 1, map); else if (m[2].trim()) put(a + 2, z - 1, null, sub ? -1 : 1); else put(a, z);
+    } else {
+      const name = m[3] && ([...m[3]].length > 2 || src[z] === '_' || /_[\p{L}\p{N}]*$/u.test(src.slice(0, a)));
+      const t = m[4] || (name ? '' : /^[0-9a-z]*/.exec(m[3])[0]), e = a + 1 + t.length;
+      if (exists(t)) { put(a + 1, e, map); put(e, z); } else put(a, z);
+    }
+  }
+  put(done, src.length);
+  return out;
+}
+/* The same in one string, for the places that take nothing else: braces stay
+   around what has no character of its own. */
+const scriptText = (s) => plainOf(scriptChars(s).map((q) => ({ t: q.c, sh: q.sh })));
+function plainOf(list) {
+  let out = '', sh = 0;
+  for (const q of list) {
+    if (q.sh !== sh) out += (sh ? '}' : '') + (q.sh ? (q.sh < 0 ? '_{' : '^{') : '');
+    sh = q.sh; out += q.t;
+  }
+  return out + (sh ? '}' : '');
+}
+
+/* ---------- styled texts ----------
+   A text note or a label has one look (bold, italic, underline, font, mm,
+   color), and parts of it can have their own: n.runs, see cleanRuns. A text in
+   one look is drawn line by line as a plain string; one with parts goes
+   through rows of pieces { t, st, sh, k }: the same look all along, k times
+   the size of the text. */
+const FONT_STACKS = { // not one of the renderer's other fonts: faceOf tells them apart
+  sans: 'Arial, "Liberation Sans", Helvetica, sans-serif',
+  serif: '"Times New Roman", Times, "Liberation Serif", serif',
+  mono: '"B612 Mono", "Courier New", Courier, "Liberation Mono", monospace',
+};
+const cssFont = (st, px) => (st.italic ? 'italic ' : '') + (st.bold ? 600 : 500) + ' ' + px + 'px ' + (FONT_STACKS[st.font] || FONT_UI);
+/* What a CSS font of the renderer is, for the exports that have their own. */
+function faceOf(font) {
+  const m = /^\s*(italic\s+)?(\d{3}|bold)?/.exec(font);
+  return { italic: !!m[1], bold: m[2] === 'bold' || +m[2] >= 600, fam: Object.keys(FONT_STACKS).find((k) => font.endsWith(FONT_STACKS[k])) || '' };
+}
+/* Asks for a web font the first time a text uses it. */
+const fontsAsked = new Set();
+function needFont(st) {
+  if (!st.italic && !FONT_STACKS[st.font]) return; // loaded with the page
+  const f = cssFont(st, 100);
+  if (fontsAsked.has(f) || !document.fonts || !document.fonts.load) return;
+  fontsAsked.add(f);
+  if (!document.fonts.check(f)) document.fonts.load(f).then(measureAgain).catch(() => {});
+}
+/* Texts are measured again once their font is there. */
+function measureAgain() {
+  wordEm.clear(); labelFits.clear(); rowFits.clear();
+  if (!app.sk) return;
+  if (app.placing || app.gesture) { setTimeout(measureAgain, 400); return; }
+  fitTexts(); refresh();
+}
+const styledText = (o) => !!(o.underline || FONT_STACKS[o.font] || (o.runs && o.runs.length) || (/[_^]\{/.test(o.text || '') && scriptChars(o.text).some((c) => c.sh)));
+const runsHold = (o) => !!o.runs && o.runs.map((r) => r.t).join('') === (o.text || '');
+/* The characters to draw with their look: { c, st, sh }. */
+function styledChars(o) {
+  const base = { bold: !!o.bold, italic: !!o.italic, underline: !!o.underline, font: o.font || 'ui', k: 1, color: null };
+  const looks = [];
+  if (runsHold(o)) for (const r of o.runs) { const st = Object.assign({}, base, r); delete st.t; for (let i = 0; i < r.t.length; i++) looks.push(st); }
+  return scriptChars(o.text).map(({ c, i, sh }) => ({ c, sh, st: looks[i] || base }));
+}
+function piecesOf(cs) {
+  const out = [];
+  let last = null;
+  for (const { c, st, sh } of cs) {
+    if (last && last.st === st && last.sh === sh) last.t += c;
+    else out.push(last = { t: c, st, sh, k: st.k * (sh ? 0.7 : 1) });
+  }
+  return out;
+}
+const charsEm = (cs) => piecesOf(cs).reduce((w, p) => w + emOf(p.t, p.st) * p.k, 0);
+/* Breaks a line at its spaces to a width, or inside a word that is wider. */
+function breakLine(cs, wrap) {
+  if (!wrap) return [cs];
+  const rows = [], fits = (a) => charsEm(a) <= wrap + 1e-6, blank = (c) => c.c === ' ' || c.c === '\t';
+  const put = (row) => { let n = row.length; while (n && blank(row[n - 1])) n--; rows.push(row.slice(0, n)); };
+  let row = [];
+  for (let i = 0; i < cs.length;) {
+    let j = i + 1;
+    while (j < cs.length && blank(cs[j]) === blank(cs[i])) j++;
+    let word = cs.slice(i, j);
+    i = j;
+    if (!blank(word[0])) {
+      if (row.length && !fits(row.concat(word))) { if (!row.every(blank)) put(row); row = []; }
+      while (word.length > 1 && !fits(word)) {
+        let n = word.length - 1;
+        while (n > 1 && !fits(word.slice(0, n))) n--;
+        put(word.slice(0, n));
+        word = word.slice(n);
+      }
+    }
+    row = row.concat(word);
+  }
+  put(row);
+  return rows;
+}
+/* The rows of a text: { p: its pieces, t, w, k }, in units of its size; k is
+   the largest size in the row. With wrap, no wider than that. */
+const rowFits = new Map();
+function textRows(o, wrap) {
+  const key = JSON.stringify([wrap || 0, o.text, o.runs, o.bold, o.italic, o.underline, o.font]);
+  if (!rowFits.has(key)) {
+    if (rowFits.size > 2000) rowFits.clear();
+    const rows = [], cs = styledChars(o);
+    for (let i = 0; i <= cs.length;) {
+      let j = i;
+      while (j < cs.length && cs[j].c !== '\n') j++;
+      const empty = (cs[j] || cs[i - 1] || { st: { k: 1 } }).st.k;
+      for (const r of breakLine(cs.slice(i, j), wrap)) {
+        const p = piecesOf(r);
+        rows.push({ p, t: plainOf(p), w: charsEm(r), k: r.length ? Math.max(...r.map((c) => c.st.k)) : empty });
+      }
+      i = j + 1;
+    }
+    rowFits.set(key, rows);
+  }
+  return rowFits.get(key);
+}
+/* From the top of the letters' square to the line they stand on: what
+   textBaseline 'top' amounts to on a canvas, and in the exports. */
+const emTop = (ctx) => ctx.emTop || 5 / 6;
+/* The parts of a row as a context writes them, px being the size of the text. */
+function rowParts(R, p, px, col, tint) {
+  return p.map((q) => {
+    const em = px * q.st.k, size = px * q.k;
+    return { t: q.t, font: cssFont(q.st, size.toFixed(3)), size, em, sh: q.sh, up: q.sh < 0 ? -0.18 * em : q.sh > 0 ? 0.36 * em : 0, underline: q.st.underline, color: (!tint && q.st.color && colorOf(q.st.color, R.exp ? false : DARK)) || col };
+  });
+}
+function partsWidth(ctx, parts) {
+  let w = 0;
+  for (const q of parts) { ctx.font = q.font; q.w = ctx.measureText(q.t).width; w += q.w; }
+  return w;
+}
+/* Writes a row on the line at y, condensed to the width max if it is wider.
+   tint: the color of a selection or of a preview, over that of the parts. */
+function writeRow(R, p, px, x, y, align, max, col, tint) {
+  const ctx = R.ctx, parts = rowParts(R, p, px, col, tint);
+  if (!parts.length) return;
+  // SVG and TikZ take the row whole: another font there must not spread or overlap its parts.
+  if (ctx.fillRow) { ctx.fillRow(parts, x, y, align, max || undefined); return; }
+  const own = partsWidth(ctx, parts), f = max > 0 && own > max * 1.01 ? max / own : 1;
+  ctx.save();
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  let at = x - (align === 'center' ? own * f / 2 : align === 'right' ? own * f : 0);
+  for (const q of parts) {
+    ctx.font = q.font; ctx.fillStyle = q.color;
+    if (f < 1) ctx.fillText(q.t, at, y - q.up, q.w * f); else ctx.fillText(q.t, at, y - q.up);
+    if (q.underline) ctx.fillRect(at, y - q.up + 0.1 * q.size, q.w * f, 0.06 * q.size);
+    at += q.w * f;
+  }
+  ctx.restore();
+}
+/* The display item of a text in rows; w: the room it has, if it is not its own. */
+function styledItem(R, rows, px, w) {
+  let y = 0, tw = 0;
+  const out = rows.map((r) => {
+    const size = r.k * px, h = TEXT_LH * size, q = { p: r.p, t: r.t, size, y: y + (h - size) / 2, w: partsWidth(R.ctx, rowParts(R, r.p, px)) };
+    y += h; tw = Math.max(tw, q.w);
+    return q;
+  });
+  if (w === undefined) w = tw;
+  return { t: 'text', rows: out, size: px, w, tw, h: y, x: 0, y: 0, fit: tw > w * 1.001 ? w / tw : 1 };
 }
 
 /* ---------- geometry helpers (screen space) ---------- */
@@ -9617,14 +9954,17 @@ function sectorPts(C, r, a0, a1) {
 }
 /* Where the lines of a text item start, end or have their middle. */
 const alignX = (it) => (it.align === 'center' ? it.x + it.w / 2 : it.align === 'right' ? it.x + it.w : it.x + (it.dx || 0));
-function textItem(R, str, size, weight) {
+/* o: a text note, or the text and look of a label; room: its width, to wrap it. */
+function textItem(R, o, size, room) {
+  const wrap = room ? Math.max(room / size, 0.1) : 0;
+  if (styledText(o)) { const it = styledItem(R, textRows(o, wrap), size, room || undefined); return Object.assign(it, { w: Math.ceil(it.w), pad: 2, bg: true }); }
   const ctx = R.ctx;
-  const font = (weight || 500) + ' ' + size + 'px ' + FONT_UI;
+  const font = cssFont(o, size);
   ctx.font = font;
-  const lines = scriptText(str).split('\n');
+  const lines = wrap ? textRows(o, wrap).map((r) => r.t) : scriptText(o.text).split('\n');
   const lh = Math.round(size * 1.25);
-  let w = 0;
-  for (const ln of lines) w = Math.max(w, ctx.measureText(ln).width);
+  let w = room || 0;
+  if (!room) for (const ln of lines) w = Math.max(w, ctx.measureText(ln).width);
   return { t: 'text', lines, font, size, lh, w: Math.ceil(w), h: lh * lines.length, x: 0, y: 0, pad: 2, bg: true };
 }
 /* ---------- text notes: a size in the drawing and five points ----------
@@ -9637,26 +9977,33 @@ const TEXT_PAD = 0.28, TEXT_LH = 1.25;
 /* How much closer (px) a point of a text must be to win over a point of the
    geometry when both are under the pointer. */
 const TEXT_YIELD = 3;
-const textLines = (n) => scriptText(n.text || ' ').split('\n');
+/* n.wrap: the width of its box in mm, chosen by the user (absent: as wide as
+   its lines). What is left inside, per unit of size: */
+const wrapOf = (n) => (n.wrap > 0 ? Math.max(n.wrap / n.mm - 2 * TEXT_PAD, 0.1) : 0);
+const textLines = (n) => (n.wrap > 0 ? textRows(n, wrapOf(n)).map((r) => r.t) : scriptText(n.text || ' ').split('\n'));
 /* Width of the longest line, per unit of size. */
-function textEm(ctx, lines, bold) {
-  ctx.font = (bold ? 600 : 500) + ' 100px ' + FONT_UI;
+function textEm(ctx, lines, look) {
+  needFont(look);
+  ctx.font = cssFont(look, 100);
   let w = 0;
   for (const ln of lines) w = Math.max(w, ctx.measureText(ln).width);
   return w / 100;
 }
 /* The box around a text, in mm, with the room a frame takes. */
 function textBox(n) {
-  const lines = textLines(n), pad = TEXT_PAD * n.mm;
-  return { w: textEm(textMeasurer(), lines, n.bold) * n.mm + 2 * pad, h: lines.length * TEXT_LH * n.mm + 2 * pad, pad };
+  const pad = TEXT_PAD * n.mm, rows = styledText(n) ? textRows(n, wrapOf(n)) : null, lines = rows || textLines(n);
+  const w = n.wrap > 0 ? n.wrap : (rows ? Math.max(...rows.map((r) => r.w)) : textEm(textMeasurer(), lines, n)) * n.mm + 2 * pad;
+  return { w, h: (rows ? rows.reduce((h, r) => h + r.k, 0) : lines.length) * TEXT_LH * n.mm + 2 * pad, pad };
 }
 /* The same text as a display item. Its place and width come from its box;
    where the font is another one (PDF, CLI), it is centred in it, or
    condensed (`fit`) by the contexts that can when it is wider. */
 function boxedText(R, n) {
-  const lines = textLines(n), px = n.mm * R.s, tw = textEm(R.ctx, lines, n.bold) * px, lh = TEXT_LH * px;
-  const w = n.box ? (n.box.w - 2 * n.box.pad) * R.s : tw;
-  return { t: 'text', mm: true, lines, align: n.align, font: (n.bold ? 600 : 500) + ' ' + px.toFixed(3) + 'px ' + FONT_UI, size: px, lh, w, h: lh * lines.length, x: 0, y: 0, pad: TEXT_PAD * px, dx: Math.max(0, (w - tw) / 2), fit: tw > w * 1.001 ? w / tw : 1 };
+  const px = n.mm * R.s, room = n.wrap > 0 ? wrapOf(n) * px : n.box ? (n.box.w - 2 * n.box.pad) * R.s : undefined;
+  const dx = (w, tw) => (n.wrap > 0 ? 0 : Math.max(0, (w - tw) / 2));
+  if (styledText(n)) { const it = styledItem(R, textRows(n, wrapOf(n)), px, room); return Object.assign(it, { mm: true, align: n.align, pad: TEXT_PAD * px, dx: dx(it.w, it.tw) }); }
+  const lines = textLines(n), tw = textEm(R.ctx, lines, n) * px, lh = TEXT_LH * px, w = room === undefined ? tw : room;
+  return { t: 'text', mm: true, lines, align: n.align, font: cssFont(n, px.toFixed(3)), size: px, lh, w, h: lh * lines.length, x: 0, y: 0, pad: TEXT_PAD * px, dx: dx(w, tw), fit: tw > w * 1.001 ? w / tw : 1 };
 }
 /* 1, 1.2, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8 and their multiples by ten. */
 function niceSize(v) {
@@ -9855,7 +10202,7 @@ function noteDL(R, n) {
       fill(headPts(hx, hy, dx, dy, hl, hh));
       ends.tail = [tx, ty]; ends.head = [hx, hy];
       if (n.text) {
-        const it = textItem(R, n.text, z.text, 600), sg = n.head ? -1 : 1;
+        const it = textItem(R, { text: n.text, bold: true }, z.text), sg = n.head ? -1 : 1;
         boxBeyond(it, n.head ? tx : hx, n.head ? ty : hy, dx * sg, dy * sg, 5);
         lab(it);
       }
@@ -9875,7 +10222,7 @@ function noteDL(R, n) {
       circ(C[0], C[1], 2.2, true);
       ends.head = [hx, hy];
       if (n.text) {
-        const it = textItem(R, n.text, z.text, 600), am = th - sg * sw / 2;
+        const it = textItem(R, { text: n.text, bold: true }, z.text), am = th - sg * sw / 2;
         boxBeyond(it, C[0] + r * Math.cos(am), C[1] - r * Math.sin(am), Math.cos(am), -Math.sin(am), 5);
         lab(it);
       }
@@ -9898,7 +10245,7 @@ function noteDL(R, n) {
       line(tails);
       ends.q0 = [tails[0], tails[1]]; ends.q1 = [tails[2 * k], tails[2 * k + 1]];
       if (n.text) {
-        const it = textItem(R, n.text, z.text, 600), qm = Math.max(n.q0, n.q1) * s;
+        const it = textItem(R, { text: n.text, bold: true }, z.text), qm = Math.max(n.q0, n.q1) * s;
         boxBeyond(it, A[0] + dx / 2 + nx * qm, A[1] + dy / 2 + ny * qm, nx, ny, 5);
         lab(it);
       }
@@ -9953,7 +10300,7 @@ function noteDL(R, n) {
       circ(A[0], A[1], 2.2, true);
       circ(B[0], B[1], 2.2, true);
       if (n.text) {
-        const it = textItem(R, n.text, z.text, 600);
+        const it = textItem(R, { text: n.text, bold: true }, z.text);
         const up = py < -1e-9 || (Math.abs(py) <= 1e-9 && px > 0) ? 1 : -1, m = at(L / 2, 0);
         boxBeyond(it, m[0] + px * up * Wd / 2, m[1] + py * up * Wd / 2, px * up, py * up, 5);
         lab(it);
@@ -9969,12 +10316,12 @@ function noteDL(R, n) {
         const hx = O[0] + dx * L, hy = O[1] + dy * L;
         line([O[0], O[1], hx - dx * hl * 0.9, hy - dy * hl * 0.9]);
         fill(headPts(hx, hy, dx, dy, hl, hh));
-        if (name) { const it = textItem(R, name, z.text, 600); boxBeyond(it, hx, hy, dx, dy, 3); it.bg = false; items.push(it); }
+        if (name) { const it = textItem(R, { text: name, bold: true }, z.text); boxBeyond(it, hx, hy, dx, dy, 3); it.bg = false; items.push(it); }
         if (i === 0) ends.x = [hx, hy];
       });
       circ(O[0], O[1], 2.6, true);
       if (n.text) {
-        const it = textItem(R, n.text, z.text, 600);
+        const it = textItem(R, { text: n.text, bold: true }, z.text);
         const dx = -(axes[0][0] + axes[1][0]), dy = -(axes[0][1] + axes[1][1]), dl = hyp(dx, dy) || 1;
         boxBeyond(it, O[0], O[1], dx / dl, dy / dl, 5);
         lab(it);
@@ -9988,13 +10335,13 @@ function noteDL(R, n) {
       circ(P[0], P[1], r, false, { bg: true });
       fill(sectorPts(P, r, Math.PI, Math.PI * 1.5));
       fill(sectorPts(P, r, 0, Math.PI / 2));
-      if (n.text) { const it = textItem(R, n.text, z.text, 600); boxBeyond(it, P[0] + r * 0.7, P[1] - r * 0.7, 0.7071, -0.7071, 4); lab(it); }
+      if (n.text) { const it = textItem(R, { text: n.text, bold: true }, z.text); boxBeyond(it, P[0] + r * 0.7, P[1] - r * 0.7, 0.7071, -0.7071, 4); lab(it); }
       break;
     }
     case 'text': {
       const A = aS(R, n.a);
       if (!A) return null;
-      const it = n.mm > 0 ? boxedText(R, n) : Object.assign(textItem(R, n.text || ' ', +((n.size || 14) * symPx('text') / SYMBOL.text).toFixed(3), n.bold ? 600 : 500), { pad: 4, align: n.align });
+      const it = n.mm > 0 ? boxedText(R, n) : Object.assign(textItem(R, n.text ? n : { text: ' ' }, +((n.size || 14) * symPx('text') / SYMBOL.text).toFixed(3), n.wrap > 0 ? Math.max(n.wrap * s - 8, 1) : 0), { pad: 4, align: n.align });
       it.x = A[0] + n.off.x * s; it.y = A[1] - n.off.y * s;
       it.frame = !!n.frame;
       if (n.leader) {
@@ -10017,7 +10364,8 @@ function noteDL(R, n) {
   return { items, label, ends, exact: n.widthMm ? w : 0 };
 }
 
-function drawDL(R, dl, col) {
+/* tint: col also covers the parts of a text that have their own color. */
+function drawDL(R, dl, col, tint) {
   const ctx = R.ctx;
   ctx.save();
   ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -10043,9 +10391,14 @@ function drawDL(R, dl, col) {
       const pad = it.pad || 2;
       if (it.frame) { ctx.lineWidth = hair(R, dl.exact || 1); ctx.setLineDash([]); ctx.strokeRect(it.x - pad, it.y - pad, it.w + 2 * pad, it.h + 2 * pad); }
       if (it.mm && it.size * (R.z || 1) < 0.8) continue; // too far away to be read
-      ctx.font = it.font; ctx.textAlign = it.align || 'left'; ctx.textBaseline = 'top';
       // Letters that scale smoothly on screen, and at their exact size in TikZ.
       if (it.mm) { ctx.textRendering = 'geometricPrecision'; ctx.exactSize = true; }
+      if (it.rows) {
+        for (const r of it.rows) writeRow(R, r.p, it.size, alignX(it), it.y + r.y + emTop(ctx) * r.size, it.align || 'left', it.fit < 1 ? r.w * it.fit : 0, col, tint);
+        ctx.exactSize = false;
+        continue;
+      }
+      ctx.font = it.font; ctx.textAlign = it.align || 'left'; ctx.textBaseline = 'top';
       it.lines.forEach((ln, i) => {
         const x = alignX(it), y = it.y + i * it.lh + (it.lh - it.size) / 2;
         if (it.fit < 1) ctx.fillText(ln, x, y, ctx.measureText(ln).width * it.fit); else ctx.fillText(ln, x, y);
@@ -10061,12 +10414,11 @@ function drawNotes(R) {
     if (!noteVisible(n)) continue;
     const dl = noteDL(R, n);
     if (!dl) continue;
-    let col = noteColor(R, n);
+    let col = noteColor(R, n), tint = false;
     if (!R.exp) {
-      if (isSelN(n.id)) col = R.pal.select;
-      else if (app.hover && app.hover.kind === 'n' && app.hover.id === n.id) col = R.pal.hover;
+      if (isSelN(n.id)) { col = R.pal.select; tint = true; } else if (app.hover && app.hover.kind === 'n' && app.hover.id === n.id) { col = R.pal.hover; tint = true; }
     }
-    drawDL(R, dl, col);
+    drawDL(R, dl, col, tint);
     if (R.record) app.noteBoxes.push({ id: n.id, dl: inScreen(R, dl) });
   }
 }
@@ -10301,7 +10653,7 @@ function dragNoteHandle(n, key, ev) {
 /* ---------- tools ---------- */
 function notePreview(R, fake) {
   const n = Object.assign({ layer: app.sk.activeLayer, color: null, w: null, text: '' }, fake);
-  atRealSize(R, (Q) => { const dl = noteDL(Q, n); if (dl) drawDL(Q, dl, Q.pal.hover); });
+  atRealSize(R, (Q) => { const dl = noteDL(Q, n); if (dl) drawDL(Q, dl, Q.pal.hover, true); });
 }
 /* New notes go on the active layer, which must be visible and unlocked. */
 function addNoteUI(type, props) {
@@ -10336,9 +10688,10 @@ const TextTool = clickEngine({
     else if (p0.snap) off = { x: 10 / app.V.s, y: 10 / app.V.s };
     const [sx, sy] = toS(A.x + off.x, A.y + off.y);
     const mm = newTextMM();
-    openTextEditor(sx - 7, sy - 5, '', editorPx(mm), (text) => {
-      if (!text.trim()) return;
-      addNoteUI('text', { a, off, leader, text, mm, frame: app.opts.textFrame });
+    openTextEditor(sx - 7, sy - 5, { text: '', mm }, true, (patch) => {
+      if (!patch.text.trim()) return;
+      app.doc.textMM = patch.mm;
+      addNoteUI('text', Object.assign({ a, off, leader, frame: app.opts.textFrame }, JSON.parse(JSON.stringify(patch))));
     });
   },
 });
@@ -10420,53 +10773,358 @@ Object.assign(TOOLS, {
   nspring: twoPointNote('nspring', 'spring'), ndamper: twoPointNote('ndamper', 'damper'), nframe: FrameTool, nmass: MassTool,
 });
 
+/* ---------- editing styled texts ----------
+   While it is edited, a text is a list of characters, each with its whole look
+   s ({ bold, italic, underline, font, mm, color }), and the look of the whole
+   (base). lookChars and fromChars go from the runs of a note or label to that
+   and back. A null color is that of the base. */
+const FONT_NAMES = [['ui', 'Barlow'], ['sans', 'Arial'], ['serif', 'Times'], ['mono', 'Mono']];
+const TEXT_HINT = 'Select letters to give them their own look; with none selected, it applies to the whole text. F_1 and m^2 make subscripts and superscripts; for a word, use braces: F_{max}. \\_ is a plain underscore.';
+const lookKey = (s) => [s.bold, s.italic, s.underline, s.font, s.mm, s.color].join();
+const plainLook = (base) => Object.assign({}, base, { color: null });
+const shownLook = (s, base) => (s.color ? s : Object.assign({}, s, { color: base.color }));
+function lookChars(o) {
+  const base = { bold: !!o.bold, italic: !!o.italic, underline: !!o.underline, font: o.font || 'ui', mm: o.mm, color: o.color || null }, chars = [];
+  for (const { t, k, ...own } of runsHold(o) ? o.runs : [{ t: o.text || '' }]) {
+    const s = Object.assign(plainLook(base), own, { mm: o.mm * (k || 1) });
+    for (const c of t.split('')) chars.push({ c, s });
+  }
+  return { chars, base };
+}
+function fromChars({ chars, base }) {
+  const b = Object.assign({}, base), runs = [];
+  // What all the letters share is the look of the whole text.
+  for (const k of ['bold', 'italic', 'underline', 'font', 'mm']) if (chars.length && chars.every(({ s }) => s[k] === chars[0].s[k])) b[k] = chars[0].s[k];
+  let last = '';
+  for (const { c, s } of chars) {
+    const r = {};
+    for (const k of ['bold', 'italic', 'underline', 'font']) if (s[k] !== b[k]) r[k] = s[k];
+    if (Math.abs(s.mm / b.mm - 1) > 1e-6) r.k = +(s.mm / b.mm).toPrecision(9);
+    if (s.color) r.color = s.color;
+    const key = JSON.stringify(r);
+    if (runs.length && key === last) runs[runs.length - 1].t += c; else runs.push(Object.assign({ t: c }, r));
+    last = key;
+  }
+  return {
+    text: chars.map((q) => q.c).join(''), runs: runs.some((r) => Object.keys(r).length > 1) ? runs : undefined, mm: b.mm, color: b.color || undefined,
+    bold: b.bold || undefined, italic: b.italic || undefined, underline: b.underline || undefined, font: b.font === 'ui' ? undefined : b.font,
+  };
+}
+/* Gives a look to the letters from a to b, or to the whole text. */
+function setLook(t, a, b, patch) {
+  const whole = a >= b || (a === 0 && b === t.chars.length);
+  if (whole) { a = 0; b = t.chars.length; Object.assign(t.base, patch); if ('color' in patch) patch = Object.assign({}, patch, { color: null }); }
+  for (let i = a; i < b; i++) t.chars[i] = { c: t.chars[i].c, s: Object.assign({}, t.chars[i].s, patch) };
+}
+/* Replaces the letters from a to b; the new ones look like their neighbours. */
+function putChars(t, a, b, text, look) {
+  const near = look || (a < b ? t.chars[a] : t.chars[a - 1] || t.chars[a] || { s: plainLook(t.base) }).s;
+  t.chars.splice(a, b - a, ...text.split('').map((c) => ({ c, s: near })));
+}
+/* A new text typed in a plain field: the letters it keeps keep their look. */
+function retext(o, text) {
+  const t = lookChars(o), old = o.text || '';
+  let a = 0, z = 0;
+  while (a < old.length && a < text.length && old[a] === text[a]) a++;
+  while (z < old.length - a && z < text.length - a && old[old.length - 1 - z] === text[text.length - 1 - z]) z++;
+  putChars(t, a, old.length - z, text.slice(a, text.length - z));
+  return fromChars(t);
+}
+/* UPPERCASE, then lowercase, then Each Word. Returns the new end. */
+function recase(t, a, b) {
+  const old = t.chars.slice(a, b).map((q) => q.c).join(''), up = old.toLocaleUpperCase(), low = old.toLocaleLowerCase();
+  const next = old === up && up !== low ? () => 0 : old === low ? (i) => (i === 0 || /[\s([{"'’\-/]/.test(old[i - 1]) ? 1 : 0) : () => 1;
+  const out = [];
+  for (let i = a; i < b; i++) for (const c of next(i - a) ? t.chars[i].c.toLocaleUpperCase() : t.chars[i].c.toLocaleLowerCase()) out.push({ c, s: t.chars[i].s });
+  t.chars.splice(a, b - a, ...out);
+  return a + out.length;
+}
+/* What several looks have in common: undefined where they differ. */
+function commonLook(list) {
+  const out = Object.assign({}, list[0]);
+  for (const k of Object.keys(out)) if (!list.every((s) => s[k] === out[k])) out[k] = undefined;
+  return out;
+}
+/* A length that may be empty: onSet gets mm, or 0. */
+function lenField(id, title, placeholder, onSet) {
+  const inp = el('input', { id, class: 'num', type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false', title, 'aria-label': title.split(':')[0], placeholder });
+  let shown = '';
+  const show = (mm) => { shown = mm > 0 ? fmt(mm / unitK(), 4) : ''; inp.value = shown; inp.classList.remove('bad'); };
+  const apply = () => {
+    if (inp.value === shown) return;
+    const v = inp.value.trim() ? entryToMM(inp.value, evalExpr(inp.value)) : 0;
+    if (inp.value.trim() && !(v > 0)) { inp.classList.add('bad'); return; }
+    shown = inp.value;
+    onSet(v);
+  };
+  inp.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); apply(); } else if (e.key === 'Escape') { inp.value = shown; inp.classList.remove('bad'); inp.blur(); }
+  });
+  inp.addEventListener('change', apply);
+  return { node: el('div', { class: 'lenf' }, inp, el('span', { class: 'unit', text: unitName() })), inp, show };
+}
+/* The controls of a text's look. t.look() gives the one to show, t.apply(patch)
+   changes it, t.recase() changes the case. mode: that of the automatic color. */
+function formatBar(id, mode, t) {
+  const press = (key) => () => t.apply({ [key]: !t.look()[key] });
+  const flag = (key, content, title) => { const b = optBtn(content, false, title, press(key)); b.id = id + title.split(' ')[0]; return b; };
+  const font = el('select', { class: 'select', id: id + 'Font', title: 'Font', 'aria-label': 'Font', onchange: () => { if (font.value) t.apply({ font: font.value }); } }, el('option', { value: '', text: 'Several', hidden: true }),
+    FONT_NAMES.map(([v, name]) => el('option', { value: v, text: name })));
+  font.addEventListener('keydown', (e) => e.stopPropagation());
+  const size = lenField(id + 'Size', 'Text size: ' + TEXT_SIZE_HINT, 'mixed', (mm) => { if (mm) t.apply({ mm }); else bar.sync(); });
+  const flags = { bold: flag('bold', el('b', { text: 'B' }), 'Bold (Ctrl+B)'), italic: flag('italic', el('i', { text: 'I' }), 'Italic (Ctrl+I)'), underline: flag('underline', el('u', { text: 'U' }), 'Underline (Ctrl+U)') };
+  const cased = optBtn(document.createTextNode('Aa'), false, 'Case: UPPERCASE, lowercase, Each Word', () => t.recase());
+  const color = el('span', { style: 'display:flex;flex:none' });
+  const bar = { font, size: size.node, buttons: [flags.bold, flags.italic, flags.underline, cased, color] };
+  // Pressing a button leaves the letters selected in the text.
+  for (const b of bar.buttons) b.addEventListener('mousedown', (e) => e.preventDefault());
+  let shown;
+  bar.sync = () => {
+    const s = t.look();
+    font.value = s.font || '';
+    if (document.activeElement !== size.inp) size.show(s.mm);
+    for (const k of Object.keys(flags)) flags[k].setAttribute('aria-pressed', String(!!s[k]));
+    if (shown && shown.v === s.color) return;
+    shown = { v: s.color };
+    color.replaceChildren(colorBtn(s.color, 'Text color', mode, (v) => t.apply({ color: v })));
+  };
+  bar.sync();
+  return bar;
+}
+/* Turns an empty element into the editor of a text. o: px(mm) gives the size of
+   letters on screen, onChange() runs after each change or move of the caret,
+   onKey(e) sees the keys first, plain leaves the look out, undo(again) goes on
+   (or redoes) when nothing is left to undo here. The browser edits the
+   words; what it changed is found from the caret and applied to the characters,
+   which are then shown again. */
+let editing = null; // the one that has the caret
+function textEditor(node, value, o) {
+  const ed = Object.assign(lookChars(value), { node, a: 0, b: 0, next: null, dirty: false });
+  let past = [], future = [], composing = false, typed = -1;
+  try { node.contentEditable = 'plaintext-only'; } catch (e) { node.contentEditable = 'true'; }
+  const words = () => ed.chars.map((q) => q.c).join('');
+  const css = (s) => 'font-weight:' + (s.bold ? 600 : 500) + (s.italic ? ';font-style:italic' : '') + (s.underline ? ';text-decoration:underline' : '') + ';font-family:' + (FONT_STACKS[s.font] || FONT_UI).replace(/"/g, "'") + ';font-size:' + o.px(s.mm, ed.base) + 'px' + (s.color || ed.base.color ? ';color:' + colorOf(s.color || ed.base.color, DARK) : '');
+  const caret = (i) => {
+    const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    let last = null;
+    while (w.nextNode()) { last = w.currentNode; if (i <= last.length) return [last, i]; i -= last.length; }
+    return last ? [last, last.length] : [node, 0];
+  };
+  const place = (n, off) => { const r = document.createRange(); r.selectNodeContents(node); r.setEnd(n, off); return r.toString().length; };
+  const mark = () => {
+    if (!window.Highlight || !CSS.highlights) return;
+    if (ed.a === ed.b || document.activeElement === node || !node.isConnected) { CSS.highlights.delete('crq-text'); return; }
+    const r = document.createRange();
+    r.setStart(...caret(ed.a)); r.setEnd(...caret(ed.b));
+    CSS.highlights.set('crq-text', new Highlight(r));
+  };
+  ed.show = () => {
+    const box = document.createElement('div');
+    let last = null, span = null;
+    for (const { c, s } of ed.chars) {
+      const k = lookKey(s);
+      if (k !== last) box.append(span = el('span', { style: css(s) }));
+      last = k; span.textContent += c;
+    }
+    if (ed.chars.length && ed.chars[ed.chars.length - 1].c === '\n') box.append(el('br')); // or the empty last line would not show
+    if (box.innerHTML !== node.innerHTML) node.replaceChildren(...box.childNodes);
+    if (document.activeElement === node) getSelection().setBaseAndExtent(...caret(ed.a), ...caret(ed.b)); else mark();
+  };
+  ed.select = (a, b) => { ed.a = clamp(a, 0, ed.chars.length); ed.b = clamp(b, ed.a, ed.chars.length); ed.next = null; ed.show(); };
+  ed.focus = () => { node.focus({ preventScroll: true }); getSelection().setBaseAndExtent(...caret(ed.a), ...caret(ed.b)); };
+  ed.readCaret = () => {
+    const s = getSelection();
+    if (composing || !s.rangeCount || !node.contains(s.anchorNode) || !node.contains(s.focusNode)) return;
+    const p = place(s.anchorNode, s.anchorOffset), q = place(s.focusNode, s.focusOffset), a = Math.min(p, q), b = Math.max(p, q);
+    if (a === ed.a && b === ed.b) return;
+    ed.a = a; ed.b = b; ed.next = null;
+    o.onChange();
+  };
+  const state = () => ({ chars: ed.chars.slice(), base: Object.assign({}, ed.base), a: ed.a, b: ed.b });
+  const remember = () => { past.push(state()); if (past.length > 200) past.shift(); future = []; };
+  const back = (from, to) => { const s = from.pop(); if (!s) { if (o.undo) o.undo(from === future); return; } to.push(state()); Object.assign(ed, s, { next: null, dirty: true }); typed = -1; ed.show(); o.onChange(); };
+  const put = (a, b, text) => {
+    // Letters typed in a row are undone together.
+    if (!(a === b && a === typed && /^\S$/.test(text))) remember();
+    putChars(ed, a, b, text, ed.next);
+    ed.a = ed.b = a + text.length; ed.next = null; ed.dirty = true;
+    typed = text.length === 1 ? ed.a : -1;
+    ed.show(); o.onChange();
+  };
+  /* What the browser changed: all that follows the caret was there before. */
+  const read = () => {
+    const now = node.textContent, old = words(), s = getSelection();
+    if (now === old) { ed.show(); return; }
+    let z = s.rangeCount && node.contains(s.focusNode) ? now.length - place(s.focusNode, s.focusOffset) : 0, a = 0;
+    if (old.slice(old.length - z) !== now.slice(now.length - z)) z = 0;
+    while (a < old.length - z && a < now.length - z && old[a] === now[a]) a++;
+    put(a, old.length - z, now.slice(a, now.length - z));
+  };
+  const lookAt = (i) => (ed.chars[i - 1] || ed.chars[i] || { s: plainLook(ed.base) }).s;
+  /* The look of the selected letters, of the next one typed, or of the text. */
+  ed.live = false; // the caret is in the text, or was before a click on its controls
+  ed.look = () => (ed.a < ed.b ? commonLook(ed.chars.slice(ed.a, ed.b).map((q) => shownLook(q.s, ed.base)))
+    : ed.live || !ed.chars.length ? shownLook(ed.next || lookAt(ed.a), ed.base) : commonLook(ed.chars.map((q) => shownLook(q.s, ed.base))));
+  /* Returns false when it only sets the look of what is typed next. */
+  ed.apply = (patch) => {
+    if (o.plain) return false;
+    if (ed.a === ed.b && ed.live && ed.chars.length) { ed.next = Object.assign({}, ed.next || lookAt(ed.a), patch); o.onChange(); return false; }
+    remember();
+    setLook(ed, ed.a, ed.b, patch);
+    typed = -1; ed.next = null; ed.dirty = true;
+    ed.show(); o.onChange();
+    return true;
+  };
+  ed.recase = () => {
+    const all = ed.a === ed.b, a = all ? 0 : ed.a, at = ed.a;
+    remember();
+    const b = recase(ed, a, all ? ed.chars.length : ed.b);
+    if (all) ed.a = ed.b = Math.min(at, b); else ed.b = b;
+    typed = -1; ed.dirty = true;
+    ed.show(); o.onChange();
+  };
+  node.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.isComposing || (o.onKey && o.onKey(e))) return;
+    const k = e.key.toLowerCase();
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    if (k === 'z' || k === 'y') { e.preventDefault(); if (k === 'y' || e.shiftKey) back(future, past); else back(past, future); return; }
+    const key = { b: 'bold', i: 'italic', u: 'underline' }[k];
+    if (key) { e.preventDefault(); o.press(key); }
+  });
+  node.addEventListener('beforeinput', (e) => {
+    if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') { e.preventDefault(); if (e.inputType === 'historyRedo') back(future, past); else back(past, future); }
+    else if (e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak') { e.preventDefault(); ed.readCaret(); put(ed.a, ed.b, '\n'); }
+    else if (/^format/.test(e.inputType)) e.preventDefault();
+  });
+  node.addEventListener('compositionstart', () => { composing = true; });
+  node.addEventListener('compositionend', () => { composing = false; read(); });
+  node.addEventListener('input', (e) => { e.stopPropagation(); if (!composing) read(); });
+  node.addEventListener('paste', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const t = e.clipboardData && e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+    if (t) { ed.readCaret(); put(ed.a, ed.b, t); }
+  });
+  node.addEventListener('drop', (e) => e.preventDefault());
+  node.addEventListener('focus', () => { editing = ed; ed.live = true; mark(); o.onChange(); });
+  node.addEventListener('blur', () => { if (editing === ed) editing = null; mark(); });
+  ed.show();
+  return ed;
+}
+/* The text of a note or of a shape in the panel, with the controls of its look:
+   { node, bar }. A change of look applies at once, one of the words when the
+   field is left. onCommit gets what fromChars gives. */
+let pmText = null; // the one in the panel now
+function textField(o) {
+  const node = el('div', { class: 'field-text rich', id: o.id, role: 'textbox', 'aria-multiline': 'true', 'aria-label': o.label, title: o.title, 'data-empty': o.empty || null });
+  const field = { key: o.key, node };
+  let bar = null;
+  const same = o.value.mm;
+  const ed = textEditor(node, o.value, {
+    px: (mm) => clamp(Math.round(14 * mm / same), 9, 28),
+    onChange: () => { if (bar) bar.sync(); },
+    press: (key) => t.apply({ [key]: !ed.look()[key] }),
+    undo: (again) => { commitIt(); if (again) redo(); else undo(); },
+    onKey: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); node.blur(); field.leave(); return true; } return false; },
+  });
+  const commitIt = () => { if (!ed.dirty) return; ed.dirty = false; o.onCommit(fromChars(ed)); };
+  const t = {
+    look: ed.look,
+    apply(patch) { if (ed.apply(patch)) commitIt(); else if (ed.live) ed.focus(); },
+    recase() { ed.recase(); commitIt(); },
+  };
+  bar = field.bar = formatBar(o.id, o.mode, t);
+  // Drawing the panel again must not take the caret away.
+  field.hold = () => ({ key: o.key, a: ed.a, b: ed.b, next: ed.next, live: ed.live, chars: ed.dirty ? ed.chars : null, base: ed.base });
+  field.restore = (h) => {
+    if (h.chars) { Object.assign(ed, { chars: h.chars, base: h.base, dirty: true }); ed.show(); }
+    if (!h.live && h.a === h.b) return;
+    ed.select(h.a, h.b); ed.next = h.next; ed.live = h.live;
+    if (h.live) ed.focus();
+    bar.sync();
+  };
+  field.leave = () => { field.wait = false; if (!ed.live && !ed.dirty) return; ed.live = false; ed.a = ed.b; ed.show(); commitIt(); bar.sync(); };
+  const inside = (x) => !!x && (node.contains(x) || $('pop').contains(x) || [bar.font, bar.size, ...bar.buttons].some((q) => q.contains(x)));
+  field.inside = inside;
+  for (const q of [node, bar.font, bar.size, ...bar.buttons]) q.addEventListener('focusout', (e) => { if (pmText === field && !field.wait && document.hasFocus() && !inside(e.relatedTarget)) field.leave(); });
+  pmText = field;
+  return field;
+}
+
 /* ---------- inline text editor ---------- */
 let noteEd = null;
 function noteEditorOpen() { return !!noteEd; }
-function sizeNoteEditor() {
-  const ta = $('noteEd'), m = textMeasurer();
-  m.font = (ta.style.fontWeight || '500') + ' ' + (parseFloat(ta.style.fontSize) || 14) + 'px ' + FONT_UI;
-  let w = 0;
-  for (const ln of ta.value.split('\n')) w = Math.max(w, m.measureText(ln || ' ').width);
-  ta.style.width = Math.min(Math.max(150, w + 30), Math.max(160, app.W - 16)) + 'px';
-  ta.style.height = 'auto';
-  ta.style.height = ta.scrollHeight + 2 + 'px';
+/* Keeps the editor and its controls inside the sheet. */
+function placeNoteEditor() {
+  const node = $('noteEd'), bar = $('noteBar'), { sx, sy } = noteEd;
+  node.style.maxWidth = Math.max(160, app.W - 16) + 'px';
+  node.style.maxHeight = Math.max(60, app.H - 60) + 'px';
+  const x = clamp(sx, 4, Math.max(4, app.W - node.offsetWidth - 4)), y = clamp(sy, 4, Math.max(4, app.H - node.offsetHeight - 4));
+  node.style.left = x + 'px'; node.style.top = y + 'px';
+  if (bar.hidden) return;
+  const h = bar.offsetHeight + 5;
+  bar.style.left = clamp(x, 4, Math.max(4, app.W - bar.offsetWidth - 4)) + 'px';
+  bar.style.top = (y > h + 4 ? y - h : Math.min(y + node.offsetHeight + 5, app.H - h)) + 'px';
 }
-/* The editor shows a text at its size on screen, within reason. */
+/* Letters show in the editor at their size on screen, within reason. */
 const editorPx = (mm) => clamp(Math.round(mm * app.V.s), 12, 48);
-function openTextEditor(sx, sy, value, size, onCommit, onCancel, n) {
+/* o: the text and its look; styled: it can have one. onCommit gets what
+   fromChars gives, when something changed. */
+function openTextEditor(sx, sy, o, styled, onCommit) {
   if (noteEd) closeNoteEditor(true);
-  const ta = $('noteEd');
-  ta.value = value || '';
-  ta.style.fontSize = (size || 14) + 'px';
-  ta.style.fontWeight = n && n.bold ? '600' : '';
-  ta.style.textAlign = (n && n.align) || '';
-  ta.style.left = clamp(sx, 4, Math.max(4, app.W - 170)) + 'px';
-  ta.style.top = clamp(sy, 4, Math.max(4, app.H - 44)) + 'px';
-  ta.hidden = false;
-  noteEd = { onCommit, onCancel };
-  sizeNoteEditor();
-  setTimeout(() => { ta.focus(); ta.select(); }, 0);
+  const node = $('noteEd').cloneNode(false), bar = $('noteBar');
+  $('noteEd').replaceWith(node); // without the listeners of the last one
+  node.style.textAlign = o.align || '';
+  node.style.width = o.wrap > 0 ? Math.max(150, o.wrap * app.V.s) + 'px' : '';
+  node.hidden = false; bar.hidden = !styled;
+  let ctl = null;
+  const t = { look: () => ed.look(), apply(patch) { ed.apply(patch); ed.focus(); }, recase() { ed.recase(); ed.focus(); } };
+  const ed = textEditor(node, o, {
+    plain: !styled, px: editorPx,
+    onChange: () => { if (ctl) ctl.sync(); if (noteEd) placeNoteEditor(); },
+    press: (key) => { if (styled) t.apply({ [key]: !ed.look()[key] }); },
+    onKey: (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); closeNoteEditor(true); return true; }
+      if (e.key === 'Escape') { e.preventDefault(); closeNoteEditor(false); return true; }
+      return false;
+    },
+  });
+  if (styled) {
+    ctl = formatBar('noteBar', 'layer', t);
+    bar.replaceChildren(ctl.font, ctl.size, ...ctl.buttons);
+  }
+  noteEd = { ed, onCommit, sx, sy };
+  placeNoteEditor();
+  const mine = noteEd;
+  setTimeout(() => { if (noteEd !== mine) return; ed.select(0, ed.chars.length); ed.focus(); }, 0);
 }
 function closeNoteEditor(commitIt) {
   if (!noteEd) return;
-  const ed = noteEd, ta = $('noteEd');
+  const { ed, onCommit } = noteEd;
   noteEd = null;
-  ta.hidden = true;
-  if (commitIt) ed.onCommit(ta.value.replace(/\s+$/, ''));
-  else if (ed.onCancel) ed.onCancel();
+  $('noteEd').hidden = true; $('noteBar').hidden = true;
+  hidePop();
+  if (CSS.highlights) CSS.highlights.delete('crq-text');
+  while (ed.chars.length && /\s/.test(ed.chars[ed.chars.length - 1].c)) ed.chars.pop();
+  if (commitIt && ed.dirty) onCommit(fromChars(ed));
   if (app.cv) app.cv.focus({ preventScroll: true });
 }
 function wireNoteEditor() {
-  const ta = $('noteEd');
-  ta.addEventListener('keydown', (e) => {
-    e.stopPropagation();
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); closeNoteEditor(true); }
-    else if (e.key === 'Escape') { e.preventDefault(); closeNoteEditor(false); }
-  });
-  ta.addEventListener('input', sizeNoteEditor);
-  ta.addEventListener('blur', () => { if (noteEd) closeNoteEditor(true); });
-  ta.addEventListener('pointerdown', (e) => e.stopPropagation());
+  const within = (x) => !!x && ['noteEd', 'noteBar', 'pop'].some((id) => $(id).contains(x));
+  document.addEventListener('selectionchange', () => { if (editing) editing.readCaret(); });
+  // A press outside the text and its controls ends the editing.
+  document.addEventListener('pointerdown', (e) => {
+    if (noteEd && !within(e.target)) closeNoteEditor(true);
+    const f = pmText;
+    if (!f || f.inside(e.target)) return;
+    // Leaving the text draws the panel again: a button of the panel must get its click first.
+    if (!$('pmBody').contains(e.target)) { f.leave(); return; }
+    f.wait = true;
+    document.addEventListener('click', () => f.leave(), { once: true, capture: true });
+  }, true);
+  $('stage').addEventListener('focusout', (e) => { if (noteEd && within(e.target) && e.relatedTarget && !within(e.relatedTarget)) closeNoteEditor(true); });
+  $('noteBar').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') closeNoteEditor(false); });
 }
 function editNoteText(id) {
   const sk = app.sk, n = sk.notes.get(id);
@@ -10477,14 +11135,13 @@ function editNoteText(id) {
   let sx, sy;
   if (cached && cached.dl.label) { sx = cached.dl.label.x - 7; sy = cached.dl.label.y - 5; }
   else { const P = sk.anchorPos(n.a) || { x: 0, y: 0 }; [sx, sy] = toS(P.x, P.y); }
-  openTextEditor(sx, sy, n.text, n.type === 'text' ? editorPx(n.mm) : editorPx(toMm(noteSizes(n).text)), (text) => {
+  const styled = n.type === 'text';
+  openTextEditor(sx, sy, styled ? n : { text: n.text, mm: toMm(noteSizes(n).text) }, styled, (patch) => {
     const cur = app.sk.notes.get(id);
-    if (!cur || text === cur.text) return;
-    const before = snapshot();
-    if (cur.type === 'text' && !text.trim()) { app.sk.removeNote(id); commit(before); toast('Removed the empty note.'); return; }
-    cur.text = text;
-    commit(before);
-  }, null, n);
+    if (!cur) return;
+    if (styled && !patch.text.trim()) { const before = snapshot(); app.sk.removeNote(id); commit(before); toast('Removed the empty note.'); return; }
+    if (styled) setNoteText([cur], () => patch); else if (patch.text !== cur.text) patchNotes([cur], { text: patch.text });
+  });
 }
 
 /* ---------- PropertyManager for notes ---------- */
@@ -10509,11 +11166,18 @@ function layerSelect(id, current, onChange) {
   return sel;
 }
 const TEXT_SIZE_HINT = 'The size is in the drawing, like the geometry: zooming does not change their proportion.';
-/* Sets the size of texts; new ones then get the same. */
-function setTextMM(notes, v) {
-  if (!(v > 0)) { toast('Use a value above zero.', 'err'); renderPM(); return; }
-  app.doc.textMM = v;
-  patchNotes(notes, { mm: v });
+/* Changes texts: of(n) gives what to change on each, undefined to remove it. A
+   new size is also that of the next texts. */
+function setNoteText(notes, of) {
+  const before = snapshot();
+  for (const { id } of notes) {
+    const n = app.sk.notes.get(id), patch = n && of(n);
+    if (!patch) continue;
+    if (patch.mm && Math.abs(patch.mm / n.mm - 1) > 1e-6) app.doc.textMM = patch.mm;
+    for (const k of Object.keys(patch)) if (patch[k] === undefined) delete n[k]; else n[k] = patch[k];
+    if (patch.color === undefined && 'color' in patch) n.color = null;
+  }
+  commit(before);
 }
 /* What holds a text: the relations and dimensions on its points. */
 function textPlacement(n) {
@@ -10573,6 +11237,7 @@ function dirInfo(n) {
   return null;
 }
 const ALIGNS = [['left', 'Left'], ['center', 'Center'], ['right', 'Right']];
+const VALIGNS = [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']];
 function pmNoteFields(out, n) {
   const set = (patch) => patchNotes([n], patch);
   const rows = [];
@@ -10583,18 +11248,13 @@ function pmNoteFields(out, n) {
   const positive = (key) => (v) => { if (v > 0) set({ [key]: v }); else { toast('Use a value above zero.', 'err'); renderPM(); } };
   switch (n.type) {
     case 'text': {
-      const ta = el('textarea', { class: 'field-text', id: 'pmNoteText', rows: '3', 'aria-label': 'Note text' });
-      ta.value = n.text;
-      ta.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ta.blur(); } });
-      ta.addEventListener('change', () => { if (ta.value !== n.text) set({ text: ta.value }); });
-      ta.title = 'Use _ and ^ for subscripts and superscripts: F_1, m^2.';
-      out.push(sec('Text', ta));
-      num('pmNoteSize', 'Size', n.mm, 'mm', (v) => setTextMM([n], v));
-      out.push(sec('Options', fields(), el('div', { style: 'height:6px' }),
-        segmented('segAlign', ALIGNS, n.align || 'left', (v) => set({ align: v })), el('div', { style: 'height:6px' }),
-        el('div', { class: 'chks' }, checkbox('pmBold', 'Bold', !!n.bold, (v) => set({ bold: v })),
-          checkbox('pmLeader', 'Leader', n.leader, (v) => set({ leader: v })),
-          checkbox('pmFrame', 'Frame', n.frame, (v) => set({ frame: v })))));
+      const f = textField({ id: 'pmNoteText', key: keyN(n.id), value: n, mode: 'layer', label: 'Note text', title: TEXT_HINT, onCommit: (p) => setNoteText([n], () => p) });
+      const ga = el('div', { class: 'optgrid three', id: 'segAlign', role: 'group', 'aria-label': 'Alignment' });
+      for (const [v, lab] of ALIGNS) ga.append(optBtn(alignPreview(v), (n.align || 'left') === v, lab, () => set({ align: v })));
+      const wide = lenField('pmNoteWidth', 'Width of the text, with the room of its frame: longer lines wrap. Leave it empty to follow the text.', 'auto', (v) => setNoteText([n], () => ({ wrap: v || undefined })));
+      wide.show(n.wrap);
+      out.push(sec('Text', f.node, fmtRow(f.bar.font, f.bar.size), fmtRow(...f.bar.buttons, ga),
+        fmtRow(el('label', { class: 'lab', for: 'pmNoteWidth', text: 'Width' }), wide.node, checkbox('pmLeader', 'Leader', n.leader, (v) => set({ leader: v })), checkbox('pmFrame', 'Frame', n.frame, (v) => set({ frame: v })))));
       out.push(textPlacement(n));
       break;
     }
@@ -10669,9 +11329,12 @@ function pmNotes(out, ids) {
     out.push(sec('Notes', el('ul', { class: 'rel-list' }, notes.map((n) => el('li', { class: 'rel-row' }, svgUse(NOTE_ICONS[n.type]),
       el('span', { class: 'rn', text: NOTE_NAMES[n.type] + (n.text ? ' · ' + scriptText(n.text).split('\n')[0] : '') }))))));
     if (notes.every((n) => n.type === 'text')) {
-      const one = notes.every((n) => n.mm === notes[0].mm), f = numField('pmNoteSize', 'Size', notes[0].mm, 'mm', false, (v) => setTextMM(notes, v));
-      if (!one) { const inp = f[1].querySelector ? f[1].querySelector('input') || f[1] : f[1]; inp.placeholder = 'several'; }
-      out.push(sec('Text', el('div', { class: 'fields' }, ...f), el('p', { class: 'note-line', text: one ? TEXT_SIZE_HINT : 'These texts have different sizes. A new value applies to all of them.' })));
+      const bar = formatBar('pmNoteText', 'layer', {
+        look: () => commonLook(notes.flatMap((n) => { const t = lookChars(n); return t.chars.length ? t.chars.map((c) => shownLook(c.s, t.base)) : [t.base]; })),
+        apply: (patch) => setNoteText(notes, (n) => { const t = lookChars(n); setLook(t, 0, t.chars.length, patch); return fromChars(t); }),
+        recase: () => setNoteText(notes, (n) => { const t = lookChars(n); recase(t, 0, t.chars.length); return fromChars(t); }),
+      });
+      out.push(sec('Text', fmtRow(bar.font, bar.size), fmtRow(...bar.buttons), el('p', { class: 'note-line', text: 'Applies to all of these texts.' })));
     }
   }
   const layers = notes.map((n) => n.layer), sameLayer = layers.every((l) => l === layers[0]);
@@ -11567,6 +12230,11 @@ function tplItems(t, key) {
   for (const n of sk.notes.values()) if (n.tk === key && gs.has(n.group)) out.push(n);
   return out;
 }
+/* Gives a text the words and the look of another one, down to its parts. */
+function sameText(n, from) {
+  n.text = from.text;
+  for (const k of ['runs', 'bold', 'italic', 'underline', 'font']) if (from[k] === undefined) delete n[k]; else n[k] = JSON.parse(JSON.stringify(from[k]));
+}
 /* A shared text changed on one instance changes on all of them. Runs on
    every change (commit). */
 function syncTemplateTexts() {
@@ -11575,10 +12243,10 @@ function syncTemplateTexts() {
     if (p.kind !== 'text' || !p.shared) continue;
     const fn = t.frag.notes.find((o) => o.id === p.key);
     if (!fn) continue;
-    const list = tplItems(t, p.key), changed = list.find((n) => n.text !== fn.text);
+    const parts = (n) => n.text + '\n' + JSON.stringify(n.runs || 0);
+    const list = tplItems(t, p.key), changed = list.find((n) => parts(n) !== parts(fn));
     if (!changed) continue;
-    fn.text = changed.text;
-    for (const n of list) n.text = changed.text;
+    for (const n of [fn, ...list]) if (n !== changed) sameText(n, changed);
   }
 }
 /* Shares a parameter between all the instances, or sets it on each. */
@@ -11589,7 +12257,7 @@ function setParamShared(tid, key, shared) {
   if (p.kind === 'text') {
     p.shared = shared;
     const fn = t.frag.notes.find((o) => o.id === key);
-    if (shared && fn) for (const n of items) n.text = fn.text;
+    if (shared && fn) for (const n of items) sameText(n, fn);
     commit(before);
     return;
   }
@@ -11619,8 +12287,9 @@ function setSharedText(tid, key, text) {
   const t = app.sk.templates.get(tid), fn = t && t.frag.notes.find((o) => o.id === key);
   if (!fn || fn.text === text) return;
   const before = snapshot();
-  fn.text = text;
-  for (const n of tplItems(t, key)) n.text = text;
+  Object.assign(fn, JSON.parse(JSON.stringify(retext(fn, text))));
+  if (!retext(fn, text).runs) delete fn.runs;
+  for (const n of tplItems(t, key)) sameText(n, fn);
   commit(before);
 }
 function renameTemplate(tid, name) {
@@ -12207,7 +12876,7 @@ function scaleSketch(sk, k) {
     if (n.type === 'moment') mul(n, ['r']);
     mul(n.off, ['x', 'y']);
     mul(n.lab, ['x', 'y']);
-    mul(n, ['mm', ...K.MM_KEYS]);
+    mul(n, ['mm', 'wrap', ...K.MM_KEYS]);
     mul(n.box, ['w', 'h', 'pad']);
   }
   for (const e of sk.ents.values()) {
@@ -12359,7 +13028,7 @@ function openShortcuts() {
   hideMenus();
   const rows = [
     ['L', 'Line'], ['Shift+L', 'Centerline'], ['R', 'Rectangle; with a selection, or a copy being placed, turn it 90°'], ['C', 'Circle'], ['A', 'Arc'], ['Shift+A', 'Arrow'], ['P', 'Point'],
-    ['D', 'Smart Dimension'], ['E', 'Fillet'], ['T', 'Trim'], ['M', 'Mirror'], ['O', 'Offset'], ['Shift+T', 'Text note'],
+    ['D', 'Smart Dimension'], ['E', 'Fillet'], ['T', 'Trim'], ['M', 'Mirror'], ['O', 'Offset'], ['Shift+T', 'Text note'], ['Ctrl+B / Ctrl+I / Ctrl+U', 'In a text: bold, italic, underline, on the selected letters'],
     ['X / Q', 'Toggle construction'], ['H / Shift+H', 'Hide or show the selection / show everything'], ['Ctrl+G', 'Group the selection'],
     ['G', 'Snap to grid'], ['N / Shift+N', 'Larger / smaller grid step (or hold the snap button)'], ['F', 'Zoom to fit'], ['Ctrl', 'Hold while sketching to skip automatic relations'],
     ['Ctrl+Z / Ctrl+Y', 'Undo / redo'], ['Ctrl+S', 'Save (Shift for a copy)'], ['Ctrl+O', 'Open a saved sketch'], ['Ctrl+A', 'Select all'],
@@ -13543,19 +14212,24 @@ for (const [k, v] of Object.entries(SUB)) SUB_R[v] = k;
 for (const [k, v] of Object.entries(SUP)) if (!'¹²³'.includes(v)) SUP_R[v] = k;
 const winCode = (ch) => { const c = ch.codePointAt(0); if (c >= 32 && c <= 126) return c; if (c >= 0xa0 && c <= 0xff) return c; return WIN_EXTRA[ch] || 0; };
 let pdfMeasure = null;
-function pdfCharWidth(ch, bold, symbol) {
-  const c = ch.codePointAt(0);
-  if (!bold && !symbol && c >= 32 && c <= 126) return HELV[c - 32];
+/* The standard fonts by number: F1 to F13. Those of the app and "sans" print
+   in Helvetica. */
+const PDF_FACES = ['Helvetica', 'Helvetica-Bold', 'Symbol', 'Helvetica-Oblique', 'Helvetica-BoldOblique', 'Times-Roman', 'Times-Bold', 'Times-Italic', 'Times-BoldItalic', 'Courier', 'Courier-Bold', 'Courier-Oblique', 'Courier-BoldOblique'];
+const pdfFace = (f) => 'F' + ((f.fam === 'serif' ? 6 : f.fam === 'mono' ? 10 : f.italic ? 4 : 1) + (f.bold ? 1 : 0) + ((f.fam === 'serif' || f.fam === 'mono') && f.italic ? 2 : 0));
+function pdfCharWidth(ch, f, symbol) {
+  const c = ch.codePointAt(0), serif = !symbol && f.fam === 'serif', bold = !symbol && f.bold;
+  if (!symbol && f.fam === 'mono') return 600;
+  if (!bold && !symbol && !serif && c >= 32 && c <= 126) return HELV[c - 32];
   if (!pdfMeasure) pdfMeasure = document.createElement('canvas').getContext('2d');
-  pdfMeasure.font = (bold ? 'bold ' : '') + '100px Arial, Helvetica, "Liberation Sans", sans-serif';
+  pdfMeasure.font = (serif && f.italic ? 'italic ' : '') + (bold ? 'bold ' : '') + '100px ' + (serif ? FONT_STACKS.serif : 'Arial, Helvetica, "Liberation Sans", sans-serif');
   return pdfMeasure.measureText(ch).width * 10;
 }
 /* Splits text into runs that share a font, size and baseline shift. */
-function pdfRuns(text, size, bold) {
+function pdfRuns(text, size, face) {
   const runs = [];
   let cur = null;
   for (const ch0 of String(text)) {
-    let ch = ch0, font = bold ? 'F2' : 'F1', k = 1, rise = 0, code;
+    let ch = ch0, font = pdfFace(face), k = 1, rise = 0, code;
     if (ch === '⌀') { // drawn as lines, so it shows in every PDF viewer
       cur = { font: 'DIA', k: 1, rise: 0, codes: [], w: size * 0.72 };
       runs.push(cur); cur = null;
@@ -13566,13 +14240,13 @@ function pdfRuns(text, size, bold) {
     code = winCode(ch);
     if (!code && SYM[ch]) { font = 'F3'; code = SYM[ch]; }
     if (!code) code = 63; // '?'
-    const w = pdfCharWidth(ch, font === 'F2', font === 'F3') * size * k / 1000;
+    const w = pdfCharWidth(ch, face, font === 'F3') * size * k / 1000;
     if (!cur || cur.font !== font || cur.k !== k || cur.rise !== rise) { cur = { font, k, rise, codes: [], w: 0 }; runs.push(cur); }
     cur.codes.push(code); cur.w += w;
   }
   return runs;
 }
-const pdfTextWidth = (t, size, bold) => pdfRuns(t, size, bold).reduce((w, r) => w + r.w, 0);
+const pdfTextWidth = (t, size, face) => pdfRuns(t, size, face).reduce((w, r) => w + r.w, 0);
 const pdfStr = (codes) => '(' + codes.map((c) => (c === 40 || c === 41 || c === 92 ? '\\' + String.fromCharCode(c) : c < 32 || c > 126 ? '\\' + c.toString(8).padStart(3, '0') : String.fromCharCode(c))).join('') + ')';
 function pdfColor(css) {
   const h = /^#([0-9a-f]{6})$/i.exec(css || '');
@@ -13589,8 +14263,9 @@ class PdfCtx {
     this.W = W; this.H = H; this.ox = ox; this.oy = oy;
     this.ops = []; this.d = []; this.cur = null; this.start = null; this.stack = [];
     this.st = { strokeStyle: '#000000', fillStyle: '#000000', lineWidth: 1, dash: [], font: '12px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', lineCap: 'butt' };
-    this.images = []; this.alphas = new Map();
+    this.images = []; this.alphas = new Map(); this.faces = new Set(['F1', 'F2', 'F3']);
   }
+  get emTop() { return 0.8; }
   get strokeStyle() { return this.st.strokeStyle; } set strokeStyle(v) { this.st.strokeStyle = v; }
   get fillStyle() { return this.st.fillStyle; } set fillStyle(v) { this.st.fillStyle = v; }
   get lineWidth() { return this.st.lineWidth; } set lineWidth(v) { this.st.lineWidth = v; }
@@ -13654,13 +14329,12 @@ class PdfCtx {
   fillRect(x, y, w, h) { this.ops.push(pdfColor(this.st.fillStyle) + ' rg ' + this.P(x, y + h) + ' ' + pn(w * 0.75) + ' ' + pn(h * 0.75) + ' re f'); }
   strokeRect(x, y, w, h) { this.beginPath(); this.rect(x, y, w, h); this.stroke(); }
   fontSize() { const m = /(\d+(?:\.\d+)?)px/.exec(this.st.font); return m ? +m[1] : 12; }
-  fontBold() { const m = /^\s*(\d{3}|bold)\s/.exec(this.st.font); return !!m && (m[1] === 'bold' || +m[1] >= 600); }
-  measureText(t) { return { width: pdfTextWidth(t, this.fontSize(), this.fontBold()) }; }
+  measureText(t) { return { width: pdfTextWidth(t, this.fontSize(), faceOf(this.st.font)) }; }
   fillText(t, x, y, max) { this.fillTextRot(t, x, y, 0, max); }
   /* Text turned by a (radians, clockwise on screen) around (x, y), condensed
      to the width max if it is wider. */
   fillTextRot(t, x, y, a, max) {
-    const s = this.st, fs = this.fontSize(), runs = pdfRuns(t, fs, this.fontBold());
+    const s = this.st, fs = this.fontSize(), runs = pdfRuns(t, fs, faceOf(s.font));
     const full = runs.reduce((acc, r) => acc + r.w, 0), hz = max < full ? max / full : 1, w = full * hz, c = Math.cos(a), sn = Math.sin(a);
     let lx = s.textAlign === 'center' ? -w / 2 : s.textAlign === 'right' || s.textAlign === 'end' ? -w : 0;
     const base = s.textBaseline === 'middle' ? fs * 0.35 : s.textBaseline === 'top' ? fs * 0.8 : 0;
@@ -13677,6 +14351,7 @@ class PdfCtx {
         lx += r.w * hz;
         continue;
       }
+      this.faces.add(r.font);
       const ly = base - r.rise * fs, px = x + lx * c - ly * sn, py = y + lx * sn + ly * c;
       out.push('/' + r.font + ' ' + pn(fs * r.k * 0.75) + ' Tf ' + m + ' ' + pn(this.X(px)) + ' ' + pn(this.Y(py)) + ' Tm ' + pdfStr(r.codes) + ' Tj');
       lx += r.w * hz;
@@ -13744,9 +14419,7 @@ async function buildPDFBytes() {
   const add = (body) => { objs.push(body); return objs.length; };
   const catalog = add(null), pages = add(null), page = add(null);
   const stream = add({ dict: '/Length ' + content.length + (flate ? ' /Filter /FlateDecode' : ''), data: content });
-  const f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
-  const f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
-  const f3 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>');
+  const fonts = [...ctx.faces].map((name) => [name, PDF_FACES[+name.slice(1) - 1]]).map(([name, face]) => '/' + name + ' ' + add('<< /Type /Font /Subtype /Type1 /BaseFont /' + face + (face === 'Symbol' ? '' : ' /Encoding /WinAnsiEncoding') + ' >>') + ' 0 R').join(' ');
   const imgs = ctx.images.map((a) => add({ dict: '/Type /XObject /Subtype /Image /Width ' + a.w + ' /Height ' + a.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + a.jpeg.length, data: a.jpeg }));
   const gs = [...ctx.alphas.entries()].map(([alpha, name]) => [name, add('<< /Type /ExtGState /ca ' + alpha + ' /CA ' + alpha + ' >>')]);
   const now = new Date(), d2 = (v) => String(v).padStart(2, '0');
@@ -13754,7 +14427,7 @@ async function buildPDFBytes() {
   const info = add('<< /Title ' + pdfText16(app.doc.name || 'Drawing') + ' /Creator (Croquis ' + APP_VERSION + ') /Producer (Croquis) /CreationDate (' + date + ') >>');
   objs[catalog - 1] = '<< /Type /Catalog /Pages ' + pages + ' 0 R >>';
   objs[pages - 1] = '<< /Type /Pages /Kids [' + page + ' 0 R] /Count 1 >>';
-  const res = '<< /Font << /F1 ' + f1 + ' 0 R /F2 ' + f2 + ' 0 R /F3 ' + f3 + ' 0 R >>' + (imgs.length ? ' /XObject << ' + imgs.map((id, i) => '/Im' + (i + 1) + ' ' + id + ' 0 R').join(' ') + ' >>' : '') + (gs.length ? ' /ExtGState << ' + gs.map(([n, id]) => '/' + n + ' ' + id + ' 0 R').join(' ') + ' >>' : '') + ' >>';
+  const res = '<< /Font << ' + fonts + ' >>' + (imgs.length ? ' /XObject << ' + imgs.map((id, i) => '/Im' + (i + 1) + ' ' + id + ' 0 R').join(' ') + ' >>' : '') + (gs.length ? ' /ExtGState << ' + gs.map(([n, id]) => '/' + n + ' ' + id + ' 0 R').join(' ') + ' >>' : '') + ' >>';
   objs[page - 1] = '<< /Type /Page /Parent ' + pages + ' 0 R /MediaBox [0 0 ' + pn(Wpt) + ' ' + pn(Hpt) + '] /Resources ' + res + ' /Contents ' + stream + ' 0 R >>';
   const chunks = [], offsets = [];
   let size = 0;
@@ -13880,14 +14553,25 @@ class TikzCtx {
     if (!String(t).trim()) return;
     const s = this.st, fsPx = (/(\d+(?:\.\d+)?)px/.exec(s.font) || [0, 12])[1] * 1, pt = fsPx * 0.75;
     const size = this.exactSize || realOn() ? '\\fontsize{' + tn(pt) + '}{' + tn(pt * TEXT_LH) + '}\\selectfont' : TEX_SIZES.reduce((a, b) => (Math.abs(b[0] - pt) < Math.abs(a[0] - pt) ? b : a))[1];
-    const bold = /^\s*(bold|[6-9]00)\s/.test(s.font) ? '\\bfseries' : '';
     const h = s.textAlign === 'center' ? '' : s.textAlign === 'right' || s.textAlign === 'end' ? 'east' : 'west';
     const v = s.textBaseline === 'middle' ? '' : s.textBaseline === 'top' ? 'north' : 'base';
     const anchor = [v, h].filter(Boolean).join(' ') || 'center';
-    this.out.push('\\node[anchor=' + anchor + ', inner sep=0pt, text=' + this.color(s.fillStyle) + ', font=' + size + bold + (this.rot ? ', rotate=' + tn(-this.rot / DEG) : '') + '] at ' + this.P(x, y) + ' {' + texEsc(t) + '};');
+    this.out.push('\\node[anchor=' + anchor + ', inner sep=0pt, text=' + this.color(s.fillStyle) + ', font=' + size + texLook(faceOf(s.font)) + (this.rot ? ', rotate=' + tn(-this.rot / DEG) : '') + '] at ' + this.P(x, y) + ' {' + texEsc(t) + '};');
   }
   fillTextRot(t, x, y, a) { this.rot = a; this.fillText(t, x, y); this.rot = 0; }
+  get emTop() { return 0.8; }
+  /* One line of parts in different looks (rowParts), which stands at y. */
+  fillRow(parts, x, y, align) {
+    if (!parts.some((q) => q.t.trim())) return;
+    // TeX drops a space after a command, and all but one of several.
+    const out = parts.map((q) => {
+      const pt = q.em * 0.75, t = texEsc(q.t).replace(/^ | (?= )/g, '\\ '), sh = q.sh ? (q.sh < 0 ? '\\textsubscript{' : '\\textsuperscript{') + t + '}' : t;
+      return '{\\fontsize{' + tn(pt) + '}{' + tn(pt * TEXT_LH) + '}\\selectfont' + texLook(faceOf(q.font)) + '\\color{' + this.color(q.color) + '}' + (q.underline ? '\\underline{' + sh + '}' : sh) + '}';
+    });
+    this.out.push('\\node[anchor=base' + (align === 'center' ? '' : align === 'right' ? ' east' : ' west') + ', inner sep=0pt] at ' + this.P(x, y) + ' {' + out.join('') + '};');
+  }
 }
+const texLook = (f) => ({ sans: '\\sffamily', serif: '\\rmfamily', mono: '\\ttfamily' }[f.fam] || '') + (f.bold ? '\\bfseries' : '') + (f.italic ? '\\itshape' : '');
 /* o: { size: 'fit' | 'real' | 'sheet', width (cm), dims, notes, standalone } */
 function buildTikz(o) {
   const sk = app.sk;
