@@ -38,7 +38,7 @@ Croquis can have its own window and icon, and open without a connection. It upda
 - **Modify**: fillet, trim, mirror, offset, copy and paste, quarter turns, and templates for parts you reuse.
 - **Annotate**: text, forces, torques, distributed loads, supports, springs, dampers, frames and centers of mass. They stay attached to the geometry.
 - **Format**: colors, thicknesses, fills, arrowheads, point markers, and labels inside shapes. Sizes are real, so the drawing looks the same at any zoom and in every export.
-- **Organize**: groups, note layers, a built-in *Construction* group, and several drawings open in tabs.
+- **Organize**: groups, note layers, one-click hiding of relations, dimensions and construction geometry, and several drawings open in tabs.
 - **Trace**: paste a photo of a hand sketch, calibrate it with two points, and draw over it.
 - **Drawing sheets**: A4 to A0, Letter and Tabloid, with a frame, a title block and a standard scale.
 

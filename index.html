@@ -488,6 +488,17 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .mini svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .mini.on { color: var(--ink); }
 .sb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.bi-row { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0 2px 6px; }
+.bi { display: flex; align-items: center; justify-content: center; height: 28px; padding: 0; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); color: var(--ink-soft); cursor: pointer; }
+.bi:hover { border-color: var(--select); }
+.bi[aria-pressed="true"] { background: var(--active-bg); border-color: var(--select); color: var(--select-ink); }
+/* A bar across the icon of what is hidden. */
+.bi[aria-pressed="false"] { background: linear-gradient(to top right, transparent calc(50% - 0.8px), currentColor calc(50% - 0.8px) calc(50% + 0.8px), transparent calc(50% + 0.8px)) center / 20px 20px no-repeat, var(--field); }
+.bi[aria-pressed="false"] svg { opacity: 0.5; }
+.bi-tip { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; right: 0; padding: 6px 9px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); color: var(--ink-soft); box-shadow: 0 6px 18px var(--shadow); font-size: 12.5px; line-height: 1.4; text-align: left; pointer-events: none; opacity: 0; visibility: hidden; }
+.bi-tip b { font-weight: 600; color: var(--ink); }
+.bi-tip kbd { float: right; font: 11px var(--font-num); }
+.bi:hover .bi-tip, .bi:focus-visible .bi-tip { opacity: 1; visibility: visible; transition: opacity 0.1s 0.15s, visibility 0s 0.15s; }
 .sb-row { display: flex; align-items: center; gap: 3px; min-height: 30px; padding: 0 2px; border-radius: 6px; cursor: pointer; user-select: none; }
 .sb-row:hover { background: var(--hover-bg); }
 .sb-row[aria-selected="true"] { background: var(--active-bg); }
@@ -7749,7 +7760,7 @@ function toggleConstruction() {
   const all = ids.every((id) => sk.get(id).construction);
   for (const id of ids) sk.get(id).construction = !all;
   commit(before);
-  if (!all && sk.hideConstruction) toast('Hidden with the rest of the construction geometry. The eye of Construction, in the Browser, shows it again.');
+  if (!all && sk.hideConstruction) toast('Hidden with the rest of the construction geometry. The Construction icon, under Groups in the Browser, shows it again.');
 }
 function applyParam(e, field, v) {
   const sk = app.sk, before = snapshot();
@@ -10910,7 +10921,7 @@ function renderSide() {
   if (f && body.contains(f) && (f.tagName === 'INPUT' || f.tagName === 'TEXTAREA')) { sideDirty = true; return; }
   sideDirty = false;
   const top = body.scrollTop;
-  body.replaceChildren(showSection(), templatesSection(), groupsSection(), layersSection(), varsSection(), ...(app.sk.pictures.size ? [picturesSection()] : []));
+  body.replaceChildren(groupsSection(), templatesSection(), layersSection(), varsSection(), ...(app.sk.pictures.size ? [picturesSection()] : []));
   body.scrollTop = top;
 }
 function wireSide() {
@@ -10921,18 +10932,6 @@ function wireSide() {
   $('sideBody').addEventListener('mouseleave', () => { if (app.hoverGroup) { app.hoverGroup = 0; requestRender(); } });
 }
 /* What is drawn over the geometry: relation badges and dimensions. */
-function showSection() {
-  const row = (icon, name, on, set, title) => {
-    const r = el('li', { class: 'sb-row' + (on ? '' : ' off'), title });
-    r.append(miniBtn(on ? 'i-eye' : 'i-hide', (on ? 'Hide ' : 'Show ') + name.toLowerCase(), (e) => { e.stopPropagation(); set(!on); }, on ? 'on' : ''), svgUse(icon, 'i sm'), el('span', { class: 'sb-name', text: name }));
-    r.addEventListener('click', () => set(!on));
-    return r;
-  };
-  return el('section', { class: 'sb-sec', 'aria-label': 'Show' }, sectionHead('Show'),
-    el('ul', { class: 'sb-list' },
-      row('i-relation', 'Relations', relShown(), setShowRel, 'Relation badges (horizontal, tangent, coincident…). Shift+R shows or hides them, and the drawing remembers it.'),
-      row('i-dim', 'Dimensions', app.showDims, setShowDims, 'Dimensions and their values. Shift+D shows or hides them.')));
-}
 function sectionHead(title, ...tools) { return el('header', { class: 'sb-h' }, el('h3', { text: title }), ...tools); }
 /* The built-in Construction group: all the construction geometry, whatever
    groups its items are in. It is not in sk.groups; hiding it only sets
@@ -10952,21 +10951,32 @@ function revealConstruction() {
   setConstructionHidden(false);
   toast('Construction geometry is shown again so you can see what you draw.');
 }
-function constructionRow() {
-  const keys = constructionKeys(), off = app.sk.hideConstruction;
-  const row = el('li', { class: 'sb-row' + (off ? ' off' : ''), role: 'option', 'aria-selected': String(constructionPicked()), 'data-gid': 'construction', title: 'All the construction geometry (X makes the selection construction)' });
-  row.append(miniBtn(off ? 'i-hide' : 'i-eye', off ? 'Show construction geometry' : 'Hide construction geometry', (e) => { e.stopPropagation(); setConstructionHidden(!off); }, off ? '' : 'on'),
-    svgUse('i-construct', 'i sm'), el('span', { class: 'sb-name', text: 'Construction' }), el('span', { class: 'sb-count', text: String(keys.length) }));
-  row.addEventListener('click', () => {
-    if (off) { setConstructionHidden(false); return; }
+/* The built-in groups, on one line above the user's: they cannot be renamed,
+   colored or deleted, so they look different, icons that switch on and off
+   with their description under the pointer. */
+function builtinRow() {
+  const btn = (icon, name, on, set, text, keys) => {
+    const b = el('button', { class: 'bi', type: 'button', 'aria-pressed': String(on), 'aria-label': name + ': ' + (on ? 'shown' : 'hidden') + '. ' + text }, svgUse(icon, 'i sm'),
+      el('span', { class: 'bi-tip', 'aria-hidden': 'true' }, el('b', { text: name }), ' · ' + (on ? 'shown, click to hide' : 'hidden, click to show'), keys ? el('kbd', { text: keys }) : null, el('br'), text));
+    b.addEventListener('click', () => set(!on));
+    return b;
+  };
+  const off = app.sk.hideConstruction;
+  const cons = btn('i-construct', 'Construction', !off, (v) => setConstructionHidden(!v), 'All the construction geometry. Right-click to select it.');
+  cons.dataset.gid = 'construction';
+  cons.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (off) setConstructionHidden(false);
     if (app.tool !== 'select') setTool('select');
-    const shown = keys.filter(keyAlive);
+    const shown = constructionKeys().filter(keyAlive);
     app.consSel = shown.join();
     setSel(shown);
   });
-  row.addEventListener('mouseenter', () => { app.hoverGroup = 'construction'; requestRender(); });
-  row.addEventListener('mouseleave', () => { app.hoverGroup = 0; requestRender(); });
-  return row;
+  cons.addEventListener('mouseenter', () => { app.hoverGroup = 'construction'; requestRender(); });
+  cons.addEventListener('mouseleave', () => { app.hoverGroup = 0; requestRender(); });
+  return el('div', { class: 'bi-row', role: 'group', 'aria-label': 'Built-in groups' },
+    btn('i-relation', 'Relations', relShown(), setShowRel, 'The badges of the relations (horizontal, tangent…). The drawing remembers it.', 'Shift+R'),
+    btn('i-dim', 'Dimensions', app.showDims, setShowDims, 'All the dimensions and their values.', 'Shift+D'), cons);
 }
 function groupsSection() {
   const sk = app.sk;
@@ -10975,8 +10985,8 @@ function groupsSection() {
   for (const c of sk.cons.values()) if (c.dim && c.group) counts.set(c.group, (counts.get(c.group) || 0) + 1);
   const box = el('section', { class: 'sb-sec', 'aria-label': 'Groups' },
     sectionHead('Groups', miniBtn('i-plus', 'Group the selection (Ctrl+G)', () => groupSelection(app.sel.slice()))));
-  const list = el('ul', { class: 'sb-list', role: 'listbox', 'aria-multiselectable': 'true', 'aria-label': 'Groups' }, constructionRow());
-  box.append(list);
+  const list = el('ul', { class: 'sb-list', role: 'listbox', 'aria-multiselectable': 'true', 'aria-label': 'Groups' });
+  box.append(builtinRow(), list);
   if (!sk.groups.size) {
     box.append(el('p', { class: 'sb-empty' }, 'Select geometry or dimensions and press ', el('kbd', { text: 'Ctrl+G' }), ' to group them. Groups can be colored and hidden together.'));
     return box;
