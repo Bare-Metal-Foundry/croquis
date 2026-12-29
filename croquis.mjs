@@ -94,7 +94,7 @@ const FIELDS = {
   top: words('name units real entities relations dimensions notes measure sheet groups layers showRelations hideConstruction'),
   real: words('line text arrow point'),
   entity: { all: words('id type construction style label group hidden'), point: ['at'], line: ['from', 'to'], circle: ['center', 'r', 'd'], arc: words('center from to r start end'), rect: words('from to corner size'), slot: words('from to width'), polygon: words('center vertex sides inscribed') },
-  style: words('color dash width marker size widthMm sizeMm fill fillOpacity fillOp arrow arrowMm'),
+  style: words('color dash width marker size widthMm sizeMm fill fillOpacity fillOp opacity arrow arrowMm'),
   label: words('text size textMm color align bold'),
   relation: ['type', 'refs'],
   dimension: words('type refs value driven name offset side hidden group widthMm textMm arrowMm'),
@@ -146,7 +146,7 @@ function unknownFields(spec, K, H) {
     for (const k of FIELDS.style) {
       if (st[k] === undefined || st[k] === null) continue;
       if (k === 'color' || k === 'fill') color(st[k], w + '.style.' + k);
-      else if (k === 'fillOpacity' || k === 'fillOp') { if (!Number.isFinite(+st[k])) out.push(w + '.style.' + k + ': "' + st[k] + '" is not a number, ignored.'); }
+      else if (k === 'fillOpacity' || k === 'fillOp' || k === 'opacity') { if (!Number.isFinite(+st[k])) out.push(w + '.style.' + k + ': "' + st[k] + '" is not a number, ignored.'); }
       else if (ok[k] === undefined) out.push(w + '.style.' + k + ': "' + st[k] + '" is not a value Croquis knows, ignored.');
     }
   });
@@ -572,7 +572,7 @@ Description (JSON; lengths in "units", angles in degrees)
     {"id":"f","type":"slot","from":[x,y],"to":[x,y],"width":8}  parts: f.side1 f.side2 f.end1 f.end2 f.axis f.c1 f.c2
     {"id":"g","type":"polygon","center":[x,y],"vertex":[x,y],"sides":6}  parts: g.edge1… g.circle g.center
     optional on any entity: "style": {"color":"blue"|"#rrggbb","dash":"dash|hidden|dot|dashdot|center|phantom",
-                                      "width":1.6, "fill":"blue", "fillOpacity":0.3}
+                                      "width":1.6, "opacity":0.5 (of the line), "fill":"blue", "fillOpacity":0.3}
                  on a point also: "marker":"dot|circle|square|diamond|cross|x", "size":2.9
                  on a line or arc also: "arrow":"start|end|both" (arrowheads; length "arrowMm" in mm)
                  real sizes in mm: "widthMm":0.35 instead of "width", "sizeMm":2 (diameter) instead of "size"

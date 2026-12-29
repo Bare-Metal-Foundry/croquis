@@ -574,6 +574,7 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .fmt-row > .opt { flex: none; width: 26px; }
 .fmt-row .lab { font-size: 13px; color: var(--ink-soft); }
 .fmt-row input[type="range"] { flex: 1; min-width: 0; }
+.fmt-row input[type="range"] + .unit { min-width: 40px; text-align: right; } /* the slider must not move with the digits */
 .fmt-row > .sw { flex: none; width: 20px; height: 20px; }
 .bare { flex: none; width: 82px; }
 .bare .num, .two .num { padding: 3px 5px; font-size: 12.5px; }
@@ -1712,6 +1713,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     if (MARKER_KEYS.includes(s.marker)) o.marker = s.marker;
     if (Number.isFinite(+s.size) && +s.size > 0) o.size = clamp(+s.size, 0.5, 20);
     if (ARROW_KEYS.includes(s.arrow)) o.arrow = s.arrow;
+    if (s.opacity !== null && s.opacity !== '' && +s.opacity < 1) o.opacity = clamp(+s.opacity, 0.05, 1);
     Object.assign(o, sizesMm(s, ['widthMm', 'sizeMm', 'arrowMm']));
     const lab = cleanLabel(s.label);
     if (lab) o.label = lab;
@@ -4812,7 +4814,7 @@ function entLook(R, e) {
   const st = e.style || {};
   const width = st.widthMm ? toPx(st.widthMm) : st.width || lineDef(R);
   const key = st.dash || (e.construction ? 'construct' : 'solid');
-  return { color: lookColor(R, e, e), width, dash: dashPattern(key, width), cap: key === 'dot' ? 'round' : 'butt' };
+  return { color: lookColor(R, e, e), width, dash: dashPattern(key, width), cap: key === 'dot' ? 'round' : 'butt', alpha: st.opacity || 1 };
 }
 function drawMarker(ctx, x, y, r, kind, col, hollow, w) {
   ctx.save();
@@ -5132,7 +5134,8 @@ function mirrorRole(id) {
 }
 /* Arrowheads of a line or arc (style.arrow: start, end or both): pts, the
    triangles, and trace(), its path stopped inside them so that a thick line
-   does not show past the tips. Null when it has none. */
+   does not show past the tips (at their base if it is translucent, or it would
+   show through them). Null when it has none. */
 function arrowHeads(R, e, w) {
   const st = e.style;
   if (!st || !st.arrow || (e.type !== 'line' && e.type !== 'arc')) return null;
@@ -5140,7 +5143,7 @@ function arrowHeads(R, e, w) {
   const a = sk.P(e.p1), b = sk.P(e.p2), A = R.toS(a.x, a.y), B = R.toS(b.x, b.y), g = e.type === 'arc' ? sk.arcGeom(e) : null;
   const L = g ? g.r * g.sweep * R.s : hyp(B[0] - A[0], B[1] - A[1]);
   if (!(L > 1e-6)) return null;
-  const len = Math.min(Math.max(st.arrowMm ? toPx(st.arrowMm) : symPx('arrow'), w * 3), L * (start && end ? 0.45 : 0.9)), cut = len * 0.8;
+  const len = Math.min(Math.max(st.arrowMm ? toPx(st.arrowMm) : symPx('arrow'), w * 3), L * (start && end ? 0.45 : 0.9)), cut = st.opacity ? len : len * 0.8;
   const C = g && R.toS(g.c.x, g.c.y), r = g && g.r * R.s;
   // The point at a length t along, from the start.
   const at = (t) => { if (!g) return [A[0] + (B[0] - A[0]) * t / L, A[1] + (B[1] - A[1]) * t / L]; const q = g.a1 + t / r; return [C[0] + r * Math.cos(q), C[1] - r * Math.sin(q)]; };
@@ -5292,27 +5295,40 @@ function drawEntities(R) {
   const curves = [];
   for (const e of sk.ents.values()) if (e.type !== 'point' && sk.entVisible(e.id)) curves.push(e);
   curves.sort((a, b) => (b.construction ? 1 : 0) - (a.construction ? 1 : 0));
+  // Translucent curves of the same look are painted in one stroke, or their
+  // corners would come out darker, where they cover each other.
+  const strokes = [], faint = new Map();
   for (const e of curves) {
     const lk = entLook(R, e);
-    let col = lk.color, w = lk.width;
+    let col = lk.color, w = lk.width, alpha = lk.alpha;
     if (!R.exp) {
       const mr = mirrorRole(e.id);
       const z = R.z || 1;
-      if (isSelE(e.id) || mr === 1) { col = R.pal.select; w = Math.max(w + 1 / z, 2.6 / z); }
-      else if (mr === 2 || app.hot.has(e.id)) { col = R.pal.hover; w = Math.max(w + 0.8 / z, 2.4 / z); }
+      // A highlight follows the opacity, but never fades out.
+      const lit = 0.3 + 0.7 * alpha;
+      if (isSelE(e.id) || mr === 1) { col = R.pal.select; w = Math.max(w + 1 / z, 2.6 / z); alpha = lit; }
+      else if (mr === 2 || app.hot.has(e.id)) { col = R.pal.hover; w = Math.max(w + 0.8 / z, 2.4 / z); alpha = lit; }
       w = hair(R, w);
     }
-    const heads = arrowHeads(R, e, lk.width);
-    ctx.beginPath();
-    if (heads) heads.trace(); else tracePath(R, e);
-    ctx.setLineDash(lk.dash);
-    ctx.lineCap = lk.cap;
-    ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke();
-    if (heads) {
-      ctx.fillStyle = col;
-      for (const P of heads.pts) { ctx.beginPath(); ctx.moveTo(P[0], P[1]); ctx.lineTo(P[2], P[3]); ctx.lineTo(P[4], P[5]); ctx.closePath(); ctx.fill(); }
+    const one = { col, w, alpha, dash: lk.dash, cap: lk.cap, list: [{ e, heads: arrowHeads(R, e, lk.width) }] };
+    if (alpha < 1) {
+      const k = [col, w, alpha, lk.cap, lk.dash].join('|'), same = faint.get(k);
+      if (same) { same.list.push(one.list[0]); continue; }
+      faint.set(k, one);
     }
+    strokes.push(one);
   }
+  for (const { col, w, alpha, dash, cap, list } of strokes) {
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    for (const { e, heads } of list) if (heads) heads.trace(); else tracePath(R, e);
+    ctx.setLineDash(dash);
+    ctx.lineCap = cap;
+    ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke();
+    ctx.fillStyle = col;
+    for (const { heads } of list) if (heads) for (const P of heads.pts) { ctx.beginPath(); ctx.moveTo(P[0], P[1]); ctx.lineTo(P[2], P[3]); ctx.lineTo(P[4], P[5]); ctx.closePath(); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
   ctx.setLineDash([]);
   ctx.lineCap = 'butt';
   drawLabels(R);
@@ -5334,7 +5350,7 @@ function drawEntities(R) {
     const st = e.style || {};
     let col = lookColor(R, e, owner && st.color ? { style: st } : owner || e);
     let r = pointR(e);
-    if (handle) r = Math.max(r, 0.7 * entLook(R, owner).width, 0.9 / z); // never lost under a thick line
+    if (handle) { const lk = entLook(R, owner); r = Math.max(r, lk.alpha < 1 ? 0 : 0.7 * lk.width, 0.9 / z); } // never lost under a thick line
     if (!R.exp) {
       if (isSelE(e.id)) { col = R.pal.select; r = Math.max(r + 1.5 / z, 3.4 / z); }
       else if (app.hot.has(e.id)) { col = R.pal.hover; r = Math.max(r + 1.3 / z, 3.2 / z); }
@@ -8102,8 +8118,8 @@ function pmSelection(out) {
   const curves = ents.map((id) => sk.get(id)).filter((e) => e && !e.origin && !e.owner);
   const styled = formatTargets(ents), own = styled.filter((e) => e.type !== 'point');
   pmStyle(out, styled);
-  if (ents.length === 1 && !sk.ents.sides.has(ents[0])) pmParams(out, sk.get(ents[0]));
   if (own.length) pmLabelOf(out, own);
+  if (ents.length === 1 && !sk.ents.sides.has(ents[0])) pmParams(out, sk.get(ents[0]));
   pmOrganize(out, curves.map((e) => keyE(e.id)).concat(dims.map(keyC)));
   const e0 = sk.get(ents[0]);
   const icon = { point: 'i-point', line: e0.construction ? 'i-centerline' : 'i-line', circle: 'i-circle', arc: 'i-arc' }[e0.type];
@@ -8312,7 +8328,7 @@ function applyStyle(items, patch) {
     for (const k of Object.keys(patch)) {
       if (k === 'dash' && e.type === 'point') continue;
       if ((k === 'marker' || k === 'size' || k === 'sizeMm') && e.type !== 'point') continue;
-      if ((k === 'fill' || k === 'fillOp') && e.type === 'point') continue;
+      if ((k === 'fill' || k === 'fillOp' || k === 'opacity') && e.type === 'point') continue;
       if ((k === 'arrow' || k === 'arrowMm') && e.type !== 'line' && e.type !== 'arc') continue;
       if (patch[k] === null || patch[k] === undefined) delete st[k]; else st[k] = patch[k];
     }
@@ -8345,6 +8361,28 @@ function colorBtn(current, title, mode, onPick) {
   // The click that opens the palette must not close it.
   b.addEventListener('click', (e) => { e.stopPropagation(); openColorPop(b, current, mode, onPick, title.split(':')[0]); });
   return b;
+}
+/* A slider from 5 to 100 % and its value: set(v) changes the drawing while it
+   moves, in one step of undo. */
+function opacitySlider(id, title, values, set) {
+  const pc = Math.round(values[0] * 100), range = el('input', { id, type: 'range', min: '5', max: '100', step: '5', title, 'aria-label': title });
+  range.value = String(pc);
+  const lab = el('span', { class: 'unit', text: values.every((v) => v === values[0]) ? pc + ' %' : 'several' });
+  let before = null;
+  range.addEventListener('input', () => {
+    if (!before) before = snapshot();
+    set(+range.value / 100);
+    lab.textContent = range.value + ' %';
+    requestRender();
+  });
+  range.addEventListener('change', () => {
+    if (!before) return;
+    const held = document.activeElement === range;
+    commit(before); before = null;
+    // The panel is new: the arrow keys go on with the new slider.
+    if (held && $(id)) $(id).focus();
+  });
+  return [range, lab];
 }
 function arrowPreview(kind) {
   const s = svgEl('svg', { viewBox: '0 0 30 14', 'aria-hidden': 'true' });
@@ -8406,8 +8444,17 @@ function pmStyle(out, items) {
     for (const [v, lab] of POINT_SIZES) gs.append(optBtn(document.createTextNode(lab), sz === v, 'Size ' + lab, () => applyStyle(pts, { size: v, sizeMm: null })));
     kids.push(fmtRow(gs, bare(sizeField('pmRealP', 'Diameter', pts, (e) => (e.style && e.style.sizeMm) || toMm(2 * pointR(e)), (v) => applyStyle(pts, { sizeMm: v, size: null })))));
   }
-  if (curves.length) pmFill(kids, curves);
-  const reset = !items.some((e) => e.style) ? null : el('button', { class: 'reset', type: 'button', text: 'Reset', title: 'Back to the usual format', onclick: () => applyStyle(fillTargets(items), { color: null, dash: null, width: null, widthMm: null, marker: null, size: null, sizeMm: null, fill: null, fillOp: null, arrow: null, arrowMm: null }) });
+  if (curves.length) {
+    kids.push(fmtRow(el('span', { class: 'lab', text: 'Opacity' }), ...opacitySlider('pmOpacity', 'Opacity of the line', curves.map((e) => (e.style && e.style.opacity) || 1), (v) => {
+      for (const e of curves) {
+        const st = Object.assign({}, e.style);
+        if (v < 1) st.opacity = v; else delete st.opacity;
+        if (Object.keys(st).length) e.style = st; else delete e.style;
+      }
+    })));
+    pmFill(kids, curves);
+  }
+  const reset = !items.some((e) => e.style) ? null : el('button', { class: 'reset', type: 'button', text: 'Reset', title: 'Back to the usual format', onclick: () => applyStyle(fillTargets(items), { color: null, dash: null, width: null, widthMm: null, marker: null, size: null, sizeMm: null, opacity: null, fill: null, fillOp: null, arrow: null, arrowMm: null }) });
   if (app.colorMode === 'status') kids.push(el('p', { class: 'note-line', text: 'Status colors are on under Display, so lines show their definition status instead of these colors.' }));
   const box = sec(curves.length ? 'Format' : 'Point format', ...kids);
   if (reset) box.firstElementChild.append(reset);
@@ -8890,7 +8937,7 @@ class SvgCtx {
     if (!this.d) return;
     const s = this.st;
     const cap = s.lineCap === 'round' || s.lineCap === 'square' ? s.lineCap : 'butt';
-    this.parts.push('<path d="' + this.d + '" fill="none" stroke="' + s.strokeStyle + '" stroke-width="' + nf(s.lineWidth) + '"' + (s.dash.length ? ' stroke-dasharray="' + s.dash.map(nf).join(' ') + '"' : '') + ' stroke-linecap="' + cap + '" stroke-linejoin="round"/>');
+    this.parts.push('<path d="' + this.d + '" fill="none" stroke="' + s.strokeStyle + '" stroke-width="' + nf(s.lineWidth) + '"' + (this.globalAlpha < 1 ? ' stroke-opacity="' + nf(this.globalAlpha) + '"' : '') + (s.dash.length ? ' stroke-dasharray="' + s.dash.map(nf).join(' ') + '"' : '') + ' stroke-linecap="' + cap + '" stroke-linejoin="round"/>');
   }
   fill() { if (this.d) this.parts.push('<path d="' + this.d + '" fill="' + this.st.fillStyle + '"/>'); }
   fillRect(x, y, w, h) { this.parts.push('<rect x="' + nf(x) + '" y="' + nf(y) + '" width="' + nf(w) + '" height="' + nf(h) + '" fill="' + this.st.fillStyle + '"/>'); this._pt(x, y); this._pt(x + w, y + h); }
@@ -12987,21 +13034,34 @@ function chainReturns(ch) {
   const A = app.sk.P(a.rev ? a.e.p2 : a.e.p1), B = app.sk.P(b.rev ? b.e.p1 : b.e.p2);
   return ch.items.length > 1 && hyp(A.x - B.x, A.y - B.y) < 1e-6 * Math.max(1, Math.abs(A.x), Math.abs(A.y));
 }
+/* The closed outlines that some of these lines and arcs are on. */
+function outlinesOf(segs) {
+  const sk = app.sk;
+  if (!segs.length) return [];
+  const all = [...sk.ents.values()].filter((e) => (e.type === 'line' || e.type === 'arc') && sk.entVisible(e.id)).map((e) => e.id);
+  return K.offsetChains(sk, all).chains.filter((ch) => (ch.closed || chainReturns(ch)) && ch.items.some((it) => segs.includes(it.e)));
+}
+const segsOf = (items) => items.filter((e) => e.type === 'line' || e.type === 'arc');
 /* Filling one edge of a closed outline fills the whole outline. */
 function fillTargets(items) {
-  const sk = app.sk, out = new Set(items);
-  const segs = items.filter((e) => e.type === 'line' || e.type === 'arc');
-  if (segs.length) {
-    const all = [...sk.ents.values()].filter((e) => (e.type === 'line' || e.type === 'arc') && sk.entVisible(e.id)).map((e) => e.id);
-    for (const ch of K.offsetChains(sk, all).chains) {
-      if (!(ch.closed || chainReturns(ch)) || !ch.items.some((it) => segs.includes(it.e))) continue;
-      for (const it of ch.items) out.add(it.e);
-    }
-  }
+  const out = new Set(items);
+  for (const ch of outlinesOf(segsOf(items))) for (const it of ch.items) out.add(it.e);
   return [...out];
 }
-function pmFill(kids, curves) {
-  const sk = app.sk;
+/* Those of the curves that a fill can show on: circles, edges of a closed
+   outline, edges that enclose a region together, and edges filled already. */
+function fillable(curves) {
+  const sk = app.sk, segs = segsOf(curves), on = new Set();
+  if (segs.length) {
+    for (const ch of outlinesOf(segs)) for (const it of ch.items) on.add(it.e.id);
+    for (const id of K.closedRegions(sk, segs.map((e) => e.id)).edges) on.add(id);
+    for (const id of filledLoops(sk).shown) on.add(id);
+  }
+  return curves.filter((e) => e.type === 'circle' || on.has(e.id));
+}
+function pmFill(kids, selected) {
+  const sk = app.sk, curves = fillable(selected);
+  if (!curves.length) return;
   const fills = curves.map((e) => (e.style && e.style.fill) || null);
   const cur = fills.every((f) => f === fills[0]) ? fills[0] : undefined;
   const ops = curves.filter((e) => e.style && e.style.fill).map((e) => (e.style.fillOp === undefined ? FILL_OPACITY : e.style.fillOp));
@@ -13010,19 +13070,7 @@ function pmFill(kids, curves) {
   const row = fmtRow(el('span', { class: 'lab', text: 'Fill' }), pickFill);
   kids.push(row);
   if (fills.some(Boolean)) {
-    const range = el('input', { type: 'range', min: '5', max: '100', step: '5', 'aria-label': 'Fill opacity' });
-    range.value = String(Math.round(op * 100));
-    const lab = el('span', { class: 'unit', text: range.value + ' %' });
-    let before = null;
-    range.addEventListener('input', () => {
-      if (!before) before = snapshot();
-      for (const e of fillTargets(curves)) if (e.style && e.style.fill) e.style.fillOp = (+range.value) / 100;
-      lab.textContent = range.value + ' %';
-      requestRender();
-    });
-    range.addEventListener('change', () => { if (before) { commit(before); before = null; } });
-    range.title = 'Opacity of the fill';
-    row.append(range, lab);
+    row.append(...opacitySlider('pmFillOp', 'Opacity of the fill', ops, (v) => { for (const e of fillTargets(curves)) if (e.style && e.style.fill) e.style.fillOp = v; }));
     const { shown } = filledLoops(sk);
     if (curves.some((e) => e.style && e.style.fill && !shown.has(e.id))) kids.push(el('p', { class: 'note-line', text: 'Part of this fill is not shown: lines and arcs only fill once they form a closed outline.' }));
   } else row.append(el('span', { class: 'lab', text: 'None' }));
@@ -13634,16 +13682,20 @@ class PdfCtx {
     const s = this.st, cap = s.lineCap === 'round' ? 1 : s.lineCap === 'square' ? 2 : 0;
     return pn(s.lineWidth * 0.75) + ' w ' + cap + ' J 1 j [' + s.dash.map((v) => pn(Math.max(v, 0.01) * 0.75)).join(' ') + '] 0 d ' + pdfColor(s.strokeStyle) + ' RG';
   }
-  stroke() { if (this.d.length) this.ops.push(this._strokeState() + '\n' + this.d.join(' ') + ' S'); }
+  stroke() { if (this.d.length) this._paint(this._strokeState() + '\n' + this.d.join(' ') + ' S'); }
   get globalAlpha() { return this.st.alpha === undefined ? 1 : this.st.alpha; }
   set globalAlpha(v) { this.st.alpha = v; }
   fill(rule) {
     if (!this.d.length) return;
-    const a = this.globalAlpha, body = pdfColor(this.st.fillStyle) + ' rg\n' + this.d.join(' ') + (rule === 'evenodd' ? ' f*' : ' f');
+    this._paint(pdfColor(this.st.fillStyle) + ' rg\n' + this.d.join(' ') + (rule === 'evenodd' ? ' f*' : ' f'));
+  }
+  _paint(body) {
+    const a = this.globalAlpha;
     if (a >= 1) { this.ops.push(body); return; }
     const key = pn(a);
     if (!this.alphas.has(key)) this.alphas.set(key, 'GS' + (this.alphas.size + 1));
-    this.ops.push('q /' + this.alphas.get(key) + ' gs ' + body + ' Q'); }
+    this.ops.push('q /' + this.alphas.get(key) + ' gs ' + body + ' Q');
+  }
   clip() { if (this.d.length) this.ops.push(this.d.join(' ') + ' W n'); }
   fillRect(x, y, w, h) { this.ops.push(pdfColor(this.st.fillStyle) + ' rg ' + this.P(x, y + h) + ' ' + pn(w * 0.75) + ' ' + pn(h * 0.75) + ' re f'); }
   strokeRect(x, y, w, h) { this.beginPath(); this.rect(x, y, w, h); this.stroke(); }
@@ -13854,6 +13906,7 @@ class TikzCtx {
     const s = this.st, o = ['line width=' + tn(s.lineWidth * this.k) + 'mm', this.color(s.strokeStyle)];
     if (s.dash.length) { const p = s.dash.length % 2 ? s.dash.concat(s.dash) : s.dash; o.push('dash pattern=' + p.map((v, i) => (i % 2 ? 'off ' : 'on ') + tn(Math.max(v, 0.05) * this.k) + 'mm').join(' ')); }
     if (s.lineCap === 'round') o.push('line cap=round');
+    if (this.globalAlpha < 1) o.push('draw opacity=' + tn(this.globalAlpha));
     this.out.push('\\draw[' + o.join(', ') + '] ' + this.d.join(' ') + ';');
   }
   get globalAlpha() { return this.st.alpha === undefined ? 1 : this.st.alpha; }
