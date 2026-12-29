@@ -24,8 +24,9 @@ npx github:Bare-Metal-Foundry/croquis build spec.json --svg figure.svg --pdf fig
 ## Features
 
 **Sketch**
-- Line, centerline, rectangle (corner, center, 3‑point), circle, arc (centerpoint, tangent, 3‑point), slot, polygon, point.
+- Line, arrow, centerline, rectangle (corner, center, 3‑point), circle, arc (centerpoint, tangent, 3‑point), slot, polygon, point.
 - Relations are added as you draw (horizontal, vertical, coincident, midpoint, tangent…), shown as small badges you can select and delete. To add one yourself, Ctrl+click two entities (or drag a box around them): the relations they can take come up next to the pointer as icons, ready to pick (hold the pointer over one to read its name). `Esc` or a click elsewhere closes the list. A relation that covers an existing one replaces it: Fix on a vertical line takes the place of Vertical. Dimensions are never removed.
+- **Buttons with several tools**: hold a toolbar button with a corner mark (or right-click it) to choose between Line and Arrow, between Circle, Arc and Slot, or between Add Relation, Link Values and Equations. The button then keeps the last one used. An arrow is a line with an arrowhead at its end; if you bend it, the head moves to the last segment.
 - **Grid steps**: hold the snap button (or right-click it, or click the step under it) to choose 0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5 or 1, in the units of the drawing, or an automatic step that follows the zoom. `N` and `Shift+N` go up and down the list. A step too fine for the zoom still snaps; only some of its lines are drawn.
 - **Real sizes**: line thicknesses, texts, arrowheads and points have a size in the units of the sketch and scale with the geometry, so the picture is the same at any zoom and in PDF, SVG, PNG and TikZ exports.
   - With nothing selected, Properties sets the line thickness, text size, arrow length and point diameter of the whole drawing. Select lines, points, dimensions or notes to give them their own.
@@ -101,7 +102,7 @@ The drawing travels inside the link itself, after the `#`, compressed. There is 
 | `Shift+L` | Centerline | `E` | Fillet |
 | `R` | Rectangle; with a selection, turn it 90° | `T` | Trim |
 | `C` | Circle | `M` | Mirror |
-| `A` | Arc | `O` | Offset |
+| `A` / `Shift+A` | Arc / arrow | `O` | Offset |
 | `P` | Point | `Shift+T` | Text note |
 | `X` or `Q` | Toggle construction | `H` / `Shift+H` | Hide selection / show all |
 | `Ctrl+G` | Group | `G` | Snap to grid |

@@ -271,6 +271,14 @@ input[type="range"] { width: 100%; accent-color: var(--select); }
 .tb:hover { background: var(--hover-bg); }
 .tb[aria-pressed="true"] { background: var(--active-bg); border-color: var(--select); color: var(--select-ink); }
 .tb:disabled { opacity: 0.38; cursor: default; background: transparent; }
+/* Several tools behind one button (data-fly): the corner mark says that holding it opens the list. */
+.tb[hidden] { display: none; }
+.tb[data-fly] { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tb[data-fly]::after { content: ""; position: absolute; right: 3px; bottom: 3px; border: 3px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; opacity: 0.75; }
+.fly-menu button { justify-content: flex-start; }
+.fly-menu button svg { flex: none; }
+.fly-menu button[aria-checked="true"] { color: var(--select-ink); }
+.fly-menu kbd { margin-left: auto; padding-left: 14px; font: 11.5px var(--font-num); color: var(--ink-soft); }
 .only-narrow { display: none; }
 
 /* ---------- main: PropertyManager + sheet ---------- */
@@ -797,23 +805,24 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
           </div>
           <div class="grp">
             <div class="grp-btns">
-              <button class="tb" data-tool="line" title="Line (L)"><svg class="i"><use href="#i-line"/></svg>Line</button>
+              <button class="tb" data-tool="point" title="Point (P)"><svg class="i"><use href="#i-point"/></svg>Point</button>
+              <button class="tb" data-tool="line" data-fly="line" data-key="L" title="Line (L). Hold for Arrow."><svg class="i"><use href="#i-line"/></svg>Line</button>
+              <button class="tb" data-tool="arrow" data-fly="line" data-key="Shift+A" title="Arrow (Shift+A). Hold for Line." hidden><svg class="i"><use href="#i-force"/></svg>Arrow</button>
               <button class="tb" data-tool="centerline" title="Centerline (Shift+L)"><svg class="i"><use href="#i-centerline"/></svg>Centerline</button>
               <button class="tb" data-tool="rect" title="Rectangle (R)"><svg class="i"><use href="#i-rect"/></svg>Rectangle</button>
-              <button class="tb" data-tool="circle" title="Circle (C)"><svg class="i"><use href="#i-circle"/></svg>Circle</button>
-              <button class="tb" data-tool="arc" title="Arc (A)"><svg class="i"><use href="#i-arc"/></svg>Arc</button>
-              <button class="tb" data-tool="slot" title="Straight slot"><svg class="i"><use href="#i-slot"/></svg>Slot</button>
+              <button class="tb" data-tool="circle" data-fly="round" data-key="C" title="Circle (C). Hold for Arc and Slot."><svg class="i"><use href="#i-circle"/></svg>Circle</button>
+              <button class="tb" data-tool="arc" data-fly="round" data-key="A" title="Arc (A). Hold for Circle and Slot." hidden><svg class="i"><use href="#i-arc"/></svg>Arc</button>
+              <button class="tb" data-tool="slot" data-fly="round" title="Straight slot. Hold for Circle and Arc." hidden><svg class="i"><use href="#i-slot"/></svg>Slot</button>
               <button class="tb" data-tool="polygon" title="Polygon"><svg class="i"><use href="#i-polygon"/></svg>Polygon</button>
-              <button class="tb" data-tool="point" title="Point (P)"><svg class="i"><use href="#i-point"/></svg>Point</button>
             </div>
             <div class="grp-label">Sketch</div>
           </div>
           <div class="grp">
             <div class="grp-btns">
               <button class="tb" data-tool="dim" title="Smart Dimension (D)"><svg class="i"><use href="#i-dim"/></svg>Smart Dimension</button>
-              <button class="tb" id="btnAddRel" title="Add Relation: select entities, then pick a relation"><svg class="i"><use href="#i-relation"/></svg>Add Relation</button>
-              <button class="tb" id="btnLink" title="Link Values: select two or more dimensions to give them one shared value"><svg class="i"><use href="#i-link"/></svg>Link Values</button>
-              <button class="tb" id="btnEq" title="Equations and global variables"><svg class="i"><use href="#i-sigma"/></svg>Equations</button>
+              <button class="tb" id="btnAddRel" data-fly="rel" title="Add Relation: select entities, then pick a relation. Hold for Link Values and Equations."><svg class="i"><use href="#i-relation"/></svg>Add Relation</button>
+              <button class="tb" id="btnLink" data-fly="rel" title="Link Values: select two or more dimensions to give them one shared value. Hold for Add Relation and Equations." hidden><svg class="i"><use href="#i-link"/></svg>Link Values</button>
+              <button class="tb" id="btnEq" data-fly="rel" title="Equations and global variables. Hold for Add Relation and Link Values." hidden><svg class="i"><use href="#i-sigma"/></svg>Equations</button>
             </div>
             <div class="grp-label">Constrain</div>
           </div>
@@ -5689,6 +5698,17 @@ function pvLine(R, a, b, dash) {
   const ctx = R.ctx, [ax, ay] = R.toS(a.x, a.y), [bx, by] = R.toS(b.x, b.y);
   ctx.save(); pvStyle(R, dash); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.restore();
 }
+/* The arrowhead of an arrow being drawn, at the size it will have. */
+function pvHead(R, a, b) {
+  atRealSize(R, (Q) => {
+    const ctx = Q.ctx, [ax, ay] = Q.toS(a.x, a.y), [bx, by] = Q.toS(b.x, b.y), L = hyp(bx - ax, by - ay);
+    if (!(L > 1e-6)) return;
+    const len = Math.min(symPx('arrow'), L * 0.9);
+    ctx.save(); ctx.fillStyle = R.pal.under; ctx.beginPath();
+    const P = headPts(bx, by, (bx - ax) / L, (by - ay) / L, len, len * 0.34);
+    ctx.moveTo(P[0], P[1]); ctx.lineTo(P[2], P[3]); ctx.lineTo(P[4], P[5]); ctx.closePath(); ctx.fill(); ctx.restore();
+  });
+}
 function pvPoly(R, pts, closed, dash) {
   const ctx = R.ctx;
   ctx.save(); pvStyle(R, dash); ctx.beginPath();
@@ -5981,10 +6001,13 @@ function clickEngine(spec) {
 }
 const farEnough = (a, b, px = 4) => hyp(a.x - b.x, a.y - b.y) * app.V.s > px;
 
-/* ---------- Line / Centerline ---------- */
-function lineTool(construction) {
+/* ---------- Line / Arrow / Centerline ----------
+   An arrow is a line with an arrowhead at its end. In a chain, the head moves
+   to the last segment, so a bent arrow has only one. */
+function lineTool(name) {
+  const construction = name === 'centerline', arrow = name === 'arrow';
   const T = {
-    name: construction ? 'centerline' : 'line',
+    name,
     init: () => ({ a: null, prev: 0, down: null, drag: false, first: false, cur: null }),
     down(ev) {
       const ts = app.ts;
@@ -6024,7 +6047,7 @@ function lineTool(construction) {
     dbl() { T.cancel(); },
     cancel() { app.ts = T.init(); app.inf = null; app.hud = null; requestRender(); },
     busy: () => !!(app.ts && app.ts.a),
-    preview(R) { const ts = app.ts; if (ts && ts.a && ts.cur) pvLine(R, ts.a, ts.cur, construction || app.opts.construction ? [9, 3, 2, 3] : null); },
+    preview(R) { const ts = app.ts; if (ts && ts.a && ts.cur) { pvLine(R, ts.a, ts.cur, construction || app.opts.construction ? [9, 3, 2, 3] : null); if (arrow) pvHead(R, ts.a, ts.cur); } },
   };
   function lineEnd(ev, ts) {
     const ex = new Set();
@@ -6053,6 +6076,11 @@ function lineTool(construction) {
     const before = snapshot(), sk = app.sk;
     const id = sk.addLine(a.x, a.y, end.x, end.y, { construction: construction || app.opts.construction });
     const L = sk.get(id);
+    if (arrow) {
+      const P = ts.prev ? sk.get(ts.prev) : null;
+      if (P && P.style && P.style.arrow === 'end') { delete P.style.arrow; if (!Object.keys(P.style).length) delete P.style; }
+      L.style = { arrow: 'end' };
+    }
     snapRel(L.p1, a.snap);
     snapRel(L.p2, end.snap);
     if (end.hv) K.addRel(sk, end.hv, [id]);
@@ -7030,8 +7058,9 @@ const SelectTool = {
 
 const TOOLS = {
   select: SelectTool,
-  line: lineTool(false),
-  centerline: lineTool(true),
+  line: lineTool('line'),
+  arrow: lineTool('arrow'),
+  centerline: lineTool('centerline'),
   rect: RectTool,
   circle: CircleTool,
   arc: ArcTool,
@@ -7180,7 +7209,28 @@ function setTool(name) {
 }
 function resetTool() { const T = TOOLS[app.tool]; if (T && T.cancel) T.cancel(); app.ts = T.init ? T.init() : {}; requestRender(); }
 function updateToolbar() {
-  for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', String(b.dataset.tool === app.tool));
+  for (const b of document.querySelectorAll('[data-tool]')) {
+    const on = b.dataset.tool === app.tool;
+    b.setAttribute('aria-pressed', String(on));
+    if (on && b.dataset.fly) showFly(b);
+  }
+}
+/* Tools that share a button (data-fly): only the last one used shows. */
+const flyOf = (b) => [...document.querySelectorAll('.tb[data-fly="' + b.dataset.fly + '"]')];
+function showFly(b) { for (const o of flyOf(b)) o.hidden = o !== b; }
+function openFly(b) {
+  const pick = (o) => { hidePop(); showFly(o); o.click(); };
+  openPop(b, [el('div', { class: 'pop-menu fly-menu', role: 'menu' }, flyOf(b).map((o) => {
+    const it = el('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(o === b), onclick: () => pick(o) });
+    it.append(o.querySelector('svg').cloneNode(true), el('span', { text: o.textContent.trim() }));
+    if (o.dataset.key) it.append(el('kbd', { text: o.dataset.key }));
+    return it;
+  }))], 'Tools', true);
+  // Next to the button when the toolbar is a column, so that it hides no other tool.
+  const pop = $('pop'), r = b.getBoundingClientRect(), bar = b.closest('.ribbon').getBoundingClientRect(), x = bar.left - pop.offsetWidth - 6;
+  if (bar.height > bar.width && x > 8) { pop.style.left = x + 'px'; pop.style.top = Math.max(8, Math.min(r.top, window.innerHeight - pop.offsetHeight - 8)) + 'px'; }
+  const on = pop.querySelector('[aria-checked="true"]');
+  if (on) on.focus({ preventScroll: true });
 }
 function cancelGesture() {
   const g = app.gesture;
@@ -7742,7 +7792,7 @@ function setDriven(c, driven) {
 
 /* ---------- PropertyManager ---------- */
 const TOOL_META = {
-  select: ['Sketch', 'i-select'], line: ['Line', 'i-line'], centerline: ['Centerline', 'i-centerline'],
+  select: ['Sketch', 'i-select'], line: ['Line', 'i-line'], arrow: ['Arrow', 'i-force'], centerline: ['Centerline', 'i-centerline'],
   rect: ['Rectangle', 'i-rect'], circle: ['Circle', 'i-circle'], arc: ['Arc', 'i-arc'], slot: ['Straight Slot', 'i-slot'],
   polygon: ['Polygon', 'i-polygon'], point: ['Point', 'i-point'], dim: ['Smart Dimension', 'i-dim'],
   fillet: ['Sketch Fillet', 'i-fillet'], trim: ['Trim', 'i-trim'], mirror: ['Mirror', 'i-mirror'],
@@ -7754,6 +7804,7 @@ const TOOL_META = {
 function hintFor(name) {
   switch (name) {
     case 'line': return 'Click to start, then click for each segment. Double-click or press Esc to end the chain. Press and drag draws one line.';
+    case 'arrow': return 'Click to start, then click where the arrow points. Click again to bend it: the head moves to the last segment. Double-click or press Esc to end. Press and drag draws one arrow.';
     case 'centerline': return 'Draws construction lines. Use them as mirror axes and symmetry lines.';
     case 'rect': return { corner: 'Click a corner, then the opposite corner, or press and drag.', center: 'Click the center, then a corner. Construction diagonals keep it centered.', '3pt': 'Click two corners to set one side, then click to set the width.' }[app.opts.rect];
     case 'circle': return app.opts.circle === 'center' ? 'Click the center, then a point on the circle.' : 'Click three points on the circle.';
@@ -7780,7 +7831,7 @@ function hintFor(name) {
   }
   return '';
 }
-const DRAW_TOOLS = ['line', 'rect', 'circle', 'arc', 'slot', 'polygon', 'point'];
+const DRAW_TOOLS = ['line', 'arrow', 'rect', 'circle', 'arc', 'slot', 'polygon', 'point'];
 function renderPM() {
   if (!app.sk || !app.an) return;
   const body = $('pmBody');
@@ -8386,7 +8437,7 @@ function showCtx(ev) {
   const items = [];
   const T = TOOLS[app.tool];
   if (app.tool !== 'select') {
-    if (T.busy && T.busy()) items.push([app.tool === 'line' || app.tool === 'centerline' ? 'End chain' : 'Cancel', () => { T.cancel(); renderPM(); }]);
+    if (T.busy && T.busy()) items.push([['line', 'arrow', 'centerline'].includes(app.tool) ? 'End chain' : 'Cancel', () => { T.cancel(); renderPM(); }]);
     items.push(['Select', () => setTool('select')]);
   } else {
     let hit = pick(ev.sx, ev.sy);
@@ -9167,6 +9218,7 @@ function onKeyDown(e) {
   if (k === 'n') { stepGrid(e.shiftKey ? -1 : 1); return; }
   if (k === 't' && e.shiftKey) { setTool('ntext'); return; }
   if (k === 'l' && e.shiftKey) { setTool('centerline'); return; }
+  if (k === 'a' && e.shiftKey) { setTool('arrow'); return; }
   // R turns the selection; with nothing to turn, it draws a rectangle.
   if (k === 'r' && app.tool === 'select' && app.sel.length) { e.preventDefault(); if (turnSelection()) return; }
   const map = { l: 'line', r: 'rect', c: 'circle', a: 'arc', p: 'point', d: 'dim', t: 'trim', e: 'fillet', m: 'mirror', o: 'offset' };
@@ -9190,6 +9242,11 @@ function wireUI() {
     if (selEnts().length < 1) toast('Select the entities to relate (Ctrl+click or drag a box), then pick a relation next to the pointer or in the panel.');
     openPanelOnNarrow(true);
   });
+  for (const b of document.querySelectorAll('.tb[data-fly]')) {
+    b.setAttribute('aria-haspopup', 'menu');
+    holdOpens(b, openFly);
+    b.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); openFly(b); } });
+  }
   $('btnConstruct').addEventListener('click', toggleConstruction);
   $('btnDelete').addEventListener('click', deleteSelection);
   $('btnLink').addEventListener('click', linkFromSelection);
@@ -12052,7 +12109,7 @@ function openAbout() {
 function openShortcuts() {
   hideMenus();
   const rows = [
-    ['L', 'Line'], ['Shift+L', 'Centerline'], ['R', 'Rectangle; with a selection, or a copy being placed, turn it 90°'], ['C', 'Circle'], ['A', 'Arc'], ['P', 'Point'],
+    ['L', 'Line'], ['Shift+L', 'Centerline'], ['R', 'Rectangle; with a selection, or a copy being placed, turn it 90°'], ['C', 'Circle'], ['A', 'Arc'], ['Shift+A', 'Arrow'], ['P', 'Point'],
     ['D', 'Smart Dimension'], ['E', 'Fillet'], ['T', 'Trim'], ['M', 'Mirror'], ['O', 'Offset'], ['Shift+T', 'Text note'],
     ['X / Q', 'Toggle construction'], ['H / Shift+H', 'Hide or show the selection / show everything'], ['Ctrl+G', 'Group the selection'],
     ['G', 'Snap to grid'], ['N / Shift+N', 'Larger / smaller grid step (or hold the snap button)'], ['F', 'Zoom to fit'], ['Ctrl', 'Hold while sketching to skip automatic relations'],
@@ -12122,27 +12179,32 @@ function openGridMenu(anchor) {
 /* The snap button: a click turns snapping on or off; a long press (or a
    right click) opens the steps. The press can also be held, moved onto a
    step and released there. */
-function wireSnapButton() {
-  const b = $('btnSnap');
+/* Holding a button, or a right click on it, opens its list; the press can go on
+   to an item and end there. */
+function holdOpens(b, open) {
   let timer = 0, held = false, picking = false, x = 0, y = 0;
   const stop = () => { clearTimeout(timer); timer = 0; };
   b.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     stop(); x = e.clientX; y = e.clientY;
-    timer = setTimeout(() => { timer = 0; held = true; openGridMenu(b); }, 450);
+    timer = setTimeout(() => { timer = 0; held = true; open(b); }, 450);
   });
   b.addEventListener('pointerleave', stop);
-  // The click that ends a long press must neither toggle snapping nor close the menu.
+  // The click that ends a long press must neither use the button nor close the menu.
   document.addEventListener('pointerdown', () => { held = false; }, true);
   document.addEventListener('click', (e) => { if (held && !picking) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener('pointerup', (e) => {
     stop();
     if (!held || hyp(e.clientX - x, e.clientY - y) < 6) return;
-    const t = document.elementFromPoint(e.clientX, e.clientY), it = t && t.closest('.grid-menu button');
+    const t = document.elementFromPoint(e.clientX, e.clientY), it = t && t.closest('.pop-menu button');
     if (it) { picking = true; it.click(); picking = false; }
   }, true);
   document.addEventListener('pointercancel', stop, true);
-  b.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!held) { stop(); openGridMenu(b); } });
+  b.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!held) { stop(); open(b); } });
+}
+function wireSnapButton() {
+  const b = $('btnSnap');
+  holdOpens(b, openGridMenu);
   b.addEventListener('click', () => setSnap(!app.snapGrid));
   $('gridLbl').addEventListener('click', (e) => { e.stopPropagation(); if ($('pop').hidden) openGridMenu($('gridLbl')); else hidePop(); });
 }
