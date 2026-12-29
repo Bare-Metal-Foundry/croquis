@@ -95,7 +95,7 @@ export async function build(spec) {
   const sk = new K.Sketch();
   sk.units = units;
   const name = String(spec.name || 'Drawing').slice(0, 120);
-  // schematic or drawing: symbols with real sizes, in the units of the description
+  // symbols with real sizes, in the units of the description (pixels without it)
   if (spec.real) {
     const r = { on: true };
     if (typeof spec.real === 'object') for (const q of K.REAL_KEYS) if (spec.real[q] !== undefined) r[q] = L(spec.real[q], 'real.' + q);
@@ -479,7 +479,7 @@ Description (JSON; lengths in "units", angles in degrees)
       Dimensions and notes also take sizes in mm: "widthMm" (lines), "textMm", "arrowMm", and
       "sizeMm" for the symbol of a support, mass, spring or damper.
   "real": true | {"line":0.35,"text":2.5,"arrow":2,"point":1.2}
-      makes a drawing instead of a schematic: every line, text and arrow has a size in "units" of the
+      real sizes instead of pixels: every line, text and arrow has a size in "units" of the
       part, the same in every output (true: usual sizes for the size of the part or of the sheet).
   "measure": [ {"name":"stroke","type":"distance","refs":[...]} ]   values reported, nothing drawn
   "sheet": {"size":"A4|A3|A2|A1|A0|Letter|Tabloid","orient":"landscape|portrait","scale":"1:2"|"auto",

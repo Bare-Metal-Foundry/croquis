@@ -101,7 +101,7 @@ Every entity has an `id` that the rest of the description refers to. `"construct
 
 `origin` is the fixed point (0, 0). Parts chain: `plate.bottom.start`.
 
-Optional `style` on any entity: `color` (`ink grey red orange amber green teal cyan blue violet magenta brown` or `#rrggbb`), `dash` (`dash hidden dot dashdot center phantom`), `width` (px), `fill` (a color: fills a circle or a closed outline) and `fillOpacity` (0–1). A filled outline with a filled hole of the same fill shows the hole empty. Outlines may share a corner or an edge; an edge whose fill has no closed outline is listed in `warnings`. On a `point`: `marker` (`dot circle square diamond cross x`), `size` (px, the radius of the marker) and `width` (px, the stroke of circle, cross and x). Instead of px, `widthMm` (thickness) and `sizeMm` (diameter of a point's marker) give real sizes in mm: see [Schematic or drawing](#schematic-or-drawing-optional).
+Optional `style` on any entity: `color` (`ink grey red orange amber green teal cyan blue violet magenta brown` or `#rrggbb`), `dash` (`dash hidden dot dashdot center phantom`), `width` (px), `fill` (a color: fills a circle or a closed outline) and `fillOpacity` (0–1). A filled outline with a filled hole of the same fill shows the hole empty. Outlines may share a corner or an edge; an edge whose fill has no closed outline is listed in `warnings`. On a `point`: `marker` (`dot circle square diamond cross x`), `size` (px, the radius of the marker) and `width` (px, the stroke of circle, cross and x). Instead of px, `widthMm` (thickness) and `sizeMm` (diameter of a point's marker) give real sizes in mm: see [Real sizes](#real-sizes-optional).
 
 ### Relations
 
@@ -156,13 +156,13 @@ Anchors: a point (`"rod.end"`), a line midpoint (`"rod.mid"`), a position along 
 
 `"measure": [{ "name": "stroke", "type": "distance", "refs": ["a", "b"] }]` — values computed on the solved sketch and returned in the report; nothing is drawn. Same types as dimensions. Useful to read results off a mechanism (a position, an angle, a length).
 
-### Schematic or drawing (optional)
+### Real sizes (optional)
 
-By default the figure is a schematic: line thicknesses, texts and arrowheads are in px, whatever the size of the part. `"real": true` makes it a drawing: each of them has a real size on the part, the same in every output, and the web app opens it that way.
+By default, line thicknesses, texts and arrowheads are in px, whatever the size of the part. With `"real": true`, each of them has a real size on the part, the same in every output, as in the web app. The web app always uses real sizes: a file made without them gets some that suit the view when it opens.
 
 `"real": { "line": 0.35, "text": 2.5, "arrow": 2, "point": 1.2 }` sets the line thickness, text size, arrow length and point diameter, in `units` (all optional; the others follow the lines, or else the texts). With `true`, they are the usual print sizes at the scale of the sheet, or without a sheet sizes that suit the part.
 
-Items can have their own, in mm: `widthMm` and `sizeMm` in a `style`, `widthMm` (lines), `textMm` and `arrowMm` on a dimension or a note, `sizeMm` on a support, mass, spring or damper. In a schematic they show in proportion.
+Items can have their own, in mm: `widthMm` and `sizeMm` in a `style`, `widthMm` (lines), `textMm` and `arrowMm` on a dimension or a note, `sizeMm` on a support, mass, spring or damper. Without `real` they show in proportion.
 
 ### Drawing sheet (optional)
 

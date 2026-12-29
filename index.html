@@ -359,9 +359,6 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .grid-menu button { justify-content: flex-start; }
 .grid-menu button::before { content: ""; flex: none; width: 12px; }
 .grid-menu button[aria-checked="true"]::before { content: "✓"; color: var(--select-ink); }
-.fbtn.fmode { flex-basis: 100%; height: 22px; gap: 3px; margin-bottom: 2px; font: 500 11px var(--font-ui); color: var(--ink); border: 1px solid var(--rule); }
-.fbtn.fmode svg { width: 14px; height: 14px; flex: none; }
-.fbtn.fmode[aria-pressed="true"] { color: var(--select-ink); border-color: currentColor; }
 .fbtn.funits { width: auto; height: 22px; padding: 0 6px; font: 12px var(--font-num); color: var(--ink); border: 1px solid var(--rule); }
 .dirty-star { margin-left: -4px; font-weight: 600; font-size: 17px; color: var(--hover); cursor: help; }
 
@@ -547,8 +544,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   .dtab-new { width: 30px; padding: 0; justify-content: center; }
   .dtab-new .lbl-new { display: none; }
   .fview { grid-area: view; flex-wrap: nowrap; }
-  .fview .zoom, .fview .funits, .fview .fmode { flex-basis: auto; margin: 0; }
-  .fview .fmode { width: auto; padding: 0 5px; }
+  .fview .zoom, .fview .funits { flex-basis: auto; margin: 0; }
   .fview .zoom { display: none; }
   .stage { grid-area: stage; }
   .ribbon { grid-area: tools; flex-direction: row; width: auto; padding: 0; }
@@ -665,8 +661,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 4l8.5 4.5L12 13 3.5 8.5z"/><path d="M3.5 12.5L12 17l8.5-4.5M3.5 16.5L12 21l8.5-4.5"/></symbol>
     <symbol id="i-gridlines" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16" opacity=".7"/></symbol>
-    <symbol id="i-schematic" viewBox="0 0 24 24"><path d="M6 6.5h12v11H6z" opacity=".7"/><g fill="currentColor" stroke="none"><circle cx="6" cy="6.5" r="2.5"/><circle cx="18" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><circle cx="18" cy="17.5" r="2.5"/></g></symbol>
-    <symbol id="i-drawing" viewBox="0 0 24 24"><path d="M4 4.5h16v9H4z"/><path d="M4 16v5M20 16v5M4 18.5h16" stroke-width="1.2"/><path d="M4 18.5l3.6-1.5v3zM20 18.5l-3.6-1.5v3z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-points" viewBox="0 0 24 24"><path d="M6 6.5h12v11H6z" opacity=".7"/><g fill="currentColor" stroke="none"><circle cx="6" cy="6.5" r="2.5"/><circle cx="18" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><circle cx="18" cy="17.5" r="2.5"/></g></symbol>
     <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
     <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.8"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"/></symbol>
@@ -899,9 +894,9 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       </nav>
       <div class="fview" role="group" aria-label="View">
         <button class="fbtn funits" id="btnUnits" type="button" title="Units of this drawing: click to switch between millimetres and inches">mm</button>
-        <button class="fbtn fmode" id="btnMode" type="button" aria-pressed="false"><svg class="i sm"><use href="#i-schematic"/></svg><span id="modeLbl">Schematic</span></button>
       <button class="fbtn" id="btnGrid" type="button" aria-pressed="true" title="Show or hide the grid" aria-label="Grid"><svg class="i sm"><use href="#i-gridlines"/></svg></button>
       <button class="fbtn" id="btnSnap" type="button" aria-pressed="false" title="Snap to grid (G)" aria-label="Snap to grid" aria-haspopup="menu"><svg class="i sm"><use href="#i-grid"/></svg></button>
+      <button class="fbtn" id="btnPoints" type="button" aria-pressed="true" title="Show or hide the points at line ends, corners and centers. They help to place relations and are never printed." aria-label="Points at line ends"><svg class="i sm"><use href="#i-points"/></svg></button>
       <button class="fbtn" id="btnFit" type="button" title="Zoom to fit (F)" aria-label="Zoom to fit"><svg class="i sm"><use href="#i-fit"/></svg></button>
         <button class="zoom" id="gridLbl" type="button" aria-label="Grid step" aria-haspopup="menu"></button>
         <span class="zoom" id="zoomLbl" title="Zoom: screen pixels per millimetre"></span>
@@ -1589,10 +1584,10 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     if (o && typeof o === 'object') for (const k of keys) if (posMm(o[k])) out[k] = posMm(o[k]);
     return Object.keys(out).length ? out : null;
   }
-  /* Schematic or drawing: on is true for a drawing, where every symbol has a
-     size in mm and scales with the geometry; k is the mm that one pixel of a
-     symbol stands for (own: chosen by the user); line, text, arrow and point
-     are the sizes (mm) of what has none of its own. */
+  /* Real sizes of the symbols (lines, points, arrowheads, texts): k is the mm
+     that one pixel of a symbol stands for (own: chosen by the user); line,
+     text, arrow and point are the sizes (mm) of what has none of its own. on
+     is always true in the app; the command line draws in pixels without it. */
   const REAL_KEYS = ['line', 'text', 'arrow', 'point'];
   function cleanReal(o) {
     if (!o || typeof o !== 'object') return null;
@@ -4544,16 +4539,15 @@ function lookColor(R, e, src) {
   if (custom && app.colorMode !== 'status') return colorOf(custom, DARK) || R.pal.ink;
   return status === 'full' ? R.pal.ink : R.pal.under;
 }
-/* ---------- schematic and drawing ----------
+/* ---------- real sizes ----------
    Symbols (line thicknesses, points, arrowheads, the values of dimensions,
-   notes) are designed in pixels. In a schematic they keep that size on
-   screen whatever the zoom. In a drawing (sk.real.on) one of those pixels
-   stands for realK() mm, so symbols scale with the geometry and the picture
-   is the same at any zoom and in every export. A size given in mm (widthMm,
-   sizeMm, textMm, arrowMm) is kept as it is; toPx() turns it into symbol
-   pixels, so it shows in the same proportion in a schematic. */
+   notes) are designed in pixels. One of those pixels stands for realK() mm,
+   so symbols scale with the geometry and the picture is the same at any zoom
+   and in every export. A size given in mm (widthMm, sizeMm, textMm, arrowMm)
+   is kept as it is; toPx() turns it into symbol pixels. Only the command line
+   can do without (realOn() is false): its figures are then in pixels. */
 const SYMBOL = { line: 1.6, text: 13, arrow: 9, point: 5.8 };
-const realOn = () => !!(app.sk && app.sk.real && app.sk.real.on);
+const realOn = () => !window.CROQUIS_HEADLESS || !!(app.sk && app.sk.real && app.sk.real.on);
 /* The usual pen thicknesses: each about 1.4 times the one before. */
 const PENS = [1, 1.4, 2, 2.5, 3.5, 5, 7, 10];
 function penNear(v) {
@@ -4569,10 +4563,30 @@ function realK() {
   if (q.k > 0 && q.own) return q.k;
   if (sheetShown()) return K.sheetK(sk.sheet) / PX_PER_MM; // the usual print sizes on that paper
   if (q.k > 0) return q.k;
+  if (!window.CROQUIS_HEADLESS) return kFor(app.V.s); // still empty: the sizes follow the view
   const b = sk.bbox(), span = b ? Math.max(b.x1 - b.x0, b.y1 - b.y0) : 0;
   return kFor(span > 1e-9 ? 600 / span : 4);
 }
-/* mm to symbol pixels; a schematic keeps them within what can be read. */
+/* mm per symbol pixel for the drawing as it shows at s px per mm; with the
+   whole sketch in view when only a corner of it does, or without s. */
+function viewK(s) {
+  const b = app.sk.bbox(), span = b ? Math.max(b.x1 - b.x0, b.y1 - b.y0) : 0;
+  if (span > 1e-6) {
+    sizeCanvas();
+    const f = fitZoom(b);
+    if (!(s > f / 3 && s < f * 2)) s = f;
+  }
+  return kFor(s > 0 ? s : 6);
+}
+/* The sizes of a drawing are set by its first line, at the zoom it is drawn
+   with, or when a drawing that has none yet opens; they stay from then on. */
+function keepSizes(k) {
+  const sk = app.sk, q = sk.real = Object.assign({}, sk.real, { on: true });
+  if (q.own) return;
+  if (sk.ents.size <= 1 && !sk.notes.size) delete q.k;
+  else if (!(q.k > 0)) q.k = k || kFor(app.V.s);
+}
+/* mm to symbol pixels; figures in pixels keep them within what can be read. */
 const toPx = (mm) => { const v = mm / realK(); return realOn() ? v : clamp(v, 0.5, 60); };
 /* Size (symbol px) of what has none of its own. */
 const symPx = (key) => { const q = app.sk.real; return q && q[key] > 0 ? toPx(q[key]) : SYMBOL[key]; };
@@ -4580,8 +4594,8 @@ const lineDef = (R) => (R.exp && !realOn() && !(app.sk.real && app.sk.real.line)
 /* Thickness on screen of a line w thick: never so thin that it is lost. */
 const hair = (R, w) => (R.z && !R.exp ? Math.max(w, 0.6 / R.z) : w);
 /* Runs draw(Q) with a context Q whose unit is the symbol pixel, z times
-   larger than R's: everything drawn there has its real size. In a schematic
-   Q is R. Boxes kept for picking are turned back into R's units (inScreen). */
+   larger than R's: everything drawn there has its real size. In a figure in
+   pixels Q is R. Boxes kept for picking are turned back into R's units (inScreen). */
 function atRealSize(R, draw) {
   if (!realOn() || R.z) { draw(R); return; }
   const z = R.s * realK(), page = R.exp && typeof R.ctx.scale !== 'function';
@@ -4697,15 +4711,7 @@ function selectAll() {
 
 /* ---------- model pipeline: snapshot, commit, undo ---------- */
 const snapshot = () => JSON.stringify(app.sk.toJSON());
-/* Schematic or drawing is a way of looking, not a change: undo leaves it. */
-function restoreSnap(s) {
-  const was = app.sk && app.sk.real;
-  app.sk = K.Sketch.fromJSON(JSON.parse(s));
-  if (!was) return;
-  const q = app.sk.real = app.sk.real || { on: false };
-  q.on = was.on;
-  if (!(q.k > 0) && was.k > 0 && !was.own) q.k = was.k;
-}
+function restoreSnap(s) { app.sk = K.Sketch.fromJSON(JSON.parse(s)); }
 function refresh() {
   hideCtx();
   app.an = K.analyze(app.sk);
@@ -4722,6 +4728,7 @@ function commit(before) {
   if (app.placing) placeNow();
   if (before !== undefined && before !== null) {
     syncTemplateTexts();
+    keepSizes();
     fitTexts();
     if (snapshot() === before) { refresh(); return false; }
     app.undo.push(before);
@@ -4782,6 +4789,20 @@ function sizeCanvas() {
   if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
   app.W = W; app.H = H; app.dpr = dpr;
 }
+/* Shows the drawing that opens as it was left, or whole. One that has no
+   sizes yet gets those that suit this view. */
+function openView(v) {
+  const fresh = !(app.sk.real && app.sk.real.k > 0);
+  if (v && v.s > 0 && Number.isFinite(v.cx) && Number.isFinite(v.cy)) {
+    app.V = { cx: v.cx, cy: v.cy, s: v.s };
+    keepSizes(viewK(v.s));
+    return;
+  }
+  keepSizes(viewK());
+  zoomFit();
+  // The notes count in the fit, and their size depends on the sizes.
+  if (fresh && app.sk.real.k > 0) { app.sk.real.k = kFor(app.V.s); zoomFit(); }
+}
 const MAX_ZOOM = 20000; // px per mm: 20 px between the lines of the finest grid
 function zoomAt(sx, sy, k) {
   const [wx, wy] = toW(sx, sy);
@@ -4790,19 +4811,19 @@ function zoomAt(sx, sy, k) {
   app.V.cy = wy + (sy - app.H / 2) / app.V.s;
   requestRender();
 }
+const fitZoom = (b) => clamp(Math.min((app.W - 120) / Math.max(b.x1 - b.x0, 1), (app.H - 110) / Math.max(b.y1 - b.y0, 1)), 0.02, 400);
 /* Fits the geometry and the visible notes. Notes have parts sized in
    pixels (labels, arrowheads), so their extent depends on the zoom: two
    passes settle it. */
 function zoomFit() {
   sizeCanvas();
   const geo = unionBox(app.sk.bbox(), extraWorldBox());
-  const fit = (b) => clamp(Math.min((app.W - 120) / Math.max(b.x1 - b.x0, 1), (app.H - 110) / Math.max(b.y1 - b.y0, 1)), 0.02, 400);
-  let box = geo, s = geo ? fit(geo) : 6;
+  let box = geo, s = geo ? fitZoom(geo) : 6;
   for (let pass = 0; pass < 2; pass++) {
     const nb = notesWorldBox(s);
     if (!nb) break;
     box = geo ? { x0: Math.min(geo.x0, nb.x0), y0: Math.min(geo.y0, nb.y0), x1: Math.max(geo.x1, nb.x1), y1: Math.max(geo.y1, nb.y1) } : nb;
-    s = fit(box);
+    s = fitZoom(box);
   }
   if (!box) { app.V = { cx: 0, cy: 0, s: 6 }; requestRender(); return; }
   app.V = { cx: (box.x0 + box.x1) / 2, cy: (box.y0 + box.y1) / 2, s };
@@ -4975,16 +4996,16 @@ function drawEntities(R) {
   for (const e of sk.ents.values()) {
     if (e.type !== 'point' || e.origin || sk.textOf(e.id) || !sk.entVisible(e.id)) continue;
     if (R.exp && ((e.owner && !e.style) || e.construction)) continue;
-    // Plain ends and centers are handles, not part of a drawing: there they
-    // only show under the pointer and when selected, at their size on
-    // screen. Those with their own format always show.
+    // Plain ends and centers are handles to place relations, not part of the
+    // drawing: they are never exported and can be hidden. They still show
+    // under the pointer and when selected. Those with their own format stay.
     const handle = e.owner && !e.style, z = R.z || 1;
-    if (handle && !isSelE(e.id) && !app.hot.has(e.id) && (realOn() || (marked.size && marked.has(at(e))))) continue;
+    if (handle && !isSelE(e.id) && !app.hot.has(e.id) && (!app.showPoints || app.readonly || (marked.size && marked.has(at(e))))) continue;
     const owner = e.owner ? sk.get(e.owner) : null;
     const st = e.style || {};
     let col = lookColor(R, e, owner && st.color ? { style: st } : owner || e);
     let r = pointR(e);
-    if (handle) r /= z;
+    if (handle) r = Math.max(r, 0.7 * entLook(R, owner).width, 0.9 / z); // never lost under a thick line
     if (!R.exp) {
       if (isSelE(e.id)) { col = R.pal.select; r = Math.max(r + 1.5 / z, 3.4 / z); }
       else if (app.hot.has(e.id)) { col = R.pal.hover; r = Math.max(r + 1.3 / z, 3.2 / z); }
@@ -7614,7 +7635,7 @@ function pmSketch(out) {
     tip('Dimension.', 'Press ', kbd('D'), ', pick entities, click to place, type the value. Type ', kbd('=D1/2'), ' to drive it by an equation.'),
     tip('Link.', 'Select two dimensions and use Link Values: changing one changes both.'),
     tip('Format.', 'Select lines or points to set their color, line style and thickness.'),
-    tip('Schematic or drawing.', 'The button by the units switches between symbols that keep their size on screen and a drawing at scale, where each thickness, arrow and text has its real size.'),
+    tip('Points.', 'The button by the grid ones shows or hides the points at line ends, corners and centers. They help to place relations and are never printed.'),
     tip('Organize.', kbd('Ctrl+G'), ' groups the selection. ', kbd('H'), ' hides the selected groups and shows them again; ', kbd('Shift+H'), ' shows everything.'),
     tip('Grid.', kbd('G'), ' snaps to the grid. ', kbd('N'), ' and ', kbd('Shift+N'), ' change its step; hold the snap button for the list.'),
     tip('Annotate.', 'The Notes tab adds text, forces, torques and supports that stay attached to the geometry.'),
@@ -7913,8 +7934,8 @@ function pmStyle(out, items) {
   const curves = items.filter((e) => e.type !== 'point'), pts = items.filter((e) => e.type === 'point');
   const common = (list, get) => { const v = list.map(get); return v.every((x) => x === v[0]) ? v[0] : undefined; };
   const near = (v) => Math.round(v * 100) / 100, lineK = app.sk.real && app.sk.real.line, RR = makeRC(app.ctx);
-  // Presets in pixels, with their real size when there is one.
-  const pxName = (v) => (sized() ? sizeText(toMm(v)) : v + ' px'), usual = (v) => (v === 1.6 && !lineK ? null : v);
+  // The presets are in symbol pixels: their names give the real size.
+  const pxName = (v) => sizeText(toMm(v)), usual = (v) => (v === 1.6 && !lineK ? null : v);
   const real = (...f) => kids.push(el('div', { class: 'fields', style: 'margin-bottom:10px' }, ...f));
   const kids = [styleRow('Color', swatchPicker(common(items, (e) => (e.style && e.style.color) || null), (v) => applyStyle(items, { color: v }), 'auto'))];
   if (curves.length) {
@@ -7926,7 +7947,7 @@ function pmStyle(out, items) {
     const gw = el('div', { class: 'optgrid six' });
     for (const v of WIDTHS) gw.append(optBtn(linePreview([], v, false), w === v, pxName(v), () => applyStyle(curves, { width: usual(v), widthMm: null })));
     kids.push(styleRow('Thickness', gw));
-    if (sized()) real(...sizeField('pmRealW', 'Real thickness', curves, (e) => (e.style && e.style.widthMm) || toMm(entLook(RR, e).width), (v) => applyStyle(curves, { widthMm: v, width: null })));
+    real(...sizeField('pmRealW', 'Real thickness', curves, (e) => (e.style && e.style.widthMm) || toMm(entLook(RR, e).width), (v) => applyStyle(curves, { widthMm: v, width: null })));
   }
   if (pts.length) {
     const mk = common(pts, (e) => (e.style && e.style.marker) || 'dot');
@@ -7939,13 +7960,13 @@ function pmStyle(out, items) {
       const gp = el('div', { class: 'optgrid six' });
       for (const v of WIDTHS) gp.append(optBtn(linePreview([], v, false), pw === v, pxName(v), () => applyStyle(pts, { width: usual(v), widthMm: null })));
       kids.push(styleRow('Point thickness', gp));
-      if (sized()) real(...sizeField('pmRealPW', 'Real thickness', pts, (e) => (e.style && e.style.widthMm) || toMm(pointW(e) || 1.6), (v) => applyStyle(pts, { widthMm: v, width: null })));
+      real(...sizeField('pmRealPW', 'Real thickness', pts, (e) => (e.style && e.style.widthMm) || toMm(pointW(e) || 1.6), (v) => applyStyle(pts, { widthMm: v, width: null })));
     } else kids.push(el('p', { class: 'note-line', text: 'Circle, Cross and X also have a thickness.' }));
     const sz = common(pts, (e) => (e.owner && !(e.style && (e.style.marker || e.style.size || e.style.sizeMm)) ? 0 : near(pointR(e))));
     const gs = el('div', { class: 'optgrid' });
     for (const [v, lab] of POINT_SIZES) gs.append(optBtn(document.createTextNode(lab), sz === v, 'Size ' + lab, () => applyStyle(pts, { size: v, sizeMm: null })));
     kids.push(styleRow('Point size', gs));
-    if (sized()) real(...sizeField('pmRealP', 'Real diameter', pts, (e) => (e.style && e.style.sizeMm) || toMm(2 * pointR(e)), (v) => applyStyle(pts, { sizeMm: v, size: null })));
+    real(...sizeField('pmRealP', 'Real diameter', pts, (e) => (e.style && e.style.sizeMm) || toMm(2 * pointR(e)), (v) => applyStyle(pts, { sizeMm: v, size: null })));
   }
   if (curves.length) pmFill(kids, curves);
   if (items.some((e) => e.style)) kids.push(el('div', { class: 'btn-row' }, el('button', { class: 'btn', type: 'button', text: 'Reset format', onclick: () => applyStyle(fillTargets(items), { color: null, dash: null, width: null, widthMm: null, marker: null, size: null, sizeMm: null, fill: null, fillOp: null }) })));
@@ -8218,8 +8239,7 @@ function loadSketch(sk, meta, view) {
   $('docName').value = app.doc.name;
   setTool('select');
   app.an = K.analyze(sk);
-  if (view && view.s > 0 && Number.isFinite(view.cx) && Number.isFinite(view.cy)) app.V = { cx: view.cx, cy: view.cy, s: view.s };
-  else zoomFit();
+  openView(view);
   fitTexts();
   refresh();
   setSaveState();
@@ -8417,7 +8437,7 @@ function textMeasurer() {
 }
 function buildSVG(scale) {
   if (sheetShown()) return buildSheetSVG();
-  // A drawing has one size: the scale only matters for a schematic.
+  // Real sizes give one figure: the scale only matters for one in pixels.
   const s = realOn() ? 1 / realK() : scale > 0 ? scale : 4;
   const vw = exportView(s);
   const ctx = new SvgCtx();
@@ -8512,7 +8532,7 @@ function buildDXF() {
     else if (e.type === 'arc') { const g = sk.arcGeom(e); E.push('0', 'ARC', ...props(e), '10', n(g.c.x), '20', n(g.c.y), '30', '0.0', '40', n(g.r), '50', deg(g.a1), '51', deg(g.a2)); count++; }
     else if (e.type === 'point' && !e.owner && !e.origin) { const p = sk.P(e.id); E.push('0', 'POINT', ...props(e), '10', n(p.x), '20', n(p.y), '30', '0.0'); count++; }
   }
-  // Notes go on their own layers, at the scale of the SVG export (4 px per mm for a schematic).
+  // Notes go on their own layers, at the scale of the SVG export (4 px per mm for a figure in pixels).
   const s = realOn() ? 1 / realK() : 4, vw = exportView(s);
   const R = makeRC(textMeasurer(), { exp: true, V: vw.V, W: vw.W, H: vw.H });
   const W = (x, y) => R.toW(x, y);
@@ -8672,7 +8692,7 @@ function savePrefs() {
   if (app.readonly) return;
   lsSet(LS_PREFS, JSON.stringify({
     opts: app.opts, showRel: app.showRel, showDims: app.showDims, snapGrid: app.snapGrid, gridSize: app.gridSize,
-    colorMode: app.colorMode, showNames: app.showNames, side: app.sidePref, tab: app.tab, showGrid: app.showGrid, showHelp: app.showHelp, showOrigin: app.showOrigin,
+    colorMode: app.colorMode, showNames: app.showNames, side: app.sidePref, tab: app.tab, showGrid: app.showGrid, showPoints: app.showPoints, showHelp: app.showHelp, showOrigin: app.showOrigin,
   }));
 }
 function loadPrefs() {
@@ -8688,6 +8708,7 @@ function loadPrefs() {
     if (p.colorMode === 'status' || p.colorMode === 'style') app.colorMode = p.colorMode;
     if (typeof p.showNames === 'boolean') app.showNames = p.showNames;
     if (typeof p.showGrid === 'boolean') app.showGrid = p.showGrid;
+    if (typeof p.showPoints === 'boolean') app.showPoints = p.showPoints;
     if (typeof p.showOrigin === 'boolean') app.showOrigin = p.showOrigin;
     if (typeof p.showHelp === 'boolean') app.showHelp = p.showHelp;
     if (typeof p.side === 'boolean') app.sidePref = p.side;
@@ -9921,7 +9942,7 @@ function editNoteText(id) {
   let sx, sy;
   if (cached && cached.dl.label) { sx = cached.dl.label.x - 7; sy = cached.dl.label.y - 5; }
   else { const P = sk.anchorPos(n.a) || { x: 0, y: 0 }; [sx, sy] = toS(P.x, P.y); }
-  openTextEditor(sx, sy, n.text, n.type === 'text' ? editorPx(n.mm) : realOn() ? editorPx(toMm(noteSizes(n).text)) : 14, (text) => {
+  openTextEditor(sx, sy, n.text, n.type === 'text' ? editorPx(n.mm) : editorPx(toMm(noteSizes(n).text)), (text) => {
     const cur = app.sk.notes.get(id);
     if (!cur || text === cur.text) return;
     const before = snapshot();
@@ -10022,9 +10043,7 @@ function pmNoteFields(out, n) {
   const num = (id, label, value, unit, onSet) => rows.push(...numField(id, label, value, unit, false, onSet));
   const txt = (id, label, value, key) => rows.push(...fieldRow(id, label, inputField(id, value, { text: true, label, onCommit: (v) => set({ [key]: v }) })));
   const fields = () => el('div', { class: 'fields' }, ...rows.splice(0));
-  // Sizes of symbols: in mm once they have a scale, in pixels before.
-  const symbol = (id, label, key, lo, hi) => (sized() ? rows.push(...sizeField(id, label, [n], () => n.sizeMm || toMm(noteSizes(n).size), (v) => set({ sizeMm: v })))
-    : num(id, label, n[key], 'px', (v) => set({ [key]: clamp(v, lo, hi), sizeMm: null })));
+  const symbol = (id, label) => rows.push(...sizeField(id, label, [n], () => n.sizeMm || toMm(noteSizes(n).size), (v) => set({ sizeMm: v })));
   const positive = (key) => (v) => { if (v > 0) set({ [key]: v }); else { toast('Use a value above zero.', 'err'); renderPM(); } };
   switch (n.type) {
     case 'text': {
@@ -10065,18 +10084,18 @@ function pmNoteFields(out, n) {
       break;
     case 'support':
       num('pmAng', 'Angle', n.ang, '°', (v) => set({ ang: norm360(v) }));
-      symbol('pmSize', 'Size', 'size', 8, 80);
+      symbol('pmSize', 'Size');
       out.push(sec('Support', segmented('segKind', SUPPORT_KINDS, n.kind, (v) => set({ kind: v })), el('div', { style: 'height:8px' }), fields()));
       break;
     case 'spring':
       txt('pmLabel', 'Label', n.text, 'text');
       num('pmCoils', 'Coils', n.coils, '', (v) => set({ coils: clamp(Math.round(v), 1, 30) }));
-      symbol('pmWidth', 'Width', 'width', 4, 60);
+      symbol('pmWidth', 'Width');
       out.push(sec('Spring', fields()));
       break;
     case 'damper':
       txt('pmLabel', 'Label', n.text, 'text');
-      symbol('pmWidth', 'Width', 'width', 4, 60);
+      symbol('pmWidth', 'Width');
       out.push(sec('Damper', fields()));
       break;
     case 'frame':
@@ -10089,7 +10108,7 @@ function pmNoteFields(out, n) {
       break;
     case 'mass':
       txt('pmLabel', 'Label', n.text, 'text');
-      symbol('pmSize', 'Size', 'size', 6, 60);
+      symbol('pmSize', 'Size');
       out.push(sec('Center of mass', fields()));
       break;
   }
@@ -10120,7 +10139,7 @@ function pmNotes(out, ids) {
   const colors = notes.map((n) => n.color || null), sameColor = colors.every((c) => c === colors[0]);
   const widths = notes.map((n) => Math.round(noteWidth(n) * 100) / 100), sameW = widths.every((w) => w === widths[0]);
   const gw = el('div', { class: 'optgrid six' });
-  for (const v of WIDTHS) gw.append(optBtn(linePreview([], v, false), sameW && widths[0] === v, sized() ? sizeText(toMm(v)) : v + ' px', () => patchNotes(notes, { w: v, widthMm: null })));
+  for (const v of WIDTHS) gw.append(optBtn(linePreview([], v, false), sameW && widths[0] === v, sizeText(toMm(v)), () => patchNotes(notes, { w: v, widthMm: null })));
   const labelled = notes.filter((n) => n.type !== 'text' && n.type !== 'support' && (n.text || n.type === 'frame')), arrows = notes.filter((n) => ['force', 'moment', 'load', 'frame'].includes(n.type) || (n.type === 'text' && n.leader));
   const real = (id, label, list, key, px) => (list.length ? sizeField(id, label, list, (n) => n[key] || toMm(noteSizes(n)[px]), (v) => patchNotes(list, { [key]: v })) : []);
   out.push(sec('Layer and format',
@@ -10128,7 +10147,7 @@ function pmNotes(out, ids) {
     el('div', { style: 'height:10px' }),
     styleRow('Color', swatchPicker(sameColor ? colors[0] : undefined, (v) => patchNotes(notes, { color: v }), 'layer')),
     styleRow('Thickness', gw),
-    sized() ? el('div', { class: 'fields' }, ...real('pmNoteW', 'Real thickness', notes, 'widthMm', 'w'), ...real('pmNoteTx', 'Text size', labelled, 'textMm', 'text'), ...real('pmNoteAr', 'Arrow length', arrows, 'arrowMm', 'arrow')) : null));
+    el('div', { class: 'fields' }, ...real('pmNoteW', 'Real thickness', notes, 'widthMm', 'w'), ...real('pmNoteTx', 'Text size', labelled, 'textMm', 'text'), ...real('pmNoteAr', 'Arrow length', arrows, 'arrowMm', 'arrow'))));
   out.push(sec(null, el('div', { class: 'btn-row' },
     notes.length === 1 && noteHasText(notes[0]) ? el('button', { class: 'btn', type: 'button', text: 'Edit text', onclick: () => editNoteText(notes[0].id) }) : null,
     el('button', { class: 'btn', type: 'button', onclick: hideToggle }, svgUse('i-hide'), 'Hide (H)'),
@@ -11220,6 +11239,7 @@ const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) { /* ignore
 Object.assign(app.opts, { offsetD: 5, offsetBoth: false, offsetChain: true, offsetBase: false, scaleFirst: true });
 app.readonly = false;
 app.showGrid = true;
+app.showPoints = true;
 app.showOrigin = false;
 app.selLayer = 0;
 app.showHelp = true;
@@ -11260,7 +11280,7 @@ function restoreTab(t) {
   app.an = K.analyze(app.sk);
   $('docName').value = app.doc.name;
   setTool('select');
-  if (t.V && t.V.s > 0) app.V = Object.assign({}, t.V); else zoomFit();
+  openView(t.V);
   fitTexts();
   refresh();
   setSaveState();
@@ -11745,7 +11765,6 @@ function updateUnitsUI() {
   const z = $('zoomLbl');
   if (z && app.sk) z.textContent = fmtZoom();
   updateGridUI();
-  syncMode();
 }
 function setUnits(u) {
   if (app.readonly || !app.sk || (app.sk.units || 'mm') === u) return;
@@ -11819,72 +11838,33 @@ function wireSnapButton() {
   $('gridLbl').addEventListener('click', (e) => { e.stopPropagation(); if ($('pop').hidden) openGridMenu($('gridLbl')); else hidePop(); });
 }
 function setShowGrid(v) { app.showGrid = !!v; $('btnGrid').setAttribute('aria-pressed', String(app.showGrid)); savePrefs(); renderPM(); requestRender(); }
-/* ---------- schematic or drawing: the switch ---------- */
-/* mm per symbol pixel that keeps the picture as it is on screen; as it is
-   with the whole sketch in view when only a corner of it is shown. */
-function viewK() {
-  const b = app.sk.bbox();
-  let v = app.V.s;
-  if (b) {
-    const f = Math.min((app.W - 120) / Math.max(b.x1 - b.x0, 1e-9), (app.H - 110) / Math.max(b.y1 - b.y0, 1e-9));
-    if (f > 0 && f < 1e6 && !(v > f / 3 && v < f * 2)) v = f;
-  }
-  return kFor(v);
-}
+function setShowPoints(v) { app.showPoints = !!v; $('btnPoints').setAttribute('aria-pressed', String(app.showPoints)); savePrefs(); requestRender(); }
+
+/* ---------- real sizes of the drawing ---------- */
 const sizeText = (mm) => fmt(+(mm / unitK()).toPrecision(2), 5) + ' ' + unitName();
-function setDrawing(on) {
-  const sk = app.sk;
-  if (!sk || realOn() === !!on) return;
-  const q = sk.real = Object.assign({}, sk.real, { on: !!on });
-  if (on && !(q.k > 0)) q.k = viewK();
-  if (!app.readonly) markDirty();
-  syncMode(); renderPM(); requestRender();
-  toast(on ? 'Drawing: everything has its real size and scales with the zoom. Lines ' + sizeText(toMm(symPx('line'))) + ', texts ' + sizeText(toMm(symPx('text'))) + '.' + (app.readonly ? '' : ' Change them in the properties.')
-    : 'Schematic: lines, points and dimension values keep their size on screen.');
-}
-function syncMode() {
-  const b = $('btnMode');
-  if (!b || !app.sk) return;
-  const on = realOn();
-  b.setAttribute('aria-pressed', String(on));
-  b.firstElementChild.firstElementChild.setAttribute('href', on ? '#i-drawing' : '#i-schematic');
-  $('modeLbl').textContent = on ? 'Drawing' : 'Schematic';
-  b.title = on ? 'Drawing: lines, points, arrows and texts have real sizes and scale with the zoom. Click for a schematic.'
-    : 'Schematic: lines, points, arrows and texts keep their size on screen at any zoom. Click for a drawing, where everything has its real size.';
-}
 /* Changes the sizes of the whole drawing: patch gives those of what has none
    of its own, in mm; by multiplies every one of them. */
 function setRealSizes(patch, by) {
   const sk = app.sk;
-  if (!sk.real || !(sk.real.k > 0)) sk.real = Object.assign({ on: false, k: sheetShown() ? realK() : viewK() }, sk.real);
   const before = snapshot(), q = sk.real;
   if (by) { q.k = realK() * by; q.own = true; for (const k of K.REAL_KEYS) if (q[k]) q[k] *= by; }
   else if (patch) Object.assign(q, patch);
-  else { delete q.own; for (const k of K.REAL_KEYS) delete q[k]; q.k = viewK(); }
+  else { delete q.own; for (const k of K.REAL_KEYS) delete q[k]; q.k = viewK(app.V.s); }
   commit(before);
 }
 function pmReal(out) {
-  const q = app.sk.real || {}, on = realOn(), kids = [
-    segmented('segMode', [[false, 'Schematic'], [true, 'Drawing']], on, setDrawing),
-    el('p', { class: 'note-line', text: on ? 'Everything has a real size and scales with the geometry, on screen and in the exports.' : 'Lines, points, arrows and dimension values keep their size on screen, so they are easy to see at any zoom.' })];
-  if (sized()) {
-    const def = (key) => q[key] || toMm(SYMBOL[key]), one = [0];
-    const row = (id, label, key) => sizeField(id, label, one, () => def(key), (v) => setRealSizes({ [key]: v }));
-    const line = def('line'), step = (dir) => setRealSizes(null, penNext(line, dir) / line);
-    kids.push(el('div', { style: 'height:8px' }),
-      el('div', { class: 'fields' }, ...row('pmRealLine', 'Line thickness', 'line'), ...row('pmRealText', 'Text size', 'text'), ...row('pmRealArrow', 'Arrow length', 'arrow'), ...row('pmRealPoint', 'Point diameter', 'point')),
-      el('p', { class: 'note-line', text: 'For everything that has no size of its own.' + (sheetShown() ? ' Printed on the ' + scaleText(app.sk.sheet) + ' sheet: lines ' + sizeText(line / K.sheetK(app.sk.sheet)) + ', texts ' + sizeText(def('text') / K.sheetK(app.sk.sheet)) + '.' : '') }),
-      el('div', { class: 'btn-row', style: 'margin-top:6px' },
-        el('button', { class: 'btn', type: 'button', text: 'All smaller', onclick: () => step(-1) }),
-        el('button', { class: 'btn', type: 'button', text: 'All larger', onclick: () => step(1) }),
-        q.own || K.REAL_KEYS.some((k) => q[k]) ? el('button', { class: 'btn', type: 'button', text: 'Automatic', title: sheetShown() ? 'The usual print sizes at the scale of the sheet' : 'The sizes a schematic shows at this zoom', onclick: () => setRealSizes() }) : null));
-  } else kids.push(el('p', { class: 'note-line', text: 'Switch to Drawing to set thicknesses and lengths in ' + unitName() + '.' }));
-  out.push(sec('Schematic or drawing', ...kids));
+  const q = app.sk.real || {}, def = (key) => q[key] || toMm(SYMBOL[key]), one = [0];
+  const row = (id, label, key) => sizeField(id, label, one, () => def(key), (v) => setRealSizes({ [key]: v }));
+  const line = def('line'), step = (dir) => setRealSizes(null, penNext(line, dir) / line);
+  out.push(sec('Sizes',
+    el('div', { class: 'fields' }, ...row('pmRealLine', 'Line thickness', 'line'), ...row('pmRealText', 'Text size', 'text'), ...row('pmRealArrow', 'Arrow length', 'arrow'), ...row('pmRealPoint', 'Point diameter', 'point')),
+    el('p', { class: 'note-line', text: 'Real sizes, the same at any zoom and in the exports, for everything that has none of its own.' + (sheetShown() ? ' Printed on the ' + scaleText(app.sk.sheet) + ' sheet: lines ' + sizeText(line / K.sheetK(app.sk.sheet)) + ', texts ' + sizeText(def('text') / K.sheetK(app.sk.sheet)) + '.' : '') }),
+    el('div', { class: 'btn-row', style: 'margin-top:6px' },
+      el('button', { class: 'btn', type: 'button', text: 'All smaller', onclick: () => step(-1) }),
+      el('button', { class: 'btn', type: 'button', text: 'All larger', onclick: () => step(1) }),
+      q.own || K.REAL_KEYS.some((k) => q[k]) ? el('button', { class: 'btn', type: 'button', text: 'Automatic', title: sheetShown() ? 'The usual print sizes at the scale of the sheet' : 'Sizes that suit the drawing as it is in view', onclick: () => setRealSizes() }) : null)));
 }
 /* ---- fields for sizes in mm ---- */
-/* They show once symbols have a scale: in a drawing, with a sheet, or after
-   the sketch has been a drawing once. */
-const sized = () => realOn() || sheetShown() || !!(app.sk.real && app.sk.real.k > 0);
 const toMm = (px) => +(px * realK()).toPrecision(3);
 function sizeField(id, label, list, get, set) {
   const v = list.map(get), same = v.every((x) => Math.abs(x - v[0]) <= 1e-6 * v[0]);
@@ -11894,7 +11874,7 @@ function sizeField(id, label, list, get, set) {
 }
 /* Real sizes of dimensions. */
 function pmDimSizes(out, dims) {
-  if (!sized() || !dims.length) return;
+  if (!dims.length) return;
   const set = (patch) => {
     const before = snapshot();
     for (const d of dims) { const c = app.sk.cons.get(d.id), f = patch && K.sizesMm(Object.assign({}, c.fmt, patch)); if (f) c.fmt = f; else delete c.fmt; }
@@ -11956,7 +11936,8 @@ function applyTheme(t, save) {
 function wireExtras() {
   $('btnGrid').addEventListener('click', () => setShowGrid(!app.showGrid));
   $('btnGrid').setAttribute('aria-pressed', String(app.showGrid));
-  $('btnMode').addEventListener('click', () => setDrawing(!realOn()));
+  $('btnPoints').addEventListener('click', () => setShowPoints(!app.showPoints));
+  $('btnPoints').setAttribute('aria-pressed', String(app.showPoints));
   setShowHelp(app.showHelp);
   $('btnFull').addEventListener('click', toggleFullscreen);
   document.addEventListener('fullscreenchange', syncFullscreen);
@@ -12093,7 +12074,7 @@ function drawSheet(R) {
   const S = (u, v) => { const w = g.W(u, v); return R.toS(w.x, w.y); };
   const ink = R.exp ? '#111418' : R.pal['ink-soft'];
   const faint = R.exp ? '#111418' : R.pal['ink-soft'];
-  const lw = (mm) => (R.exp ? mm * m : clamp(mm * m, 0.5, realOn() ? 1e4 : 3));
+  const lw = (mm) => (R.exp ? mm * m : Math.max(mm * m, 0.5));
   ctx.save();
   ctx.setLineDash([]);
   if (!R.exp) {

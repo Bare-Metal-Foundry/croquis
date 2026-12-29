@@ -27,10 +27,10 @@ npx github:Bare-Metal-Foundry/croquis build spec.json --svg figure.svg --pdf fig
 - Line, centerline, rectangle (corner, center, 3‑point), circle, arc (centerpoint, tangent, 3‑point), slot, polygon, point.
 - Relations are added as you draw (horizontal, vertical, coincident, midpoint, tangent…), shown as small badges you can select and delete. To add one yourself, Ctrl+click two entities (or drag a box around them): the relations they can take come up next to the pointer as icons, ready to pick (hold the pointer over one to read its name). `Esc` or a click elsewhere closes the list. A relation that covers an existing one replaces it: Fix on a vertical line takes the place of Vertical. Dimensions are never removed.
 - **Grid steps**: hold the snap button (or right-click it, or click the step under it) to choose 0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5 or 1, in the units of the drawing, or an automatic step that follows the zoom. `N` and `Shift+N` go up and down the list. A step too fine for the zoom still snaps; only some of its lines are drawn.
-- **Schematic or drawing**: the button under the units switches between two ways of showing the same sketch.
-  - *Schematic*: lines, points, arrowheads and dimension values keep their size on screen at any zoom, which is easy to draw with.
-  - *Drawing*: each of them has a real size, in the units of the sketch, and scales with the geometry. The picture is the same at any zoom and in PDF, SVG, PNG and TikZ exports. The plain dots at corners, line ends and centers are left out; they still show under the pointer and when selected.
-  - Real sizes: with nothing selected, Properties sets the line thickness, text size, arrow length and point diameter of the whole drawing. Select lines, points, dimensions or notes to give them their own. With a sheet, the automatic sizes are the usual print sizes at its scale. The first time, they are taken from what is on screen, so nothing jumps.
+- **Real sizes**: line thicknesses, texts, arrowheads and points have a size in the units of the sketch and scale with the geometry, so the picture is the same at any zoom and in PDF, SVG, PNG and TikZ exports.
+  - With nothing selected, Properties sets the line thickness, text size, arrow length and point diameter of the whole drawing. Select lines, points, dimensions or notes to give them their own.
+  - A new drawing takes its sizes from the zoom at its first line, and an older one from the view it opens with. With a sheet, they are the usual print sizes at its scale.
+- **Points at line ends**: a button by the grid ones shows or hides the points at line ends, corners and centers. They help to place relations and are never exported, so hide them to see the drawing as it will print. Hidden ones still show under the pointer and when selected. Points you placed yourself, and those you gave a format, stay.
 - **Point format**: select any point, a corner, line end or center included, to choose its marker (dot, circle, square, diamond, cross, X), its size, its colour and the thickness of the stroke (circle, cross and X). Corners, ends and centers with their own format are also drawn in PDF, SVG and TikZ exports.
 - Under-defined geometry is blue and can be dragged; fully defined geometry turns black; conflicts turn red. With several items selected, dragging one of them moves them all, each keeping its shape and size; what is fixed or tied to the origin stays. The Properties panel counts the degrees of freedom left.
 - **Millimetres or inches**, per drawing (the unit button in the footer). Type `2in` or `50 mm` anywhere to mix units.
@@ -110,7 +110,7 @@ The drawing travels inside the link itself, after the `#`, compressed. There is 
 | `Ctrl+S` | Save | `Esc` | Cancel, back to Select |
 | `Ctrl` (hold) | Sketch without automatic relations | `N` / `Shift+N` | Larger / smaller grid step |
 
-Wheel to zoom; middle or right drag (or Space + drag) to pan. The unit switch, the schematic/drawing switch, the grid, snap and fit buttons and the zoom sit at the foot of the toolbar; the open drawings are listed at the bottom of the left panel. Help › Keyboard shortcuts shows this list in the app.
+Wheel to zoom; middle or right drag (or Space + drag) to pan. The unit switch, the grid, snap, points and fit buttons and the zoom sit at the foot of the toolbar; the open drawings are listed at the bottom of the left panel. Help › Keyboard shortcuts shows this list in the app.
 
 ## Using a drawing in LaTeX
 
