@@ -367,8 +367,9 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .rel-row .x:hover { color: var(--over); background: var(--hover-bg); }
 .glyph-ico { width: 20px; height: 20px; flex: none; border-radius: 4px; background: var(--rel-bg); border: 1px solid var(--rel-line); color: var(--rel-ink); display: inline-flex; align-items: center; justify-content: center; }
 .glyph-ico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.rel-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-.rel-btn { display: flex; align-items: center; gap: 7px; padding: 5px 7px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font-weight: 500; font-size: 13.5px; text-align: left; }
+.rel-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+.rel-btn { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 2px 3px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font-weight: 500; font-size: 12.5px; text-align: left; }
+.rel-btn span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rel-btn:hover { border-color: var(--select); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font-weight: 500; }
 .btn:hover { border-color: var(--select); }
@@ -559,6 +560,40 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .opt[aria-pressed="true"] { border-color: var(--select); background: var(--active-bg); color: var(--select-ink); }
 .opt svg { width: 100%; height: 14px; overflow: visible; }
 .opt svg.mk { width: 16px; height: 16px; }
+.optgrid.seven { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+/* One line per property in the panel, so that a selection fits without scrolling. */
+.pm-body .sec { padding: 7px 12px 7px; }
+.pm-body .sec h3 { display: flex; align-items: center; min-height: 16px; margin-bottom: 5px; }
+.reset { margin-left: auto; padding: 0 4px; border: 0; background: transparent; font: 500 12px var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--select-ink); }
+.reset:hover { text-decoration: underline; }
+.pm-tools { display: flex; gap: 2px; flex: none; }
+.pm-tools:empty { display: none; }
+.fmt-row { display: flex; align-items: center; gap: 5px; min-height: 26px; margin-top: 5px; }
+.fmt-row .optgrid { flex: 1; min-width: 0; gap: 3px; }
+.fmt-row .opt { height: 26px; padding: 0 3px; }
+.fmt-row > .opt { flex: none; width: 26px; }
+.fmt-row .lab { font-size: 13px; color: var(--ink-soft); }
+.fmt-row input[type="range"] { flex: 1; min-width: 0; }
+.fmt-row > .sw { flex: none; width: 20px; height: 20px; }
+.bare { flex: none; width: 82px; }
+.bare .num, .two .num { padding: 3px 5px; font-size: 12.5px; }
+.fields.two { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px 6px; }
+.two .unit { display: none; }
+.pm-body .field-text { field-sizing: content; max-height: 140px; }
+.pm-body #pmNoteText { min-height: 48px; }
+.pm-body .chks { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.refs { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-soft); }
+@media (pointer: fine) {
+  .pm-body .swatches { grid-template-columns: repeat(14, 16px); justify-content: space-between; gap: 0; padding: 2px 3px; }
+  .pm-body .swatches .sw { width: 16px; height: 16px; }
+  .pm-body .swatches .sw[aria-pressed="true"] { box-shadow: 0 0 0 1.5px var(--panel), 0 0 0 3px var(--select); }
+}
+.rel-tags { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }
+.rel-tags .rel-row { gap: 5px; padding: 1px 1px 1px 2px; border: 1px solid var(--rule); font-size: 13px; }
+.rel-tags .rn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rel-tags .glyph-ico { width: 18px; height: 18px; }
+.rel-tags .x svg { width: 14px; height: 14px; }
+.more { width: 100%; height: 24px; border: 0; background: transparent; text-align: left; font-size: 13px; color: var(--select-ink); }
 .note-line { font-size: 12.5px; color: var(--ink-soft); margin: 4px 0 0; }
 .field-text { width: 100%; min-width: 0; padding: 5px 8px; border: 1px solid var(--rule); border-radius: 5px; background: var(--field); font: 14px var(--font-ui); }
 .field-text:focus { border-color: var(--select); outline: none; }
@@ -832,6 +867,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
           <div class="pm-head">
             <svg class="i sm" id="pmIcon"><use href="#i-select"/></svg>
             <h2 id="pmTitle">Sketch</h2>
+            <div class="pm-tools" id="pmTools" role="group" aria-label="Actions on the selection"></div>
           </div>
           <div class="pm-body" id="pmBody"></div>
         </div>
@@ -7891,6 +7927,7 @@ function renderPM() {
   else { const t = pmSelection(frag); title = t.title; icon = t.icon; }
   $('pmTitle').textContent = title;
   $('pmIcon').firstElementChild.setAttribute('href', '#' + icon);
+  $('pmTools').replaceChildren(...(app.tool === 'select' ? pmActions() : []));
   const key = app.tool + ' ' + app.sel.join(), top = pmAbout.doc === app.doc && pmAbout.key === key ? body.scrollTop : 0;
   pmAbout = { doc: app.doc, key };
   body.replaceChildren(...frag);
@@ -8008,6 +8045,34 @@ function relRow(c) {
   el('span', { class: 'rn', title: name + ': ' + refs }, name + ' ', el('small', { text: refs })),
   el('button', { class: 'x', type: 'button', title: 'Delete relation', 'aria-label': 'Delete ' + name, onclick: () => deleteCons([c.id]) }, svgUse('i-x')));
 }
+/* What can be done to the selection, next to its name: always in reach. */
+function pmActions() {
+  if (!app.sel.length) return [];
+  const btn = (icon, title, act, on) => {
+    const b = el('button', { class: 'mini' + (on ? ' on' : ''), type: 'button', title, 'aria-label': title, onclick: act }, svgUse(icon));
+    if (on !== undefined) b.setAttribute('aria-pressed', String(on));
+    return b;
+  };
+  const curves = selEnts().map((id) => app.sk.get(id)).filter((e) => e && !e.origin && !e.owner), cons = selCons();
+  const hides = app.sel.length > cons.length || cons.some((id) => app.sk.cons.get(id).dim);
+  const all = curves.length > 0 && curves.every((e) => e.construction);
+  return [curves.length ? btn('i-construct', all ? 'Construction geometry: click to make it solid (X)' : 'Make it construction geometry (X)', toggleConstruction, all) : null,
+    hides ? btn('i-hide', 'Hide (H)', hideToggle) : null, btn('i-trash', 'Delete (Del)', deleteSelection)].filter(Boolean);
+}
+/* The relations of the selected geometry as small tags: what each one ties
+   shows under the pointer. A long list starts folded. */
+let relUnfold = '';
+function relTags(rels) {
+  const key = app.sel.join(), max = 8, shown = relUnfold === key || rels.length <= max ? rels : rels.slice(0, max - 1);
+  const list = el('ul', { class: 'rel-tags' }, shown.map((c) => {
+    const li = relRow(c), name = relLabel(c.type);
+    li.title = li.querySelector('.rn').title;
+    li.querySelector('.rn').replaceChildren(name);
+    return li;
+  }));
+  if (shown !== rels) list.append(el('li', {}, el('button', { class: 'more', type: 'button', text: (rels.length - shown.length) + ' more…', onclick: () => { relUnfold = key; renderPM(); } })));
+  return list;
+}
 function pmSelection(out) {
   const sk = app.sk, ents = selEnts(), cons = selCons(), notes = selNotes();
   const dims = cons.filter((id) => sk.cons.get(id).dim);
@@ -8026,24 +8091,20 @@ function pmSelection(out) {
   }
   if (!ents.length) {
     out.push(sec('Relations', el('ul', { class: 'rel-list' }, cons.map((id) => relRow(sk.cons.get(id))))));
-    out.push(sec(null, el('div', { class: 'btn-row' }, el('button', { class: 'btn danger', type: 'button', onclick: deleteSelection }, svgUse('i-trash'), 'Delete'))));
     return { title: cons.length === 1 ? relLabel(sk.cons.get(cons[0]).type) : total + ' items', icon: 'i-relation' };
   }
   const rels = relationsFor(ents);
-  out.push(sec('Existing relations', rels.length ? el('ul', { class: 'rel-list' }, rels.map(relRow)) : el('p', { class: 'hint', text: 'None yet.' })));
+  if (rels.length) out.push(sec('Relations', relTags(rels)));
   const avail = K.availableRelations(sk, ents);
-  out.push(sec('Add relations', avail.length
-    ? el('div', { class: 'rel-btns' }, avail.map((a) => el('button', { class: 'rel-btn', type: 'button', onclick: () => applyRelations(a) }, glyphIco((K.REL_INFO[a.key] || {}).glyph), relLabel(a.key))))
+  out.push(sec('Add a relation', avail.length
+    ? el('div', { class: 'rel-btns' }, avail.map((a) => el('button', { class: 'rel-btn', type: 'button', title: relLabel(a.key), onclick: () => applyRelations(a) }, glyphIco((K.REL_INFO[a.key] || {}).glyph), el('span', { text: relLabel(a.key) }))))
     : el('p', { class: 'hint', text: ents.length === 1 ? 'Select a second entity to see the relations you can add.' : 'No relation applies to this combination.' })));
   const curves = ents.map((id) => sk.get(id)).filter((e) => e && !e.origin && !e.owner);
-  pmStyle(out, formatTargets(ents));
-  pmOrganize(out, curves.map((e) => keyE(e.id)).concat(dims.map(keyC)));
-  if (curves.length) {
-    const all = curves.every((e) => e.construction);
-    out.push(sec('Options', checkbox('pmCons', 'For construction', all, () => toggleConstruction())));
-  }
+  const styled = formatTargets(ents), own = styled.filter((e) => e.type !== 'point');
+  pmStyle(out, styled);
   if (ents.length === 1 && !sk.ents.sides.has(ents[0])) pmParams(out, sk.get(ents[0]));
-  out.push(sec(null, el('div', { class: 'btn-row' }, el('button', { class: 'btn danger', type: 'button', onclick: deleteSelection }, svgUse('i-trash'), 'Delete'))));
+  if (own.length) pmLabelOf(out, own);
+  pmOrganize(out, curves.map((e) => keyE(e.id)).concat(dims.map(keyC)));
   const e0 = sk.get(ents[0]);
   const icon = { point: 'i-point', line: e0.construction ? 'i-centerline' : 'i-line', circle: 'i-circle', arc: 'i-arc' }[e0.type];
   return { title: total === 1 ? sk.nameOf(ents[0]) : total + ' items', icon: total === 1 ? icon : 'i-select' };
@@ -8061,7 +8122,9 @@ function pmParams(out, e) {
   app.pmEntity = e.id;
   app.pmFieldMap = e.type === 'point' ? [['pmX', 'x'], ['pmY', 'y']] : e.type === 'line' ? [['pmLen', 'len'], ['pmAng', 'ang'], ['pmX1', 'x1'], ['pmY1', 'y1'], ['pmX2', 'x2'], ['pmY2', 'y2']] : [['pmCX', 'cx'], ['pmCY', 'cy'], ['pmR', 'r']];
   void fieldsList;
-  out.push(sec('Parameters', el('div', { class: 'fields' }, ...rows), locked && !e.origin ? el('p', { class: 'hint', style: 'margin-top:8px', text: 'Fully defined: change it through its dimensions.' }) : null));
+  const box = sec(locked && !e.origin ? 'Position · fully defined' : 'Position', el('div', { class: 'fields two' }, ...rows));
+  if (locked && !e.origin) box.title = 'Fully defined: change it through its dimensions.';
+  out.push(box);
 }
 let pmValTimer = 0;
 function schedulePMValues() {
@@ -8176,13 +8239,11 @@ function pmDimension(out, c) {
     kids.push(el('div', { class: 'btn-row', style: 'margin-top:6px' }, el('button', { class: 'btn', type: 'button', text: 'Remove equation', onclick: () => unlinkDimsUI([c.id]) })));
   }
   kids.push(el('div', { style: 'height:6px' }), checkbox('pmDriven', 'Driven (reference only)', c.driven, (v) => setDriven(c, v)));
+  kids.push(el('p', { class: 'refs', text: 'Between ' + c.refs.map((r) => sk.nameOf(r)).join(' and ') }));
+  if (c.refs.length === 1) kids[kids.length - 1].textContent = 'On ' + sk.nameOf(c.refs[0]);
   out.push(sec('Dimension', ...kids));
-  out.push(sec('Measures', el('ul', { class: 'rel-list' }, c.refs.map((r) => el('li', { class: 'rel-row' }, el('span', { class: 'rn', text: sk.nameOf(r) }))))));
   pmDimSizes(out, [c]);
   pmOrganize(out, [keyC(c.id)]);
-  out.push(sec(null, el('div', { class: 'btn-row' },
-    !c.driven ? el('button', { class: 'btn', type: 'button', text: 'Edit on sheet', onclick: () => openModify(c.id) }) : null,
-    el('button', { class: 'btn danger', type: 'button', onclick: deleteSelection }, svgUse('i-trash'), 'Delete'))));
 }
 function pmDims(out, dims) {
   const sk = app.sk;
@@ -8199,7 +8260,6 @@ function pmDims(out, dims) {
     el('div', { style: 'height:8px' }), el('div', { class: 'btn-row' }, ...acts)));
   pmDimSizes(out, dims);
   pmOrganize(out, dims.map((c) => keyC(c.id)));
-  out.push(sec(null, el('div', { class: 'btn-row' }, el('button', { class: 'btn danger', type: 'button', onclick: deleteSelection }, svgUse('i-trash'), 'Delete'))));
 }
 
 /* ---------- line format pickers ---------- */
@@ -8270,6 +8330,34 @@ function formatTargets(ids) {
   }
   return [...out];
 }
+/* Several controls on one line; a number field without its label (the title
+   says what it is); a color that opens the palette. */
+const fmtRow = (...kids) => el('div', { class: 'fmt-row' }, ...kids);
+function bare([lab, field]) {
+  const inp = field.querySelector('input');
+  inp.title = lab.textContent; inp.setAttribute('aria-label', lab.textContent);
+  field.classList.add('bare');
+  return field;
+}
+function colorBtn(current, title, mode, onPick) {
+  const b = el('button', { class: 'sw' + (current ? '' : ' ' + (current === undefined ? 'layer' : mode)), type: 'button', title, 'aria-label': title, 'aria-haspopup': 'dialog' });
+  if (current) b.style.setProperty('--c', colorOf(current, DARK));
+  // The click that opens the palette must not close it.
+  b.addEventListener('click', (e) => { e.stopPropagation(); openColorPop(b, current, mode, onPick, title.split(':')[0]); });
+  return b;
+}
+function arrowPreview(kind) {
+  const s = svgEl('svg', { viewBox: '0 0 30 14', 'aria-hidden': 'true' });
+  s.append(svgEl('path', { d: 'M4 7h22', stroke: 'currentColor', 'stroke-width': '1.6' }));
+  if (kind === 'start' || kind === 'both') s.append(svgEl('path', { d: 'M2 7l8-4v8z', fill: 'currentColor' }));
+  if (kind === 'end' || kind === 'both') s.append(svgEl('path', { d: 'M28 7l-8-4v8z', fill: 'currentColor' }));
+  return s;
+}
+function alignPreview(kind) {
+  const s = svgEl('svg', { viewBox: '0 0 16 14', 'aria-hidden': 'true' }), x = (w) => (kind === 'left' ? 1 : kind === 'right' ? 15 - w : 8 - w / 2);
+  s.append(svgEl('path', { d: [14, 8, 11].map((w, i) => 'M' + x(w) + ' ' + (3 + 4 * i) + 'h' + w).join(''), stroke: 'currentColor', 'stroke-width': '1.6' }));
+  return s;
+}
 function pmStyle(out, items) {
   if (!items.length) return;
   const curves = items.filter((e) => e.type !== 'point'), pts = items.filter((e) => e.type === 'point');
@@ -8277,50 +8365,53 @@ function pmStyle(out, items) {
   const near = (v) => Math.round(v * 100) / 100, lineK = app.sk.real && app.sk.real.line, RR = makeRC(app.ctx);
   // The presets are in symbol pixels: their names give the real size.
   const pxName = (v) => sizeText(toMm(v)), usual = (v) => (v === 1.6 && !lineK ? null : v);
-  const real = (...f) => kids.push(el('div', { class: 'fields', style: 'margin-bottom:10px' }, ...f));
-  const kids = [styleRow('Color', swatchPicker(common(items, (e) => (e.style && e.style.color) || null), (v) => applyStyle(items, { color: v }), 'auto'))];
+  const kids = [swatchPicker(common(items, (e) => (e.style && e.style.color) || null), (v) => applyStyle(items, { color: v }), 'auto')];
   if (curves.length) {
     const dash = common(curves, (e) => (e.style && e.style.dash) || (e.construction ? 'construct' : 'solid'));
-    const g = el('div', { class: 'optgrid' });
+    const g = el('div', { class: 'optgrid seven', role: 'group', 'aria-label': 'Line style' });
     for (const k of ['solid', 'dash', 'hidden', 'dot', 'dashdot', 'center', 'phantom']) g.append(optBtn(linePreview(DASHES[k].pat, 1.6, k === 'dot'), dash === k, DASHES[k].name, () => applyStyle(curves, { dash: k })));
-    kids.push(styleRow('Line style', g));
+    kids.push(fmtRow(g));
     const w = common(curves, (e) => near(entLook(RR, e).width));
     const gw = el('div', { class: 'optgrid six' });
     for (const v of WIDTHS) gw.append(optBtn(linePreview([], v, false), w === v, pxName(v), () => applyStyle(curves, { width: usual(v), widthMm: null })));
-    kids.push(styleRow('Thickness', gw));
-    real(...sizeField('pmRealW', 'Real thickness', curves, (e) => (e.style && e.style.widthMm) || toMm(entLook(RR, e).width), (v) => applyStyle(curves, { widthMm: v, width: null })));
+    kids.push(fmtRow(gw, bare(sizeField('pmRealW', 'Thickness', curves, (e) => (e.style && e.style.widthMm) || toMm(entLook(RR, e).width), (v) => applyStyle(curves, { widthMm: v, width: null })))));
     const ends = curves.filter((e) => e.type !== 'circle');
     if (ends.length) {
       const ar = common(ends, (e) => (e.style && e.style.arrow) || 'none');
-      kids.push(styleRow('Arrowheads', segmented('segArrow', [['none', 'None'], ['start', 'Start'], ['end', 'End'], ['both', 'Both']], ar, (v) => applyStyle(ends, v === 'none' ? { arrow: null, arrowMm: null } : { arrow: v }))));
+      const ga = el('div', { class: 'optgrid', id: 'segArrow', role: 'group', 'aria-label': 'Arrowheads' });
+      for (const [v, lab] of [['none', 'No arrowhead'], ['start', 'Arrowhead at the start'], ['end', 'Arrowhead at the end'], ['both', 'Arrowheads at both ends']]) {
+        const b = optBtn(arrowPreview(v), ar === v, lab, () => applyStyle(ends, v === 'none' ? { arrow: null, arrowMm: null } : { arrow: v }));
+        b.dataset.v = v;
+        ga.append(b);
+      }
       const arrowed = ends.filter((e) => e.style && e.style.arrow);
-      if (arrowed.length) real(...sizeField('pmRealArrowE', 'Arrow length', arrowed, (e) => e.style.arrowMm || toMm(symPx('arrow')), (v) => applyStyle(arrowed, { arrowMm: v })));
+      kids.push(fmtRow(ga, arrowed.length ? bare(sizeField('pmRealArrowE', 'Arrow length', arrowed, (e) => e.style.arrowMm || toMm(symPx('arrow')), (v) => applyStyle(arrowed, { arrowMm: v }))) : null));
     }
   }
   if (pts.length) {
     const mk = common(pts, (e) => (e.style && e.style.marker) || 'dot');
     const gm = el('div', { class: 'optgrid six' });
     for (const k of Object.keys(MARKERS)) gm.append(optBtn(markerPreview(k), mk === k, MARKERS[k], () => applyStyle(pts, { marker: k === 'dot' ? null : k })));
-    kids.push(styleRow('Point marker', gm));
+    gm.setAttribute('aria-label', 'Point marker');
+    kids.push(fmtRow(gm));
     const stroked = (e) => e.construction || LINE_MARKERS.includes(e.style && e.style.marker);
     if (pts.some(stroked)) {
       const pw = common(pts, (e) => near(pointW(e) || 1.6));
       const gp = el('div', { class: 'optgrid six' });
       for (const v of WIDTHS) gp.append(optBtn(linePreview([], v, false), pw === v, pxName(v), () => applyStyle(pts, { width: usual(v), widthMm: null })));
-      kids.push(styleRow('Point thickness', gp));
-      real(...sizeField('pmRealPW', 'Real thickness', pts, (e) => (e.style && e.style.widthMm) || toMm(pointW(e) || 1.6), (v) => applyStyle(pts, { widthMm: v, width: null })));
+      kids.push(fmtRow(gp, bare(sizeField('pmRealPW', 'Stroke thickness', pts, (e) => (e.style && e.style.widthMm) || toMm(pointW(e) || 1.6), (v) => applyStyle(pts, { widthMm: v, width: null })))));
     } else kids.push(el('p', { class: 'note-line', text: 'Circle, Cross and X also have a thickness.' }));
     const sz = common(pts, (e) => (e.owner && !(e.style && (e.style.marker || e.style.size || e.style.sizeMm)) ? 0 : near(pointR(e))));
     const gs = el('div', { class: 'optgrid' });
     for (const [v, lab] of POINT_SIZES) gs.append(optBtn(document.createTextNode(lab), sz === v, 'Size ' + lab, () => applyStyle(pts, { size: v, sizeMm: null })));
-    kids.push(styleRow('Point size', gs));
-    real(...sizeField('pmRealP', 'Real diameter', pts, (e) => (e.style && e.style.sizeMm) || toMm(2 * pointR(e)), (v) => applyStyle(pts, { sizeMm: v, size: null })));
+    kids.push(fmtRow(gs, bare(sizeField('pmRealP', 'Diameter', pts, (e) => (e.style && e.style.sizeMm) || toMm(2 * pointR(e)), (v) => applyStyle(pts, { sizeMm: v, size: null })))));
   }
   if (curves.length) pmFill(kids, curves);
-  if (items.some((e) => e.style)) kids.push(el('div', { class: 'btn-row' }, el('button', { class: 'btn', type: 'button', text: 'Reset format', onclick: () => applyStyle(fillTargets(items), { color: null, dash: null, width: null, widthMm: null, marker: null, size: null, sizeMm: null, fill: null, fillOp: null, arrow: null, arrowMm: null }) })));
+  const reset = !items.some((e) => e.style) ? null : el('button', { class: 'reset', type: 'button', text: 'Reset', title: 'Back to the usual format', onclick: () => applyStyle(fillTargets(items), { color: null, dash: null, width: null, widthMm: null, marker: null, size: null, sizeMm: null, fill: null, fillOp: null, arrow: null, arrowMm: null }) });
   if (app.colorMode === 'status') kids.push(el('p', { class: 'note-line', text: 'Status colors are on under Display, so lines show their definition status instead of these colors.' }));
-  out.push(sec(curves.length ? 'Line format' : 'Point format', ...kids));
-  if (curves.length) pmLabelOf(out, curves);
+  const box = sec(curves.length ? 'Format' : 'Point format', ...kids);
+  if (reset) box.firstElementChild.append(reset);
+  out.push(box);
 }
 /* The label of the closed shape that the selected curves belong to. */
 function pmLabelOf(out, curves) {
@@ -8334,15 +8425,20 @@ function pmLabelOf(out, curves) {
     const label = K.cleanLabel(Object.assign({ mm: newTextMM() }, l, patch));
     applyStyle([holder], { label });
   };
-  const ta = el('textarea', { class: 'field-text', id: 'pmShapeLabel', rows: '2', 'aria-label': 'Label of the shape' });
+  const ta = el('textarea', { class: 'field-text', id: 'pmShapeLabel', rows: '1', placeholder: 'Text inside the shape', 'aria-label': 'Label of the shape', title: 'Written inside the closed shape, wrapped and centered. It gets smaller if it does not fit.' });
   ta.value = l ? l.text : '';
   ta.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ta.blur(); } });
   ta.addEventListener('change', () => { if (ta.value !== (l ? l.text : '')) set({ text: ta.value }); });
-  const kids = [ta, el('p', { class: 'note-line', text: ch ? 'Written inside the closed shape, wrapped and centered. It gets smaller if it does not fit.' : 'Not shown: this line is no longer part of a closed shape.' })];
-  if (l) kids.push(el('div', { class: 'fields' }, ...numField('pmLabelSize', 'Size', l.mm, 'mm', false, (v) => { if (v > 0) set({ mm: v }); else { toast('Use a value above zero.', 'err'); renderPM(); } })),
-    el('div', { style: 'height:8px' }), segmented('segLabelAlign', ALIGNS, l.align || 'center', (v) => set({ align: v })), el('div', { style: 'height:6px' }),
-    checkbox('pmLabelBold', 'Bold', !!l.bold, (v) => set({ bold: v })),
-    styleRow('Text color', swatchPicker(l.color || null, (v) => set({ color: v || undefined }), 'auto')));
+  const kids = [ta];
+  if (!ch) kids.push(el('p', { class: 'note-line', text: 'Not shown: this line is no longer part of a closed shape.' }));
+  if (l) {
+    const ga = el('div', { class: 'optgrid three', id: 'segLabelAlign', role: 'group', 'aria-label': 'Alignment' });
+    for (const [v, lab] of ALIGNS) ga.append(optBtn(alignPreview(v), (l.align || 'center') === v, lab, () => set({ align: v })));
+    const bold = optBtn(el('b', { text: 'B' }), !!l.bold, 'Bold', () => set({ bold: !l.bold }));
+    bold.id = 'pmLabelBold';
+    kids.push(fmtRow(colorBtn(l.color || null, 'Text color', 'auto', (v) => set({ color: v || undefined })), bold, ga,
+      bare(numField('pmLabelSize', 'Text size', l.mm, 'mm', false, (v) => { if (v > 0) set({ mm: v }); else { toast('Use a value above zero.', 'err'); renderPM(); } }))));
+  }
   out.push(sec('Label', ...kids));
 }
 function itemOf(key) {
@@ -8364,10 +8460,7 @@ function pmOrganize(out, keys) {
   sel.append(el('option', { value: 'new', text: 'New group…' }));
   sel.value = same ? String(gs[0]) : '';
   sel.addEventListener('change', () => { if (sel.value === 'new') groupSelection(keys); else setItemsGroup(keys, +sel.value); });
-  out.push(sec('Organize',
-    el('div', { class: 'fields' }, el('label', { for: 'pmGroup', text: 'Group' }), sel),
-    el('div', { style: 'height:8px' }),
-    el('div', { class: 'btn-row' }, el('button', { class: 'btn', type: 'button', onclick: hideToggle }, svgUse('i-hide'), 'Hide (H)'))));
+  out.push(sec(null, el('div', { class: 'fields' }, el('label', { for: 'pmGroup', text: 'Group' }), sel)));
 }
 
 /* ---------- status bar ---------- */
@@ -10416,7 +10509,7 @@ function textPlacement(n) {
     svgUse('i-dim'), el('span', { class: 'rn' }, (c.name || 'Dimension') + ' ', el('small', { text: c.refs.map((r) => sk.nameOf(r)).join(', ') })),
     el('button', { class: 'x', type: 'button', title: 'Delete dimension', 'aria-label': 'Delete ' + (c.name || 'dimension'), onclick: () => deleteCons([c.id]) }, svgUse('i-x')))));
   return sec('Placed by', rows.length ? el('ul', { class: 'rel-list' }, rows) : null,
-    el('p', { class: 'note-line', text: 'Its four corners and its middle are points, and its four sides are lines. Drag a point onto the geometry to fix the text there, select a point or a side to add a relation, or measure from it with Smart Dimension (D).' }));
+    el('p', { class: 'note-line', title: 'Its four corners and its middle are points, and its four sides are lines. Select one to add a relation, or measure from it with Smart Dimension (D).', text: 'Drag a corner or the middle onto the geometry to fix the text there.' }));
 }
 function pmNoteTool(out, name) {
   const sk = app.sk, type = NOTE_TOOLS[name];
@@ -10481,13 +10574,14 @@ function pmNoteFields(out, n) {
       ta.value = n.text;
       ta.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ta.blur(); } });
       ta.addEventListener('change', () => { if (ta.value !== n.text) set({ text: ta.value }); });
-      out.push(sec('Text', ta, el('p', { class: 'note-line', text: 'Use _ and ^ for subscripts and superscripts: F_1, m^2.' })));
+      ta.title = 'Use _ and ^ for subscripts and superscripts: F_1, m^2.';
+      out.push(sec('Text', ta));
       num('pmNoteSize', 'Size', n.mm, 'mm', (v) => setTextMM([n], v));
-      out.push(sec('Options', fields(), el('p', { class: 'note-line', text: TEXT_SIZE_HINT }), el('div', { style: 'height:6px' }),
+      out.push(sec('Options', fields(), el('div', { style: 'height:6px' }),
         segmented('segAlign', ALIGNS, n.align || 'left', (v) => set({ align: v })), el('div', { style: 'height:6px' }),
-        checkbox('pmBold', 'Bold', !!n.bold, (v) => set({ bold: v })),
-        checkbox('pmLeader', 'Leader arrow', n.leader, (v) => set({ leader: v })),
-        checkbox('pmFrame', 'Frame', n.frame, (v) => set({ frame: v }))));
+        el('div', { class: 'chks' }, checkbox('pmBold', 'Bold', !!n.bold, (v) => set({ bold: v })),
+          checkbox('pmLeader', 'Leader', n.leader, (v) => set({ leader: v })),
+          checkbox('pmFrame', 'Frame', n.frame, (v) => set({ frame: v })))));
       out.push(textPlacement(n));
       break;
     }
@@ -10576,14 +10670,10 @@ function pmNotes(out, ids) {
   const real = (id, label, list, key, px) => (list.length ? sizeField(id, label, list, (n) => n[key] || toMm(noteSizes(n)[px]), (v) => patchNotes(list, { [key]: v })) : []);
   out.push(sec('Layer and format',
     el('div', { class: 'fields' }, el('label', { for: 'pmNoteLayer', text: 'Layer' }), layerSelect('pmNoteLayer', sameLayer ? layers[0] : '', (v) => patchNotes(notes, { layer: v }))),
-    el('div', { style: 'height:10px' }),
-    styleRow('Color', swatchPicker(sameColor ? colors[0] : undefined, (v) => patchNotes(notes, { color: v }), 'layer')),
-    styleRow('Thickness', gw),
-    el('div', { class: 'fields' }, ...real('pmNoteW', 'Real thickness', notes, 'widthMm', 'w'), ...real('pmNoteTx', 'Text size', labelled, 'textMm', 'text'), ...real('pmNoteAr', 'Arrow length', arrows, 'arrowMm', 'arrow'))));
-  out.push(sec(null, el('div', { class: 'btn-row' },
-    notes.length === 1 && noteHasText(notes[0]) ? el('button', { class: 'btn', type: 'button', text: 'Edit text', onclick: () => editNoteText(notes[0].id) }) : null,
-    el('button', { class: 'btn', type: 'button', onclick: hideToggle }, svgUse('i-hide'), 'Hide (H)'),
-    el('button', { class: 'btn danger', type: 'button', onclick: deleteSelection }, svgUse('i-trash'), 'Delete'))));
+    el('div', { style: 'height:6px' }),
+    swatchPicker(sameColor ? colors[0] : undefined, (v) => patchNotes(notes, { color: v }), 'layer'),
+    fmtRow(gw, bare(real('pmNoteW', 'Thickness', notes, 'widthMm', 'w'))),
+    el('div', { class: 'fields' }, ...real('pmNoteTx', 'Text size', labelled, 'textMm', 'text'), ...real('pmNoteAr', 'Arrow length', arrows, 'arrowMm', 'arrow'))));
   const n0 = notes[0];
   return {
     title: notes.length === 1 ? NOTE_NAMES[n0.type] + (n0.text && n0.type !== 'text' ? ' ' + scriptText(n0.text).split('\n')[0] : '') : notes.length + ' notes',
@@ -12904,7 +12994,9 @@ function pmFill(kids, curves) {
   const cur = fills.every((f) => f === fills[0]) ? fills[0] : undefined;
   const ops = curves.filter((e) => e.style && e.style.fill).map((e) => (e.style.fillOp === undefined ? FILL_OPACITY : e.style.fillOp));
   const op = ops.length ? ops[0] : FILL_OPACITY;
-  kids.push(styleRow('Fill', swatchPicker(cur === undefined ? undefined : cur, (v) => applyStyle(fillTargets(curves), v ? { fill: v, fillOp: op } : { fill: null, fillOp: null }), 'none')));
+  const pickFill = colorBtn(cur, 'Fill: fills a circle, or a closed outline from any one of its edges', 'none', (v) => applyStyle(fillTargets(curves), v ? { fill: v, fillOp: op } : { fill: null, fillOp: null }));
+  const row = fmtRow(el('span', { class: 'lab', text: 'Fill' }), pickFill);
+  kids.push(row);
   if (fills.some(Boolean)) {
     const range = el('input', { type: 'range', min: '5', max: '100', step: '5', 'aria-label': 'Fill opacity' });
     range.value = String(Math.round(op * 100));
@@ -12917,10 +13009,11 @@ function pmFill(kids, curves) {
       requestRender();
     });
     range.addEventListener('change', () => { if (before) { commit(before); before = null; } });
-    kids.push(styleRow('Fill opacity', el('div', { style: 'display:flex;gap:8px;align-items:center' }, range, lab)));
+    range.title = 'Opacity of the fill';
+    row.append(range, lab);
     const { shown } = filledLoops(sk);
     if (curves.some((e) => e.style && e.style.fill && !shown.has(e.id))) kids.push(el('p', { class: 'note-line', text: 'Part of this fill is not shown: lines and arcs only fill once they form a closed outline.' }));
-  } else kids.push(el('p', { class: 'note-line', text: 'Fills a circle, or a closed outline: pick any one of its edges.' }));
+  } else row.append(el('span', { class: 'lab', text: 'None' }));
 }
 
 /* ---------- Offset tool ---------- */
@@ -13275,8 +13368,7 @@ function pmPictures(out, ids) {
     out.push(sec('Pictures', el('ul', { class: 'rel-list' }, pics.map((p) => el('li', { class: 'rel-row' }, svgUse('i-picture'), el('span', { class: 'rn', text: p.name }))))));
   }
   out.push(sec(null, el('div', { class: 'btn-row' },
-    el('button', { class: 'btn', type: 'button', onclick: () => patchPictures(ids, (q) => { q.locked = !pics.every((x) => x.locked); }) }, svgUse('i-lock'), pics.every((x) => x.locked) ? 'Unlock' : 'Lock'),
-    el('button', { class: 'btn danger', type: 'button', onclick: deleteSelection }, svgUse('i-trash'), 'Delete'))));
+    el('button', { class: 'btn', type: 'button', onclick: () => patchPictures(ids, (q) => { q.locked = !pics.every((x) => x.locked); }) }, svgUse('i-lock'), pics.every((x) => x.locked) ? 'Unlock' : 'Lock'))));
   return { title: pics.length === 1 ? pics[0].name : pics.length + ' pictures', icon: 'i-picture' };
 }
 const CalibrateTool = {
