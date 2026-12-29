@@ -3969,6 +3969,84 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
      the same distance when the source changes.
      ------------------------------------------------------------------ */
   const left = (u) => ({ x: -u.y, y: u.x });
+  /* Which ends of these lines and arcs meet: ends, each with its node, and
+     the ends at each node. */
+  function endNodes(sk, segs) {
+    const ends = [];
+    for (const e of segs) for (const role of ['p1', 'p2']) ends.push({ e, role, p: sk.P(e[role]), node: -1 });
+    let nodes = 0;
+    for (const a of ends) {
+      if (a.node >= 0) continue;
+      a.node = nodes++;
+      for (const b of ends) if (b.node < 0 && hyp(a.p.x - b.p.x, a.p.y - b.p.y) < 1e-6 * Math.max(1, Math.abs(a.p.x), Math.abs(a.p.y))) b.node = a.node;
+    }
+    const at = new Map();
+    for (const x of ends) { if (!at.has(x.node)) at.set(x.node, []); at.get(x.node).push(x); }
+    return { ends, at };
+  }
+  /* The regions that lines and arcs of one fill enclose, however many meet at
+     a corner: closed loops to paint together with the even-odd rule, and the
+     ids of the edges they account for. Edges that lead nowhere are left out.
+     - Where an even number of edges meets at every corner, any way of walking
+       them all in loops paints the same thing.
+     - Otherwise some edges divide a region (a line across a rectangle): the
+       outer boundary is painted. */
+  function closedRegions(sk, ids) {
+    const { ends, at } = endNodes(sk, ids.map((id) => sk.get(id)));
+    const loops = [], edges = new Set();
+    for (let i = 0; i < ends.length; i += 2) { ends[i].other = ends[i + 1]; ends[i + 1].other = ends[i]; }
+    const drop = (x) => { for (const y of [x, x.other]) { const l = at.get(y.node); l.splice(l.indexOf(y), 1); } };
+    const loose = [...at.values()];
+    while (loose.length) {
+      const l = loose.pop();
+      if (l.length !== 1) continue;
+      const far = at.get(l[0].other.node);
+      drop(l[0]);
+      loose.push(far);
+    }
+    const item = (x) => ({ e: x.e, rev: x.role === 'p2' });
+    const seen = new Set();
+    for (const first of at.keys()) {
+      if (seen.has(first) || !at.get(first).length) continue;
+      const comp = [first];
+      seen.add(first);
+      for (const n of comp) for (const x of at.get(n)) { edges.add(x.e.id); if (!seen.has(x.other.node)) { seen.add(x.other.node); comp.push(x.other.node); } }
+      if (comp.every((n) => at.get(n).length % 2 === 0)) {
+        for (const n of comp) while (at.get(n).length) {
+          const items = [];
+          let x = at.get(n)[0];
+          for (;;) { items.push(item(x)); drop(x); if (x.other.node === n) break; x = at.get(x.other.node)[0]; }
+          loops.push({ items, closed: true });
+        }
+        continue;
+      }
+      // Faces, turning at each corner to the next edge clockwise. Directions are
+      // taken a little way along, to tell apart edges tangent to each other.
+      for (const n of comp) {
+        const l = at.get(n), geom = new Map(l.map((x) => [x, x.e.type === 'arc' ? sk.arcGeom(x.e) : null]));
+        const len = (x) => { const g = geom.get(x); return g ? g.r * Math.abs(g.a2 - g.a1) : hyp(x.other.p.x - x.p.x, x.other.p.y - x.p.y); };
+        const d = 0.01 * Math.min(...l.map(len));
+        for (const x of l) {
+          const g = geom.get(x);
+          if (g) { const a = x.role === 'p1' ? g.a1 + d / g.r : g.a2 - d / g.r; x.dir = Math.atan2(g.c.y + g.r * Math.sin(a) - x.p.y, g.c.x + g.r * Math.cos(a) - x.p.x); }
+          else x.dir = Math.atan2(x.other.p.y - x.p.y, x.other.p.x - x.p.x);
+        }
+        l.sort((a, b) => b.dir - a.dir);
+      }
+      const used = new Set();
+      let outer = null, least = Infinity;
+      for (const n of comp) for (const s of at.get(n)) {
+        if (used.has(s)) continue;
+        const items = [];
+        let x = s;
+        do { items.push(item(x)); used.add(x); const l = at.get(x.other.node); x = l[(l.indexOf(x.other) + 1) % l.length]; } while (x !== s);
+        const ch = { items, closed: true }, area = chainArea(sk, ch);
+        if (area < least) { least = area; outer = ch; }
+      }
+      loops.push(outer);
+    }
+    return { loops, edges };
+  }
   /* Groups the selection into chains (open or closed) of lines and arcs
      joined end to end, plus standalone circles. */
   function offsetChains(sk, ids) {
@@ -3980,16 +4058,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       if (e.type === 'line' || e.type === 'arc') segs.push(e);
       else if (e.type === 'circle') circles.push(e);
     }
-    const ends = [];
-    for (const e of segs) for (const role of ['p1', 'p2']) ends.push({ e, role, p: sk.P(e[role]), node: -1 });
-    let nodes = 0;
-    for (const a of ends) {
-      if (a.node >= 0) continue;
-      a.node = nodes++;
-      for (const b of ends) if (b.node < 0 && hyp(a.p.x - b.p.x, a.p.y - b.p.y) < 1e-6 * Math.max(1, Math.abs(a.p.x), Math.abs(a.p.y))) b.node = a.node;
-    }
-    const at = new Map();
-    for (const x of ends) { if (!at.has(x.node)) at.set(x.node, []); at.get(x.node).push(x); }
+    const { ends, at } = endNodes(sk, segs);
     const endOf = (e, role) => ends.find((x) => x.e === e && x.role === role);
     const used = new Set(), chains = [];
     const walk = (e, rev) => {
@@ -4254,7 +4323,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     makeRect, makeCenterRect, make3ptRect, makeSlot, makePolygon, linkChain,
     curveOf, onArc, closestOnCurve, intersectCurves, curveParam, circumcenter,
     trimPlan, trimEntity, cornerAt, filletPreview, filletCorner, mirrorEntities,
-    offsetChains, planOffset, applyOffset, offRaw,
+    offsetChains, closedRegions, planOffset, applyOffset, offRaw,
     SHEET_SIZES, SHEET_FIELDS, defaultSheet, sheetPaper, sheetK, cleanSheet, cleanPicture, cleanTemplate,
     buildExample,
 
@@ -4535,7 +4604,8 @@ function scaledCtx(ctx, z) {
       if (typeof v !== 'function') return v;
       if (k === 'measureText') return (s) => ({ width: t.measureText(s).width / z });
       if (k === 'setLineDash') return (d) => t.setLineDash(d.map((x) => x * z));
-      if (k === 'fillText' || k === 'fillTextRot') return (s, x, y, a) => t[k](s, x * z, y * z, a);
+      if (k === 'fillText') return (s, x, y, max) => (max === undefined ? t.fillText(s, x * z, y * z) : t.fillText(s, x * z, y * z, max * z));
+      if (k === 'fillTextRot') return (s, x, y, a) => t.fillTextRot(s, x * z, y * z, a);
       const n = XY[k] || 0;
       return (...a) => v.apply(t, a.map((x, i) => (i < n ? x * z : x)));
     },
@@ -9031,11 +9101,12 @@ function textBox(n) {
   return { w: textEm(textMeasurer(), lines) * n.mm + 2 * pad, h: lines.length * TEXT_LH * n.mm + 2 * pad, pad };
 }
 /* The same text as a display item. Its place and width come from its box;
-   where the font is another one (PDF, CLI), it is centred in it. */
+   where the font is another one (PDF, CLI), it is centred in it, or
+   condensed (`fit`) by the contexts that can when it is wider. */
 function boxedText(R, n) {
   const lines = textLines(n), px = n.mm * R.s, tw = textEm(R.ctx, lines) * px, lh = TEXT_LH * px;
   const w = n.box ? (n.box.w - 2 * n.box.pad) * R.s : tw;
-  return { t: 'text', mm: true, lines, font: '500 ' + px.toFixed(3) + 'px ' + FONT_UI, size: px, lh, w, h: lh * lines.length, x: 0, y: 0, pad: TEXT_PAD * px, dx: (w - tw) / 2 };
+  return { t: 'text', mm: true, lines, font: '500 ' + px.toFixed(3) + 'px ' + FONT_UI, size: px, lh, w, h: lh * lines.length, x: 0, y: 0, pad: TEXT_PAD * px, dx: Math.max(0, (w - tw) / 2), fit: tw > w * 1.001 ? w / tw : 1 };
 }
 /* 1, 1.2, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8 and their multiples by ten. */
 function niceSize(v) {
@@ -9421,7 +9492,10 @@ function drawDL(R, dl, col) {
       ctx.font = it.font; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
       // Letters that scale smoothly on screen, and at their exact size in TikZ.
       if (it.mm) { ctx.textRendering = 'geometricPrecision'; ctx.exactSize = true; }
-      it.lines.forEach((ln, i) => ctx.fillText(ln, it.x + (it.dx || 0), it.y + i * it.lh + (it.lh - it.size) / 2));
+      it.lines.forEach((ln, i) => {
+        const x = it.x + (it.dx || 0), y = it.y + i * it.lh + (it.lh - it.size) / 2;
+        if (it.fit < 1) ctx.fillText(ln, x, y, ctx.measureText(ln).width * it.fit); else ctx.fillText(ln, x, y);
+      });
       ctx.exactSize = false;
     }
   }
@@ -12240,8 +12314,10 @@ function pmSheet(out) {
 /* A fill is a style of the curves that bound a region. A circle fills on
    its own; lines and arcs fill when they close a loop. Regions with the
    same color and opacity are painted together with the even-odd rule, so
-   a filled hole inside a filled plate stays empty. */
+   a filled hole inside a filled plate stays empty. Outlines that meet at a
+   corner or share an edge are told apart by their fill (K.closedRegions). */
 const FILL_OPACITY = 0.25;
+const fillKey = (st) => st.fill + '|' + (st.fillOp === undefined ? FILL_OPACITY : st.fillOp);
 function filledLoops(sk) {
   const ids = [], circles = [];
   for (const e of sk.ents.values()) {
@@ -12249,7 +12325,26 @@ function filledLoops(sk) {
     if (e.type === 'circle') circles.push(e); else if (e.type === 'line' || e.type === 'arc') ids.push(e.id);
   }
   const loops = ids.length ? K.offsetChains(sk, ids).chains.filter((c) => c.closed) : [];
-  return { loops, circles };
+  const shown = new Set(circles.map((e) => e.id));
+  for (const ch of loops) for (const it of ch.items) shown.add(it.e.id);
+  const byFill = new Map();
+  for (const id of ids) {
+    if (shown.has(id)) continue;
+    const k = fillKey(sk.get(id).style);
+    if (!byFill.has(k)) byFill.set(k, []);
+    byFill.get(k).push(id);
+  }
+  for (const some of byFill.values()) {
+    const g = K.closedRegions(sk, some);
+    loops.push(...g.loops);
+    for (const id of g.edges) shown.add(id);
+  }
+  return { loops, circles, shown };
+}
+/* Lines and arcs with a fill that is not drawn, for want of a closed outline. */
+function unfilledEdges(sk) {
+  const { shown } = filledLoops(sk);
+  return [...sk.ents.values()].filter((e) => (e.type === 'line' || e.type === 'arc') && !e.construction && e.style && e.style.fill && sk.entVisible(e.id) && !shown.has(e.id)).map((e) => e.id);
 }
 function traceLoop(R, ch) {
   const sk = app.sk, ctx = R.ctx;
@@ -12270,8 +12365,7 @@ function drawFills(R) {
   const sk = app.sk, { loops, circles } = filledLoops(sk);
   if (!loops.length && !circles.length) return;
   const groups = new Map();
-  const key = (st) => st.fill + '|' + (st.fillOp === undefined ? FILL_OPACITY : st.fillOp);
-  const add = (st, fn) => { const k = key(st); if (!groups.has(k)) groups.set(k, { st, fns: [] }); groups.get(k).fns.push(fn); };
+  const add = (st, fn) => { const k = fillKey(st); if (!groups.has(k)) groups.set(k, { st, fns: [] }); groups.get(k).fns.push(fn); };
   for (const ch of loops) add(ch.items[0].e.style, () => traceLoop(R, ch));
   for (const e of circles) add(e.style, () => { const c = sk.P(e.c), [x, y] = R.toS(c.x, c.y), r = Math.max(sk.X[e.r] * R.s, 0.01); R.ctx.moveTo(x + r, y); R.ctx.arc(x, y, r, 0, TAU); R.ctx.closePath(); });
   const ctx = R.ctx;
@@ -12285,6 +12379,13 @@ function drawFills(R) {
     ctx.restore();
   }
 }
+/* Does a chain end where it starts? One that leaves a corner shared with
+   another shape and comes back to it does, though it is not `closed`. */
+function chainReturns(ch) {
+  const a = ch.items[0], b = ch.items[ch.items.length - 1];
+  const A = app.sk.P(a.rev ? a.e.p2 : a.e.p1), B = app.sk.P(b.rev ? b.e.p1 : b.e.p2);
+  return ch.items.length > 1 && hyp(A.x - B.x, A.y - B.y) < 1e-6 * Math.max(1, Math.abs(A.x), Math.abs(A.y));
+}
 /* Filling one edge of a closed outline fills the whole outline. */
 function fillTargets(items) {
   const sk = app.sk, out = new Set(items);
@@ -12292,7 +12393,7 @@ function fillTargets(items) {
   if (segs.length) {
     const all = [...sk.ents.values()].filter((e) => (e.type === 'line' || e.type === 'arc') && sk.entVisible(e.id)).map((e) => e.id);
     for (const ch of K.offsetChains(sk, all).chains) {
-      if (!ch.closed || !ch.items.some((it) => segs.includes(it.e))) continue;
+      if (!(ch.closed || chainReturns(ch)) || !ch.items.some((it) => segs.includes(it.e))) continue;
       for (const it of ch.items) out.add(it.e);
     }
   }
@@ -12318,8 +12419,7 @@ function pmFill(kids, curves) {
     });
     range.addEventListener('change', () => { if (before) { commit(before); before = null; } });
     kids.push(styleRow('Fill opacity', el('div', { style: 'display:flex;gap:8px;align-items:center' }, range, lab)));
-    const { loops, circles } = filledLoops(sk);
-    const shown = new Set([...circles.map((e) => e.id), ...loops.flatMap((c) => c.items.map((it) => it.e.id))]);
+    const { shown } = filledLoops(sk);
     if (curves.some((e) => e.style && e.style.fill && !shown.has(e.id))) kids.push(el('p', { class: 'note-line', text: 'Part of this fill is not shown: lines and arcs only fill once they form a closed outline.' }));
   } else kids.push(el('p', { class: 'note-line', text: 'Fills a circle, or a closed outline: pick any one of its edges.' }));
 }
@@ -12946,31 +13046,32 @@ class PdfCtx {
   fontSize() { const m = /(\d+(?:\.\d+)?)px/.exec(this.st.font); return m ? +m[1] : 12; }
   fontBold() { const m = /^\s*(\d{3}|bold)\s/.exec(this.st.font); return !!m && (m[1] === 'bold' || +m[1] >= 600); }
   measureText(t) { let w = 0; for (const r of pdfRuns(t, this.fontSize(), this.fontBold())) w += r.w; return { width: w }; }
-  fillText(t, x, y) { this.fillTextRot(t, x, y, 0); }
-  /* Text turned by a (radians, clockwise on screen) around (x, y). */
-  fillTextRot(t, x, y, a) {
+  fillText(t, x, y, max) { this.fillTextRot(t, x, y, 0, max); }
+  /* Text turned by a (radians, clockwise on screen) around (x, y), condensed
+     to the width max if it is wider. */
+  fillTextRot(t, x, y, a, max) {
     const s = this.st, fs = this.fontSize(), runs = pdfRuns(t, fs, this.fontBold());
-    const w = runs.reduce((acc, r) => acc + r.w, 0), c = Math.cos(a), sn = Math.sin(a);
+    const full = runs.reduce((acc, r) => acc + r.w, 0), hz = max < full ? max / full : 1, w = full * hz, c = Math.cos(a), sn = Math.sin(a);
     let lx = s.textAlign === 'center' ? -w / 2 : s.textAlign === 'right' || s.textAlign === 'end' ? -w : 0;
     const base = s.textBaseline === 'middle' ? fs * 0.35 : s.textBaseline === 'top' ? fs * 0.8 : 0;
     const m = a ? pn(c) + ' ' + pn(-sn) + ' ' + pn(sn) + ' ' + pn(c) : '1 0 0 1';
-    const out = ['BT ' + pdfColor(s.fillStyle) + ' rg'], marks = [];
+    const out = ['BT ' + pdfColor(s.fillStyle) + ' rg' + (hz < 1 ? ' ' + pn(hz * 100) + ' Tz' : '')], marks = [];
     const at = (u, v) => this.P(x + u * c - v * sn, y + u * sn + v * c);
     for (const r of runs) {
       if (r.font === 'DIA') {
         // a circle and a slash, centred on half the capital height
-        const cu = lx + r.w / 2, cv = base - fs * 0.36, rr = fs * 0.27, kk = 0.5523 * rr, d = fs * 0.36;
+        const cu = lx + r.w * hz / 2, cv = base - fs * 0.36, rr = fs * 0.27 * hz, kk = 0.5523 * rr, d = fs * 0.36 * hz;
         marks.push(at(cu + rr, cv) + ' m ' + at(cu + rr, cv - kk) + ' ' + at(cu + kk, cv - rr) + ' ' + at(cu, cv - rr) + ' c ' +
           at(cu - kk, cv - rr) + ' ' + at(cu - rr, cv - kk) + ' ' + at(cu - rr, cv) + ' c ' + at(cu - rr, cv + kk) + ' ' + at(cu - kk, cv + rr) + ' ' + at(cu, cv + rr) + ' c ' +
           at(cu + kk, cv + rr) + ' ' + at(cu + rr, cv + kk) + ' ' + at(cu + rr, cv) + ' c ' + at(cu - d, cv + d) + ' m ' + at(cu + d, cv - d) + ' l');
-        lx += r.w;
+        lx += r.w * hz;
         continue;
       }
       const ly = base - r.rise * fs, px = x + lx * c - ly * sn, py = y + lx * sn + ly * c;
       out.push('/' + r.font + ' ' + pn(fs * r.k * 0.75) + ' Tf ' + m + ' ' + pn(this.X(px)) + ' ' + pn(this.Y(py)) + ' Tm ' + pdfStr(r.codes) + ' Tj');
-      lx += r.w;
+      lx += r.w * hz;
     }
-    out.push('ET');
+    out.push(hz < 1 ? '100 Tz ET' : 'ET');
     if (marks.length) out.push(pn(fs * 0.075 * 0.75) + ' w 0 J [] 0 d ' + pdfColor(s.fillStyle) + ' RG ' + marks.join(' ') + ' S');
     this.ops.push(out.join('\n'));
   }
@@ -13263,6 +13364,7 @@ function headlessApi() {
     },
     pdf: () => buildPDFBytes(),
     tikz: (o) => buildTikz(Object.assign({ size: sheetShown() ? 'sheet' : 'fit', width: 12, dims: app.showDims, notes: true, standalone: false }, o || {})),
+    unfilled: (sk) => unfilledEdges(sk),
     fitSheet: (sh, forced) => fitSheet(sh, forced),
     dxf: () => buildDXF(),
     /* Puts a dimension's text on one side of what it measures: "above",

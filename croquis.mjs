@@ -283,6 +283,13 @@ export async function build(spec) {
     for (const d of sides) if (!H.placeDim(d.cid, d.side, d.dist)) report.warnings.push(d.where + ': "side": "' + d.side + '" does not apply to this dimension (e.g. "above" on a vertical one); the default place was kept.');
   }
 
+  // fills with no closed outline are not drawn
+  const open = new Set(H.unfilled(sk));
+  for (const [id, v] of named) {
+    const parts = v.parts ? Object.entries(v.parts).filter(([, e]) => open.has(e)).map(([p]) => id + '.' + p) : open.has(v.id) ? [id] : [];
+    for (const p of parts) report.warnings.push(p + ': has a fill but is not part of a closed outline of that fill, so nothing is filled.');
+  }
+
   // optional drawing sheet
   if (spec.sheet) {
     const s = spec.sheet, sh = K.defaultSheet();
@@ -356,7 +363,8 @@ export async function open(json) {
   const use = (o) => H.use(sk, Object.assign({ name }, o));
   return {
     sketch: sk,
-    report: { ok: an.status !== 'over', name, status: an.status === 'full' ? 'fully defined' : an.status === 'over' ? 'over defined' : 'under defined', dof: an.dof },
+    report: { ok: an.status !== 'over', name, status: an.status === 'full' ? 'fully defined' : an.status === 'over' ? 'over defined' : 'under defined', dof: an.dof,
+      warnings: H.unfilled(sk).map((id) => sk.get(id).name + ': has a fill but is not part of a closed outline of that fill, so nothing is filled.') },
     json: () => JSON.stringify(Object.assign({ name }, sk.toJSON()), null, 1),
     svg: async (o) => { use(o); return H.svg(o); },
     pdf: async (o) => { use(o); return H.pdf(); },
