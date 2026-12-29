@@ -396,11 +396,25 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .ctx { min-width: 0; }
 .ctx-quick { display: grid; grid-template-columns: repeat(2, 32px); gap: 2px; }
 .ctx button.qt { justify-content: center; width: 32px; height: 32px; padding: 0; }
-.ctx button.qt[aria-pressed="true"] { background: var(--active-bg); color: var(--select-ink); }
 .ctx button.qt svg { width: 18px; height: 18px; }
 .ctx button.qt.wide { grid-column: 1 / -1; width: 100%; }
 .ctx button.qt .glyph-ico { width: 24px; height: 24px; }
 .ctx .ctx-quick + hr { margin: 4px 0; }
+/* The right click: tools with their names, then rows with an icon, a name and a shortcut. */
+.ctx.full { width: 236px; max-height: calc(100% - 8px); overflow-y: auto; scrollbar-width: thin; }
+.ctx-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+.ctx-tools button { flex-direction: column; gap: 2px; padding: 5px 0 4px; font-size: 11.5px; line-height: 1.2; }
+.ctx-tools button[aria-pressed="true"] { background: var(--active-bg); color: var(--select-ink); }
+.ctx-tools svg.i { width: 20px; height: 20px; }
+.ctx-rels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ctx-rels button { gap: 7px; padding: 4px 7px; white-space: nowrap; }
+.ctx-row { white-space: nowrap; }
+.ctx.full .ctx-row { padding: 5px 9px 5px 8px; }
+.ctx-row > svg.i { color: var(--ink-soft); }
+.ctx-row:hover > svg.i, .ctx-row[aria-checked="true"] > svg.i { color: inherit; }
+.ctx-row[aria-checked="true"] { color: var(--select-ink); }
+.ctx-row.danger:hover, .ctx-row.danger:focus-visible { color: var(--over); }
+.ctx-row kbd { margin-left: auto; padding-left: 14px; font: 11.5px var(--font-num); color: var(--ink-soft); }
 
 .toast {
   position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 30; max-width: min(520px, calc(100% - 32px));
@@ -667,6 +681,12 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     <symbol id="i-hide" viewBox="0 0 24 24"><path d="M2.5 12s3.6-6 9.5-6 9.5 6 9.5 6-3.6 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4.5 19.5l15-15"/></symbol>
     <symbol id="i-sigma" viewBox="0 0 24 24"><path d="M17.5 5.5h-11l6 6.5-6 6.5h11"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M9.8 14.2l4.4-4.4"/><path d="M8.3 11.6L6.2 13.7a3.2 3.2 0 0 0 4.5 4.5l2.1-2.1M15.7 12.4l2.1-2.1a3.2 3.2 0 0 0-4.5-4.5l-2.1 2.1"/></symbol>
+    <symbol id="i-unlink" viewBox="0 0 24 24"><path d="M8.3 11.6L6.2 13.7a3.2 3.2 0 0 0 4.5 4.5l2.1-2.1M15.7 12.4l2.1-2.1a3.2 3.2 0 0 0-4.5-4.5l-2.1 2.1"/><path d="M5.5 5.5l2 2M18.5 18.5l-2-2"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M5 19l.9-3.9L15.8 5.2a1.6 1.6 0 0 1 2.3 0l.7.7a1.6 1.6 0 0 1 0 2.3L8.9 18.1z"/><path d="M14 7l3 3"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="1.8"/><path d="M15.5 8.5V6.3a1.8 1.8 0 0 0-1.8-1.8H6.3a1.8 1.8 0 0 0-1.8 1.8v7.4a1.8 1.8 0 0 0 1.8 1.8h2.2"/></symbol>
+    <symbol id="i-duplicate" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="1.8"/><path d="M14 11.4v5.2M11.4 14h5.2"/><path d="M15.5 8.5V6.3a1.8 1.8 0 0 0-1.8-1.8H6.3a1.8 1.8 0 0 0-1.8 1.8v7.4a1.8 1.8 0 0 0 1.8 1.8h2.2"/></symbol>
+    <symbol id="i-turn" viewBox="0 0 24 24"><rect x="4.5" y="11.5" width="8.5" height="8.5" rx="1"/><path d="M9 6.5h4.5a5 5 0 0 1 5 5V14"/><path d="M15.8 11.6l2.7 2.7 2.7-2.7"/></symbol>
+    <symbol id="i-template" viewBox="0 0 24 24"><path d="M12 3.6l3 3-3 3-3-3zM12 14.4l3 3-3 3-3-3zM6.6 9l3 3-3 3-3-3zM17.4 9l3 3-3 3-3-3z"/></symbol>
     <symbol id="i-side" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M14 5v14M16.3 9h1.6M16.3 12h1.6"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="6" y="10.5" width="12" height="9" rx="1.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
@@ -8432,21 +8452,35 @@ function hideMenus() {
   $('exportMenu').hidden = true; $('btnExport').setAttribute('aria-expanded', 'false');
   $('helpMenu').hidden = true; $('btnHelp').setAttribute('aria-expanded', 'false');
 }
-/* Right-click: the four basic tools as icons in a 2 × 2 square. */
+/* Right-click: the four basic tools in a row, with their names as in the toolbar. */
 const QUICK_TOOLS = [['point', 'i-point', 'Point', 'P'], ['line', 'i-line', 'Line', 'L'], ['circle', 'i-circle', 'Circle', 'C'], ['rect', 'i-rect', 'Rectangle', 'R']];
 function quickTools() {
-  return el('div', { class: 'ctx-quick', role: 'group', 'aria-label': 'Draw' },
+  return el('div', { class: 'ctx-tools', role: 'group', 'aria-label': 'Draw' },
     ...QUICK_TOOLS.map(([tool, icon, name, key]) => el('button', {
-      type: 'button', role: 'menuitem', class: 'qt', title: name + ' (' + key + ')', 'aria-label': name, 'aria-pressed': String(app.tool === tool),
+      type: 'button', role: 'menuitem', title: name + ' (' + key + ')', 'aria-pressed': String(app.tool === tool),
       onclick: () => { hideCtx(); setTool(tool); },
-    }, svgUse(icon, 'i'))));
+    }, svgUse(icon, 'i'), name)));
 }
+/* A row of the menu: icon, name, then its shortcut on the right. `o.on` makes
+   it a switch (true or false), `o.danger` turns it red under the pointer. */
+function ctxRow(icon, name, key, act, o = {}) {
+  return el('button', {
+    type: 'button', class: 'ctx-row' + (o.danger ? ' danger' : ''), role: o.on === undefined ? 'menuitem' : 'menuitemcheckbox',
+    'aria-checked': o.on === undefined ? null : String(o.on), onclick: () => { hideCtx(); act(); },
+  }, svgUse(icon), el('span', { text: name }), o.on ? svgUse('i-check') : null, key ? el('kbd', { text: key }) : null);
+}
+/* Right click: the drawing tools, then what the selection can do, in blocks:
+   its value or text, its dimension and relations, what changes it in place,
+   what makes another thing of it, and Delete alone at the end. */
 function showCtx(ev) {
-  const items = [];
+  const blocks = [];
   const T = TOOLS[app.tool];
   if (app.tool !== 'select') {
-    if (T.busy && T.busy()) items.push([['line', 'arrow', 'centerline'].includes(app.tool) ? 'End chain' : 'Cancel', () => { T.cancel(); renderPM(); }]);
-    items.push(['Select', () => setTool('select')]);
+    const busy = !!(T.busy && T.busy());
+    blocks.push([
+      busy && ctxRow('i-check', ['line', 'arrow', 'centerline'].includes(app.tool) ? 'End chain' : 'Cancel', 'Esc', () => { T.cancel(); renderPM(); }),
+      ctxRow('i-select', 'Select', busy ? '' : 'Esc', () => setTool('select')),
+    ]);
   } else {
     let hit = pick(ev.sx, ev.sy);
     const tn = hit && hit.kind === 'e' && !isSelE(hit.id) ? app.sk.textOf(hit.id) : null;
@@ -8454,51 +8488,51 @@ function showCtx(ev) {
     if (hit) { const k = hit.kind + hit.id; if (!app.sel.includes(k)) clickSel(k, false); }
     const sk = app.sk, ents = selEnts();
     const dims = selCons().filter((id) => sk.cons.get(id).dim);
-    if (hit && hit.kind === 'c' && hit.dim && !sk.cons.get(hit.id).driven) items.push(['Edit value…', () => openModify(hit.id)]);
-    if (hit && hit.kind === 'n' && noteHasText(sk.notes.get(hit.id))) items.push(['Edit text…', () => editNoteText(hit.id)]);
-    const driving = dims.filter((id) => !sk.cons.get(id).driven);
-    if (driving.length >= 2) items.push(['Link values', () => linkDimsUI(driving)]);
-    const linked = dims.filter((id) => sk.cons.get(id).expr);
-    if (linked.length) items.push([linked.length === 1 && !K.singleName(sk.cons.get(linked[0]).expr) ? 'Remove equation' : 'Unlink', () => unlinkDimsUI(linked)]);
-    if (ents.length) {
-      if (items.length) items.push('-');
-      items.push(...relationItems(ents));
-      items.push('-');
-      items.push(['Construction geometry (X)', toggleConstruction]);
-    }
-    if (ents.length || selNotes().length || selPictures().length) {
-      if (items.length) items.push('-');
-      items.push(['Copy (Ctrl+C)', () => { const t = copySelection(false); if (t && navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {}); }]);
-      items.push(['Duplicate (Ctrl+D)', duplicateSelection]);
-      items.push(['Turn 90° (R)', turnSelection]);
-    }
-    if (ents.length || dims.length) items.push(['Group (Ctrl+G)', () => groupSelection(app.sel.slice())]);
+    const driving = dims.filter((id) => !sk.cons.get(id).driven), linked = dims.filter((id) => sk.cons.get(id).expr);
     const insts = [...new Set(app.sel.map(instOf).filter(Boolean))];
-    if (insts.length === 1) items.push(['Detach from its template', () => detachInstanceUI(insts[0])]);
-    else if (!insts.length && ents.length) items.push(['Make a template…', makeTemplate]);
-    if (app.sel.length) items.push(['Hide (H)', hideToggle]);
-    if (app.sel.length) items.push(['Delete', deleteSelection]);
+    const items = ents.length || selNotes().length || selPictures().length;
+    const tops = [...new Set(ents.map((id) => sk.topOf(id)))].map((id) => sk.get(id)).filter((e) => e && !e.origin);
+    blocks.push([
+      hit && hit.kind === 'c' && hit.dim && !sk.cons.get(hit.id).driven && ctxRow('i-edit', 'Edit value…', '', () => openModify(hit.id)),
+      hit && hit.kind === 'n' && noteHasText(sk.notes.get(hit.id)) && ctxRow('i-edit', 'Edit text…', '', () => editNoteText(hit.id)),
+      driving.length >= 2 && ctxRow('i-link', 'Link values', '', () => linkDimsUI(driving)),
+      linked.length && ctxRow('i-unlink', linked.length === 1 && !K.singleName(sk.cons.get(linked[0]).expr) ? 'Remove equation' : 'Unlink', '', () => unlinkDimsUI(linked)),
+    ], [
+      canDimension() && ctxRow('i-dim', 'Smart Dimension', 'D', () => setTool('dim')),
+      relationGrid(ents, true),
+    ], [
+      ents.length && ctxRow('i-construct', 'Construction', 'X', toggleConstruction, { on: tops.length > 0 && tops.every((e) => e.construction) }),
+      items && ctxRow('i-turn', 'Turn 90°', 'R', turnSelection),
+      app.sel.length && ctxRow('i-hide', 'Hide', 'H', hideToggle),
+    ], [
+      items && ctxRow('i-copy', 'Copy', 'Ctrl+C', () => { const t = copySelection(false); if (t && navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {}); }),
+      items && ctxRow('i-duplicate', 'Duplicate', 'Ctrl+D', duplicateSelection),
+      (ents.length || dims.length) && ctxRow('i-group', 'Group', 'Ctrl+G', () => groupSelection(app.sel.slice())),
+      insts.length === 1 && ctxRow('i-unlink', 'Detach from its template', '', () => detachInstanceUI(insts[0])),
+      !insts.length && ents.length && ctxRow('i-template', 'Make a template…', '', makeTemplate),
+    ], [
+      app.sel.length && ctxRow('i-trash', 'Delete', 'Del', deleteSelection, { danger: true }),
+    ]);
   }
-  while (items.length && items[items.length - 1] === '-') items.pop();
-  openCtx(ev, items, quickTools());
+  openCtx(ev, [[quickTools()], ...blocks], { full: true });
 }
-/* Relations of a selection, as menu items: their icons, two by two, each with
-   its name as a tooltip, under Smart Dimension when it applies. */
-function relationItems(ents) {
+/* Whether Smart Dimension can start from the selection. */
+function canDimension() {
+  const picks = dimPicks();
+  return picks.length > 0 && !!dimCandidate(picks, { x: app.mouse.x, y: app.mouse.y });
+}
+/* The relations of a selection, two by two: their icons with their names, or
+   the icons alone, each with its name as a tooltip. Null when there is none. */
+function relationGrid(ents, named) {
   const list = K.availableRelations(app.sk, ents).slice(0, 8);
-  const picks = dimPicks(), out = [];
-  if (picks.length && dimCandidate(picks, { x: app.mouse.x, y: app.mouse.y })) {
-    out.push(el('div', { class: 'ctx-quick' }, el('button', {
-      type: 'button', role: 'menuitem', class: 'qt wide', title: 'Smart Dimension (D)', 'aria-label': 'Smart Dimension',
-      onclick: () => { hideCtx(); setTool('dim'); },
-    }, svgUse('i-dim', 'i'))));
-    if (list.length) out.push('-');
-  }
-  if (list.length) out.push(el('div', { class: 'ctx-quick', role: 'group', 'aria-label': 'Relations' }, list.map((a) => el('button', {
-    type: 'button', role: 'menuitem', class: 'qt', title: relLabel(a.key), 'aria-label': relLabel(a.key),
-    onclick: () => { hideCtx(); applyRelations(a); },
-  }, glyphIco((K.REL_INFO[a.key] || {}).glyph)))));
-  return out;
+  if (!list.length) return null;
+  return el('div', { class: named ? 'ctx-rels' : 'ctx-quick', role: 'group', 'aria-label': 'Relations' }, list.map((a) => {
+    const name = relLabel(a.key);
+    return el('button', {
+      type: 'button', role: 'menuitem', class: named ? null : 'qt', title: named ? null : name, 'aria-label': named ? null : name,
+      onclick: () => { hideCtx(); applyRelations(a); },
+    }, glyphIco((K.REL_INFO[a.key] || {}).glyph), named ? name : null);
+  }));
 }
 /* The relations come up by themselves, next to the pointer, once the entities
    to relate are selected: two of them, or up to `max` one click after the
@@ -8507,15 +8541,23 @@ function relationItems(ents) {
 function offerRelations(ev, max) {
   const ents = selEnts();
   if (!ev || ents.length !== app.sel.length || ents.length < 2 || ents.length > max) return;
-  if (K.availableRelations(app.sk, ents).some((a) => a.key !== 'fix')) openCtx(ev, relationItems(ents), null, 14);
+  if (!K.availableRelations(app.sk, ents).some((a) => a.key !== 'fix')) return;
+  const dim = canDimension() && el('div', { class: 'ctx-quick' }, el('button', {
+    type: 'button', role: 'menuitem', class: 'qt wide', title: 'Smart Dimension (D)', 'aria-label': 'Smart Dimension',
+    onclick: () => { hideCtx(); setTool('dim'); },
+  }, svgUse('i-dim', 'i')));
+  openCtx(ev, [[dim], [relationGrid(ents, false)]], { gap: 14 });
 }
-/* Items are [label, action], '-' for a rule, or an element.
-   Shows the menu with its corner at the pointer, or `gap` px away from it so
-   that a second click or the next entity is not caught by the menu. */
-function openCtx(ev, items, head, gap = 0) {
+/* Shows the menu: blocks of elements, a rule between two of them (what is not
+   an element is left out, and so is an empty block). Its corner is at the
+   pointer, or `gap` px away from it so that a second click or the next entity
+   is not caught by the menu. `full` is the look of the right click. */
+function openCtx(ev, blocks, { gap = 0, full = false } = {}) {
   const menu = $('ctx');
-  menu.replaceChildren(...(head ? [head] : []), ...(head && items.length ? [el('hr')] : []),
-    ...items.map((it) => it === '-' ? el('hr') : it.nodeType ? it : el('button', { type: 'button', role: 'menuitem', text: it[0], onclick: () => { hideCtx(); it[1](); } })));
+  const shown = blocks.map((b) => b.filter((it) => it && it.nodeType)).filter((b) => b.length);
+  menu.classList.toggle('full', full);
+  menu.replaceChildren(...shown.flatMap((b, i) => (i ? [el('hr'), ...b] : b)));
+  menu.scrollTop = 0;
   menu.hidden = false;
   const put = (at, size, room) => (gap && at + gap + size > room - 4 ? Math.max(4, at - gap - size) : clamp(at + gap, 4, Math.max(4, room - size - 4)));
   menu.style.left = put(ev.sx, menu.offsetWidth || 200, app.W) + 'px';
