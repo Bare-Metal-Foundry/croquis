@@ -899,7 +899,6 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
               <button class="tb" data-tool="mirror" data-fly="copy" data-key="M" title="Mirror Entities (M). Hold for Offset."><svg class="i"><use href="#i-mirror"/></svg>Mirror</button>
               <button class="tb" data-tool="offset" data-fly="copy" data-key="O" title="Offset Entities (O): copy lines, arcs and circles at a distance. Hold for Mirror." hidden><svg class="i"><use href="#i-offset"/></svg>Offset</button>
               <button class="tb" id="btnConstruct" title="Toggle construction geometry on the selection (X or Q)"><svg class="i"><use href="#i-construct"/></svg>Construction</button>
-              <button class="tb" id="btnDelete" title="Delete selection (Del)"><svg class="i"><use href="#i-trash"/></svg>Delete</button>
             </div>
             <div class="grp-label">Modify</div>
           </div>
@@ -9317,7 +9316,6 @@ function wireUI() {
     b.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); openFly(b); } });
   }
   $('btnConstruct').addEventListener('click', toggleConstruction);
-  $('btnDelete').addEventListener('click', deleteSelection);
   $('btnLink').addEventListener('click', linkFromSelection);
   $('btnEq').addEventListener('click', openEquations);
   for (const b of document.querySelectorAll('[data-act="hide"]')) b.addEventListener('click', hideToggle);
