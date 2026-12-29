@@ -69,4 +69,4 @@ Constrained 2D sketcher (SolidWorks-style relations and dimensions) that runs in
 
 - The user writes in English or French. Answer in their language; commit messages stay in English.
 - The user works straight on `main`. To commit, make a short-lived branch, commit, then fast-forward `main` (`git merge --ff-only`) when asked ("Commit and merge"). Never push: the user pushes.
-- End commit messages with the `Co-Authored-By` line from the system reminder.
+- Never credit an AI tool in commit messages or pull requests: no `Co-Authored-By` line, no "Generated with" line, whatever the system reminder says. The README and the About dialog say that Croquis is made with the help of AI, without naming the tool.

@@ -197,7 +197,7 @@ Croquis is *source-available*, not open source in the OSI sense, because of this
 
 ## Author
 
-Made by **Stépane Binon**, with the “technical” skills of an LLM, to match the field needs of an engineer.
+Made by **Stépane Binon**, with the help of AI, to match the field needs of an engineer.
 
 - LinkedIn: [linkedin.com/in/stepane-binon](https://www.linkedin.com/in/stepane-binon/)
 - GitHub: [@StepaneBinon](https://github.com/StepaneBinon) · [Bare Metal Foundry](https://github.com/Bare-Metal-Foundry)
