@@ -1,44 +1,46 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="143.31mm" height="42.64mm" viewBox="46.75 60.59 573.25 170.54">
+<svg xmlns="http://www.w3.org/2000/svg" width="143.31mm" height="41.5mm" viewBox="46.75 60.59 573.25 165.99">
 <title>Crank and slider</title>
-<rect x="46.75" y="60.59" width="573.25" height="170.54" fill="#ffffff"/>
+<rect x="46.75" y="60.59" width="573.25" height="165.99" fill="#ffffff"/>
 <path d="M90 167.13L610 167.13" fill="none" stroke="#8a9099" stroke-width="1.4" stroke-dasharray="9 3 2 3" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M90 167.13L181.93 90" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M181.93 90L492.49 167.13" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
+<clipPath id="clip1"><path d="M-1000 -1000L1700 -1000L1700 1257.13L-1000 1257.13ZM123.39 131.94L141.47 116.77L130.54 103.75L112.46 118.92Z"/></clipPath><g clip-path="url(#clip1)">
 <path d="M87.43 164.07L77.14 151.81" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M179.35 86.94L169.07 74.68" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M81 156.41L172.93 79.28" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M81 156.41L85.84 148.17L89.95 153.08Z" fill="#111418"/>
 <path d="M172.93 79.28L168.09 87.51L163.97 82.61Z" fill="#111418"/>
-<path d="M112.46 118.92L130.54 103.75L141.47 116.77L123.39 131.94Z" fill="#ffffff"/>
+</g>
 <text transform="rotate(-40 127.61 118.61)" x="127.61" y="123.16" font-family="&quot;B612 Mono&quot;, ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="400" text-anchor="middle" fill="#111418">30</text>
+<clipPath id="clip2"><path d="M-1000 -1000L1700 -1000L1700 1257.13L-1000 1257.13ZM327.08 120.39L349.99 126.07L354.08 109.58L331.18 103.89Z"/></clipPath><g clip-path="url(#clip2)">
 <path d="M182.89 86.12L186.75 70.59" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M493.45 163.25L497.31 147.72" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M185.3 76.41L495.86 153.55" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M185.3 76.41L194.81 75.48L193.26 81.69Z" fill="#111418"/>
 <path d="M495.86 153.55L486.36 154.48L487.9 148.27Z" fill="#111418"/>
-<path d="M331.18 103.89L354.08 109.58L349.99 126.07L327.08 120.39Z" fill="#ffffff"/>
+</g>
 <text transform="rotate(13.95 340.34 115.95)" x="340.34" y="120.5" font-family="&quot;B612 Mono&quot;, ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="400" text-anchor="middle" fill="#111418">80</text>
+<clipPath id="clip3"><path d="M-1000 -1000L1700 -1000L1700 1257.13L-1000 1257.13ZM99.2 147.08L109.93 176.59L125.91 170.77L115.17 141.27Z"/></clipPath><g clip-path="url(#clip3)">
 <path d="M114 167.13L114 167.13A24 24 0 0 0 108.39 151.71" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M114 167.13L110.8 158.13L117.2 158.13Z" fill="#111418"/>
 <path d="M108.39 151.71L116.62 156.55L111.72 160.66Z" fill="#111418"/>
-<path d="M115.17 141.27L125.91 170.77L109.93 176.59L99.2 147.08Z" fill="#ffffff"/>
+</g>
 <text transform="rotate(70 111.61 159.27)" x="111.61" y="163.82" font-family="&quot;B612 Mono&quot;, ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="400" text-anchor="middle" fill="#111418">40°</text>
+<clipPath id="clip4"><path d="M-1000 -1000L1700 -1000L1700 1257.13L-1000 1257.13ZM334.3 215.63L365.7 215.63L365.7 198.63L334.3 198.63Z"/></clipPath><g clip-path="url(#clip4)">
 <path d="M90 171.13L90 213.13" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M610 171.13L610 213.13" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M90 207.13L610 207.13" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M90 207.13L99 203.93L99 210.33Z" fill="#111418"/>
 <path d="M610 207.13L601 210.33L601 203.93Z" fill="#111418"/>
-<path d="M334.3 198.63L365.7 198.63L365.7 215.63L334.3 215.63Z" fill="#ffffff"/>
+</g>
 <text x="350" y="212.68" font-family="&quot;B612 Mono&quot;, ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="400" text-anchor="middle" fill="#111418">130</text>
 <path d="M99.58 193.45L103.97 191.4L107.94 188.63L111.38 185.22L114.17 181.26L116.25 176.89L117.53 172.22L118 167.4L117.63 162.57L116.42 157.88L114.43 153.46L111.71 149.45L108.34 145.98L104.42 143.13L100.07 141.01L95.41 139.66L90.6 139.14L85.77 139.46L81.06 140.6L76.62 142.54L72.58 145.21L69.06 148.54L66.17 152.43L64 156.75L62.6 161.39L62.02 166.2" fill="none" stroke="#c2378f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M63.69 176.71L56.75 165.06L66.67 163.48Z" fill="#c2378f"/>
 <path d="M92.2 167.13A2.2 2.2 0 1 1 87.8 167.13A2.2 2.2 0 1 1 92.2 167.13" fill="#c2378f"/>
-<rect x="101.7" y="117.11" width="13" height="22" fill="#ffffff"/>
 <text x="103.7" y="132.31" font-family="&quot;Barlow Semi Condensed&quot;, &quot;Arial Narrow&quot;, &quot;Roboto Condensed&quot;, system-ui, sans-serif" font-size="14" font-weight="600" text-anchor="start" fill="#c2378f">ω</text>
 <path d="M564.49 167.13L503.83 167.13" fill="none" stroke="#c2378f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M492.49 167.13L505.09 162.11L505.09 172.15Z" fill="#c2378f"/>
-<rect x="567.49" y="156.13" width="13" height="22" fill="#ffffff"/>
 <text x="569.49" y="171.33" font-family="&quot;Barlow Semi Condensed&quot;, &quot;Arial Narrow&quot;, &quot;Roboto Condensed&quot;, system-ui, sans-serif" font-size="14" font-weight="600" text-anchor="start" fill="#c2378f">F</text>
 <path d="M90 167.13L79 184.73L101 184.73Z" fill="none" stroke="#c2378f" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M73.5 184.73L106.5 184.73" fill="none" stroke="#c2378f" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>

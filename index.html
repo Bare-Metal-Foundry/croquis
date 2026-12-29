@@ -8902,14 +8902,24 @@ class SvgCtx {
     if (this.measurer) { this.measurer.font = this.st.font; return this.measurer.measureText(t); }
     return { width: String(t).length * this.fontSize() * (/mono/i.test(this.fontFamily()) ? 0.6 : 0.5) };
   }
-  fillText(t, x, y) {
+  /* Room taken by a text on one line, turned by a around (x, y). A figure is
+     often opened where the app's font is missing: keep room for the usual
+     replacement, which is wider (this.spare). */
+  _text(t, x, y, a, max) {
+    const s = this.st, fs = this.fontSize(), own = this.measureText(t).width;
+    const w = Math.min(max === undefined ? Infinity : max, this.spare ? Math.max(own, this.spare(t, fs, +this.fontWeight() >= 600 || this.fontWeight() === 'bold')) : own);
+    const l = s.textAlign === 'center' ? -w / 2 : s.textAlign === 'right' || s.textAlign === 'end' ? -w : 0;
+    const base = s.textBaseline === 'middle' ? fs * 0.35 : s.textBaseline === 'top' ? fs * 0.8 : 0, c = Math.cos(a), n = Math.sin(a);
+    for (const u of [l, l + w]) for (const v of [base - fs, base + fs * 0.3]) this._pt(x + u * c - v * n, y + u * n + v * c);
+  }
+  fillText(t, x, y, max, a = 0) {
     t = String(t).replace(/⌀/g, 'Ø'); // the diameter sign is missing from many fonts; Ø is everywhere
     const s = this.st, fs = this.fontSize();
     const anchor = s.textAlign === 'center' ? 'middle' : s.textAlign === 'right' || s.textAlign === 'end' ? 'end' : 'start';
     const dy = s.textBaseline === 'middle' ? fs * 0.35 : s.textBaseline === 'top' ? fs * 0.8 : 0;
     this.parts.push('<text x="' + nf(x) + '" y="' + nf(y + dy) + '" font-family="' + esc(this.fontFamily()) + '" font-size="' + nf(fs) + '" font-weight="' + this.fontWeight() + '" text-anchor="' + anchor + '" fill="' + s.fillStyle + '">' + esc(t) + '</text>');
-    const w = this.measureText(t).width;
-    this._pt(x - w, y - fs); this._pt(x + w, y + fs);
+    // Without a width to keep to, this context writes the text as it is.
+    this._text(t, x, y, a, this.exact ? max : undefined);
   }
 }
 function exportView(scale) {
@@ -8943,6 +8953,7 @@ function buildSVG(scale) {
   const vw = exportView(s);
   const ctx = new SvgCtx();
   ctx.measurer = textMeasurer();
+  ctx.spare = pdfTextWidth;
   drawExport(ctx, vw);
   const [x0, y0, x1, y1] = ctx.ext, m = 10;
   if (!Number.isFinite(x0)) return null;
@@ -8960,6 +8971,7 @@ function buildPNG() {
   const vw = exportView(s);
   const probe = new SvgCtx();
   probe.measurer = textMeasurer();
+  probe.exact = true;
   drawExport(probe, vw);
   const [x0, y0, x1, y1] = probe.ext, m = 16;
   if (real) k = Math.min(k, 8000 / (x1 - x0 + 2 * m), 8000 / (y1 - y0 + 2 * m));
@@ -13471,9 +13483,9 @@ SvgCtx.prototype.fill = function (rule) {
   const a = this.globalAlpha;
   this.parts.push('<path d="' + this.d + '" fill="' + this.st.fillStyle + '"' + (a < 1 ? ' fill-opacity="' + nf(a) + '"' : '') + (rule === 'evenodd' ? ' fill-rule="evenodd"' : '') + '/>');
 };
-SvgCtx.prototype.fillTextRot = function (t, x, y, a) {
+SvgCtx.prototype.fillTextRot = function (t, x, y, a, max) {
   const n = this.parts.length;
-  this.fillText(t, x, y);
+  this.fillText(t, x, y, max, a);
   if (this.parts.length > n) this.parts[n] = this.parts[n].replace('<text ', '<text transform="rotate(' + nf(a * 180 / Math.PI) + ' ' + nf(x) + ' ' + nf(y) + ')" ');
 };
 SvgCtx.prototype.picture = function (a, c, alpha) {
@@ -13558,6 +13570,7 @@ function pdfRuns(text, size, bold) {
   }
   return runs;
 }
+const pdfTextWidth = (t, size, bold) => pdfRuns(t, size, bold).reduce((w, r) => w + r.w, 0);
 const pdfStr = (codes) => '(' + codes.map((c) => (c === 40 || c === 41 || c === 92 ? '\\' + String.fromCharCode(c) : c < 32 || c > 126 ? '\\' + c.toString(8).padStart(3, '0') : String.fromCharCode(c))).join('') + ')';
 function pdfColor(css) {
   const h = /^#([0-9a-f]{6})$/i.exec(css || '');
@@ -13636,7 +13649,7 @@ class PdfCtx {
   strokeRect(x, y, w, h) { this.beginPath(); this.rect(x, y, w, h); this.stroke(); }
   fontSize() { const m = /(\d+(?:\.\d+)?)px/.exec(this.st.font); return m ? +m[1] : 12; }
   fontBold() { const m = /^\s*(\d{3}|bold)\s/.exec(this.st.font); return !!m && (m[1] === 'bold' || +m[1] >= 600); }
-  measureText(t) { let w = 0; for (const r of pdfRuns(t, this.fontSize(), this.fontBold())) w += r.w; return { width: w }; }
+  measureText(t) { return { width: pdfTextWidth(t, this.fontSize(), this.fontBold()) }; }
   fillText(t, x, y, max) { this.fillTextRot(t, x, y, 0, max); }
   /* Text turned by a (radians, clockwise on screen) around (x, y), condensed
      to the width max if it is wider. */
@@ -13705,7 +13718,9 @@ async function buildPDFBytes() {
     const bb = sk.bbox(true);
     if (bb) s = Math.min(s, (4800 * PX_PER_MM) / Math.max(bb.x1 - bb.x0, bb.y1 - bb.y0, 1));
     const vw = exportView(s), probe = new SvgCtx();
-    probe.measurer = textMeasurer();
+    // Measured in the font of the PDF, so that the page is cut to what it shows.
+    probe.measurer = new PdfCtx(1, 1);
+    probe.exact = true;
     drawPage(makeRC(probe, { exp: true, V: vw.V, W: vw.W, H: vw.H }));
     const [x0, y0, x1, y1] = probe.ext;
     if (!Number.isFinite(x0)) return null;

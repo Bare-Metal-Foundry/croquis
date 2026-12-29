@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="150.56mm" height="81.5mm" viewBox="-125.65 28 602.25 326">
+<svg xmlns="http://www.w3.org/2000/svg" width="98.22mm" height="77.56mm" viewBox="76.55 39.2 392.9 310.25">
 <title>Bracket plate</title>
-<rect x="-125.65" y="28" width="602.25" height="326" fill="#ffffff"/>
+<rect x="76.55" y="39.2" width="392.9" height="310.25" fill="#ffffff"/>
 <path d="M90 290L410 290L410 90L90 90L90 290ZM151.2 242L151.2 242A13.2 13.2 0 1 1 124.8 242A13.2 13.2 0 1 1 151.2 242ZM375.2 242L375.2 242A13.2 13.2 0 1 1 348.8 242A13.2 13.2 0 1 1 375.2 242Z" fill="#2b5fd9" fill-opacity="0.15" fill-rule="evenodd"/>
 <path d="M202 158L298 158" fill="none" stroke="#8a9099" stroke-width="1.4" stroke-dasharray="9 3 2 3" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M90 290L410 290" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
@@ -14,70 +14,79 @@
 <path d="M202 174L298 174" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M202 142L202 142A16 16 0 0 0 202 174" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M298 174L298 174A16 16 0 0 0 298 142" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
+<clipPath id="clip1"><path d="M-1000 -1000L1500 -1000L1500 1380L-1000 1380ZM238.2 338.5L261.8 338.5L261.8 321.5L238.2 321.5Z"/></clipPath><g clip-path="url(#clip1)">
 <path d="M90 294L90 336" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M410 294L410 336" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M90 330L410 330" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M90 330L99 326.8L99 333.2Z" fill="#111418"/>
 <path d="M410 330L401 333.2L401 326.8Z" fill="#111418"/>
-<path d="M238.2 321.5L261.8 321.5L261.8 338.5L238.2 338.5Z" fill="#ffffff"/>
+</g>
 <text x="250" y="335.55" font-family="&quot;B612 Mono&quot;, ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="400" text-anchor="middle" fill="#111418">80</text>
+<clipPath id="clip2"><path d="M-1000 -1000L1500 -1000L1500 1380L-1000 1380ZM458.5 201.8L458.5 178.2L441.5 178.2L441.5 201.8Z"/></clipPath><g clip-path="url(#clip2)">
 <path d="M414 290L456 290" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M414 90L456 90" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M450 290L450 90" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M450 290L446.8 281L453.2 281Z" fill="#111418"/>
 <path d="M450 90L453.2 99L446.8 99Z" fill="#111418"/>
-<path d="M441.5 201.8L441.5 178.2L458.5 178.2L458.5 201.8Z" fill="#ffffff"/>
+</g>
 <text transform="rotate(-90 451 190)" x="451" y="194.55" font-family="&quot;B612 Mono&quot;, ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="400" text-anchor="middle" fill="#111418">50</text>
+<clipPath id="clip3"><path d="M-1000 -1000L1500 -1000L1500 1380L-1000 1380ZM149.38 242.64L177.1 214.92L165.08 202.9L137.36 230.62Z"/></clipPath><g clip-path="url(#clip3)">
 <path d="M128.67 251.33L157.23 222.77" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M147.33 232.67L143.23 241.29L138.71 236.77Z" fill="#111418"/>
 <path d="M128.67 251.33L132.77 242.71L137.29 247.23Z" fill="#111418"/>
-<path d="M137.36 230.62L165.08 202.9L177.1 214.92L149.38 242.64Z" fill="#ffffff"/>
+</g>
 <text transform="rotate(-45 157.94 223.47)" x="157.94" y="228.02" font-family="&quot;B612 Mono&quot;, ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="400" text-anchor="middle" fill="#111418">Ø6.6</text>
+<clipPath id="clip4"><path d="M-1000 -1000L1500 -1000L1500 1380L-1000 1380ZM102.2 294.5L125.8 294.5L125.8 277.5L102.2 277.5Z"/></clipPath><g clip-path="url(#clip4)">
 <path d="M138 246L138 292" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M90 286L138 286" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M90 286L99 282.8L99 289.2Z" fill="#111418"/>
 <path d="M138 286L129 289.2L129 282.8Z" fill="#111418"/>
-<path d="M102.2 277.5L125.8 277.5L125.8 294.5L102.2 294.5Z" fill="#ffffff"/>
+</g>
 <text x="114" y="291.55" font-family="&quot;B612 Mono&quot;, ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="400" text-anchor="middle" fill="#111418">12</text>
+<clipPath id="clip5"><path d="M-1000 -1000L1500 -1000L1500 1380L-1000 1380ZM102.5 277.8L102.5 254.2L85.5 254.2L85.5 277.8Z"/></clipPath><g clip-path="url(#clip5)">
 <path d="M134 242L88 242" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M94 290L94 242" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M94 290L90.8 281L97.2 281Z" fill="#111418"/>
 <path d="M94 242L97.2 251L90.8 251Z" fill="#111418"/>
-<path d="M85.5 277.8L85.5 254.2L102.5 254.2L102.5 277.8Z" fill="#ffffff"/>
+</g>
 <text transform="rotate(-90 95 266)" x="95" y="270.55" font-family="&quot;B612 Mono&quot;, ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="400" text-anchor="middle" fill="#111418">12</text>
+<clipPath id="clip6"><path d="M-1000 -1000L1500 -1000L1500 1380L-1000 1380ZM374.2 294.5L397.8 294.5L397.8 277.5L374.2 277.5Z"/></clipPath><g clip-path="url(#clip6)">
 <path d="M362 246L362 292" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M362 286L410 286" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M362 286L371 282.8L371 289.2Z" fill="#111418"/>
 <path d="M410 286L401 289.2L401 282.8Z" fill="#111418"/>
-<path d="M374.2 277.5L397.8 277.5L397.8 294.5L374.2 294.5Z" fill="#ffffff"/>
+</g>
 <text x="386" y="291.55" font-family="&quot;B612 Mono&quot;, ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="400" text-anchor="middle" fill="#111418">12</text>
+<clipPath id="clip7"><path d="M-1000 -1000L1500 -1000L1500 1380L-1000 1380ZM134.2 112.5L157.8 112.5L157.8 95.5L134.2 95.5Z"/></clipPath><g clip-path="url(#clip7)">
 <path d="M90 286L90 98" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M202 154L202 98" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M90 104L202 104" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M90 104L99 100.8L99 107.2Z" fill="#111418"/>
 <path d="M202 104L193 107.2L193 100.8Z" fill="#111418"/>
-<path d="M134.2 95.5L157.8 95.5L157.8 112.5L134.2 112.5Z" fill="#ffffff"/>
+</g>
 <text x="146" y="109.55" font-family="&quot;B612 Mono&quot;, ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="400" text-anchor="middle" fill="#111418">28</text>
+<clipPath id="clip8"><path d="M-1000 -1000L1500 -1000L1500 1380L-1000 1380ZM238.2 134.5L261.8 134.5L261.8 117.5L238.2 117.5Z"/></clipPath><g clip-path="url(#clip8)">
 <path d="M202 154L202 120" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M298 154L298 120" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M202 126L298 126" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M202 126L211 122.8L211 129.2Z" fill="#111418"/>
 <path d="M298 126L289 129.2L289 122.8Z" fill="#111418"/>
-<path d="M238.2 117.5L261.8 117.5L261.8 134.5L238.2 134.5Z" fill="#ffffff"/>
+</g>
 <text x="250" y="131.55" font-family="&quot;B612 Mono&quot;, ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="400" text-anchor="middle" fill="#111418">24</text>
+<clipPath id="clip9"><path d="M-1000 -1000L1500 -1000L1500 1380L-1000 1380ZM334.5 235.8L334.5 212.2L317.5 212.2L317.5 235.8Z"/></clipPath><g clip-path="url(#clip9)">
 <path d="M94 290L332 290" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M206 158L332 158" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M326 290L326 158" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M326 290L322.8 281L329.2 281Z" fill="#111418"/>
 <path d="M326 158L329.2 167L322.8 167Z" fill="#111418"/>
-<path d="M317.5 235.8L317.5 212.2L334.5 212.2L334.5 235.8Z" fill="#ffffff"/>
+</g>
 <text transform="rotate(-90 327 224)" x="327" y="228.55" font-family="&quot;B612 Mono&quot;, ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="400" text-anchor="middle" fill="#111418">33</text>
+<clipPath id="clip10"><path d="M-1000 -1000L1500 -1000L1500 1380L-1000 1380ZM316.88 151.14L333.57 134.45L321.55 122.43L304.86 139.12Z"/></clipPath><g clip-path="url(#clip10)">
 <path d="M298 158L319.21 136.79" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M309.31 146.69L305.21 155.31L300.69 150.79Z" fill="#111418"/>
-<path d="M304.86 139.12L321.55 122.43L333.57 134.45L316.88 151.14Z" fill="#ffffff"/>
+</g>
 <text transform="rotate(-45 319.92 137.49)" x="319.92" y="142.04" font-family="&quot;B612 Mono&quot;, ui-monospace, Menlo, Consolas, monospace" font-size="13" font-weight="400" text-anchor="middle" fill="#111418">R4</text>
 <path d="M138 72L138 82.71" fill="none" stroke="#c2378f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M138 90L134.6 81.9L141.4 81.9Z" fill="#c2378f"/>
-<rect x="94" y="46" width="222" height="26" fill="#ffffff"/>
 <text x="98" y="63.2" font-family="&quot;Barlow Semi Condensed&quot;, &quot;Arial Narrow&quot;, &quot;Roboto Condensed&quot;, system-ui, sans-serif" font-size="14" font-weight="500" text-anchor="start" fill="#c2378f">4 mm aluminium, 2 × Ø6.6 through</text>
 </svg>
