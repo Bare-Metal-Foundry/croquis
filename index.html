@@ -7877,6 +7877,8 @@ function hintFor(name) {
   return '';
 }
 const DRAW_TOOLS = ['line', 'arrow', 'rect', 'circle', 'arc', 'slot', 'polygon', 'point'];
+/* What the panel is about: while it stays the same, so does the scrolling. */
+let pmAbout = { doc: null, key: '' };
 function renderPM() {
   if (!app.sk || !app.an) return;
   const body = $('pmBody');
@@ -7889,7 +7891,10 @@ function renderPM() {
   else { const t = pmSelection(frag); title = t.title; icon = t.icon; }
   $('pmTitle').textContent = title;
   $('pmIcon').firstElementChild.setAttribute('href', '#' + icon);
+  const key = app.tool + ' ' + app.sel.join(), top = pmAbout.doc === app.doc && pmAbout.key === key ? body.scrollTop : 0;
+  pmAbout = { doc: app.doc, key };
   body.replaceChildren(...frag);
+  body.scrollTop = top;
 }
 function pmTool(out) {
   const name = app.tool;
