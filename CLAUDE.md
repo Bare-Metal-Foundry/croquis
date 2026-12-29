@@ -59,6 +59,7 @@ Constrained 2D sketcher (SolidWorks-style relations and dimensions) that runs in
   - `sw.js` takes the page from the network first and keeps a copy for when the network fails, answers with an error or takes over 4 s. So there is no version number to raise when `index.html` changes. It also keeps the two Google Fonts style sheets and every font file they name; a new font host must be added there.
   - One window only (`launch_handler` in the manifest), because two windows on the same drawings overwrite each other's list of tabs (`saveTabIndex`). Launches and Croquis links then reach the open window through `launchQueue`. Chrome sends the last launch again after a reload: `wireLaunches` ignores it.
   - Embeds never register the worker. The app window has no address bar, so the viewer shows *My drawings* there (`vbHome`).
+- The toolbar must show every tool without scrolling, one per row (the user's request). It has no Select, Group or Hide button: Esc or a second click on the tool in use goes back to selecting, the rest is in the right-click menu and the Browser. Put a new tool behind a related button (`data-fly`) rather than in a new row. Container queries on `.ribbon` tighten it as the window gets shorter, and it wraps on narrow screens. After adding a tool, check both tabs from 400 to 1000 px high.
 - When adding a shortcut, also update the shortcut list (`openShortcuts`), the sidebar tips (`pmSketch`) and the README table.
 
 ## Testing

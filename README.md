@@ -18,10 +18,11 @@ It borrows the relations and dimensions of tools like SolidWorks, but it is **no
 4. Watch the colors: **blue** can still move, **black** is fully defined, **red** is in conflict.
 5. Export from the **File** menu, at the top left.
 
-Two things to know:
+Three things to know:
 
 - **To add a relation**, Ctrl+click two entities and pick one of the icons that appear.
 - **A corner mark on a toolbar button** means it holds several tools: press and hold it to choose.
+- **To stop using a tool** and select or drag again, press `Esc` or click the tool a second time.
 
 ### Install it as an app
 

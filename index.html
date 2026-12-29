@@ -253,10 +253,13 @@ body.embed .stage { border: 0; border-radius: 0; }
 input[type="range"] { width: 100%; accent-color: var(--select); }
 
 /* ---------- ribbon (CommandManager) ---------- */
-/* Toolbar: a column on the right of the sheet, two tools per row, with
-   the Sketch / Notes switch on top. */
-.ribbon { display: flex; flex-direction: column; flex: 1 1 auto; width: 78px; min-height: 0; padding: 4px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); overflow: hidden; }
-.ribbon-scroll { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+/* Toolbar: a column on the right of the sheet, one tool per row, with
+   the Sketch / Notes switch on top. Every tool must stay in sight, without
+   scrolling: a shorter window tightens the rows, then drops the titles of the
+   groups, then the names of the tools (their tooltips stay). */
+.ribbon { container: tools / size; display: flex; flex-direction: column; flex: 1 1 auto; width: 78px; min-height: 0; padding: 4px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); overflow: hidden; }
+.ribbon-scroll { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.ribbon-scroll::-webkit-scrollbar { display: none; }
 /* The switch between the two toolbars: a band of its own and a solid fill, so
    that it does not pass for one of the tools below it. */
 .ribbon-tabs { order: -1; display: flex; flex-direction: column; gap: 4px; flex: none; padding: 5px; margin: -4px -4px 4px; background: var(--chrome); border-bottom: 1px solid var(--rule); }
@@ -284,6 +287,27 @@ input[type="range"] { width: 100%; accent-color: var(--select); }
 .fly-menu button svg { flex: none; }
 .fly-menu button[aria-checked="true"] { color: var(--select-ink); }
 .fly-menu kbd { margin-left: auto; padding-left: 14px; font: 11.5px var(--font-num); color: var(--ink-soft); }
+@container tools (max-height: 690px) {
+  .tb { min-height: 38px; padding: 1px 2px; }
+  .grp { padding: 1px 0 3px; }
+  .grp-label { padding: 1px 4px; }
+}
+@container tools (max-height: 615px) {
+  .grp-label { display: none; }
+  .grp { padding: 3px 0; }
+}
+@container tools (max-height: 565px) {
+  .tb { min-height: 30px; padding: 0 2px; gap: 0; line-height: 1; }
+  .tb svg { width: 18px; height: 18px; }
+  .grp { padding: 2px 0; }
+  .grp-btns { gap: 1px; }
+}
+@container tools (max-height: 475px) {
+  .tb { min-height: 24px; font-size: 0; }
+}
+@container tools (max-height: 375px) {
+  .grp-btns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .only-narrow { display: none; }
 
 /* ---------- main: PropertyManager + sheet ---------- */
@@ -558,6 +582,9 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
 @media (max-width: 1180px) {
   #sheetInfo { display: none; }
 }
+@media (max-height: 680px) {
+  .fview .zoom { display: none; } /* leaves the room to the tools */
+}
 @media (max-width: 760px) {
   .main { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "top top" "tools tools" "stage stage" "tabs view"; gap: 6px; }
   .lcol, .rcol { display: contents; }
@@ -574,17 +601,14 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   .fview .zoom, .fview .funits { flex-basis: auto; margin: 0; }
   .fview .zoom { display: none; }
   .stage { grid-area: stage; }
-  .ribbon { grid-area: tools; flex-direction: row; width: auto; padding: 0; }
-  .ribbon-scroll { overflow-x: auto; overflow-y: hidden; }
-  .ribbon-tabs { justify-content: center; gap: 3px; padding: 4px; margin: 0; border-bottom: 0; border-right: 1px solid var(--rule); }
-  .rtab { height: 25px; min-width: 62px; }
-  .tb { min-height: 0; }
-  .ribbon-in { flex-direction: row; min-width: max-content; padding-block: 3px; }
-  .grp { padding: 0 5px; }
-  .grp + .grp { border-top: 0; border-left: 1px solid var(--rule); }
-  .grp-btns { display: flex; gap: 1px; }
-  .grp-label { order: 0; text-align: center; padding: 1px 0 0; }
-  .tb { width: 58px; height: 46px; white-space: nowrap; overflow-wrap: normal; }
+  /* A strip above the sheet: the tools wrap instead of scrolling. */
+  .ribbon { container-type: normal; grid-area: tools; flex-direction: row; width: auto; padding: 0; }
+  .ribbon-tabs { flex-direction: column; justify-content: center; padding: 4px; margin: 0; border-bottom: 0; border-right: 1px solid var(--rule); }
+  .rtab { flex: none; height: 28px; min-width: 62px; }
+  .ribbon-in { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 1px; padding: 3px; }
+  .grp, .grp-btns { display: contents; }
+  .grp-label { display: none; }
+  .tb { gap: 1px; min-height: 40px; padding: 1px; }
   #selInfo { display: none; }
   .pm {
     position: absolute; z-index: 15; top: 10px; bottom: 10px; left: max(16px, env(safe-area-inset-left, 0px));
@@ -593,7 +617,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   }
   .pm.open { transform: none; visibility: visible; }
   .pm-close { display: inline-flex; }
-  .only-narrow { display: flex; }
+  .only-narrow { display: contents; }
   .brand .word { display: none; }
   .credit { display: none; }
   .dtab { max-width: 160px; }
@@ -603,6 +627,15 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   .actions { flex-wrap: nowrap; gap: 0; }
   .topbar { gap: 6px; }
   .save-state { display: none; }
+}
+@media (max-width: 480px) {
+  .ribbon { flex-direction: column; }
+  .ribbon-tabs { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--rule); }
+  .rtab { flex: 1 1 0; }
+}
+@media (max-width: 760px) and (max-height: 560px) {
+  .ribbon-in { grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); }
+  .tb { min-height: 28px; font-size: 0; gap: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .pm { transition: none; } }
 
@@ -827,12 +860,6 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
           </div>
           <div class="grp">
             <div class="grp-btns">
-              <button class="tb" data-tool="select" title="Select and drag (Esc)"><svg class="i"><use href="#i-select"/></svg>Select</button>
-            </div>
-            <div class="grp-label">Pick</div>
-          </div>
-          <div class="grp">
-            <div class="grp-btns">
               <button class="tb" data-tool="point" title="Point (P)"><svg class="i"><use href="#i-point"/></svg>Point</button>
               <button class="tb" data-tool="line" data-fly="line" data-key="L" title="Line (L). Hold for Arrow and Centerline."><svg class="i"><use href="#i-line"/></svg>Line</button>
               <button class="tb" data-tool="arrow" data-fly="line" data-key="Shift+A" title="Arrow (Shift+A). Hold for Line and Centerline." hidden><svg class="i"><use href="#i-force"/></svg>Arrow</button>
@@ -856,10 +883,10 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
           </div>
           <div class="grp">
             <div class="grp-btns">
-              <button class="tb" data-tool="fillet" title="Sketch Fillet (E)"><svg class="i"><use href="#i-fillet"/></svg>Fillet</button>
-              <button class="tb" data-tool="trim" title="Trim to closest (T)"><svg class="i"><use href="#i-trim"/></svg>Trim</button>
-              <button class="tb" data-tool="mirror" title="Mirror Entities (M)"><svg class="i"><use href="#i-mirror"/></svg>Mirror</button>
-              <button class="tb" data-tool="offset" title="Offset Entities (O): copy lines, arcs and circles at a distance"><svg class="i"><use href="#i-offset"/></svg>Offset</button>
+              <button class="tb" data-tool="fillet" data-fly="corner" data-key="E" title="Sketch Fillet (E). Hold for Trim."><svg class="i"><use href="#i-fillet"/></svg>Fillet</button>
+              <button class="tb" data-tool="trim" data-fly="corner" data-key="T" title="Trim to closest (T). Hold for Fillet." hidden><svg class="i"><use href="#i-trim"/></svg>Trim</button>
+              <button class="tb" data-tool="mirror" data-fly="copy" data-key="M" title="Mirror Entities (M). Hold for Offset."><svg class="i"><use href="#i-mirror"/></svg>Mirror</button>
+              <button class="tb" data-tool="offset" data-fly="copy" data-key="O" title="Offset Entities (O): copy lines, arcs and circles at a distance. Hold for Mirror." hidden><svg class="i"><use href="#i-offset"/></svg>Offset</button>
               <button class="tb" id="btnConstruct" title="Toggle construction geometry on the selection (X or Q)"><svg class="i"><use href="#i-construct"/></svg>Construction</button>
               <button class="tb" id="btnDelete" title="Delete selection (Del)"><svg class="i"><use href="#i-trash"/></svg>Delete</button>
             </div>
@@ -867,15 +894,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
           </div>
           <div class="grp">
             <div class="grp-btns">
-              <button class="tb" id="btnGroup" title="Group the selection (Ctrl+G)"><svg class="i"><use href="#i-group"/></svg>Group</button>
-              <button class="tb" data-act="hide" title="Hide or show the selected groups, geometry and dimensions (H). Shift+H shows everything."><svg class="i"><use href="#i-hide"/></svg>Hide/Show</button>
-            </div>
-            <div class="grp-label">Organize</div>
-          </div>
-          <div class="grp">
-            <div class="grp-btns">
-              <button class="tb" data-tool="sheet" title="Drawing sheet: paper format (A4 to A0), scale and title block"><svg class="i"><use href="#i-sheet"/></svg>Sheet</button>
-              <button class="tb" data-act="picture" title="Insert a picture (photo or scan of a sketch) to trace over. You can also paste or drop an image."><svg class="i"><use href="#i-picture"/></svg>Picture</button>
+              <button class="tb" data-tool="sheet" data-fly="paper" title="Drawing sheet: paper format (A4 to A0), scale and title block. Hold for Picture."><svg class="i"><use href="#i-sheet"/></svg>Sheet</button>
+              <button class="tb" data-act="picture" data-fly="paper" title="Insert a picture (photo or scan of a sketch) to trace over. You can also paste or drop an image. Hold for Sheet." hidden><svg class="i"><use href="#i-picture"/></svg>Picture</button>
             </div>
             <div class="grp-label">Drawing</div>
           </div>
@@ -884,12 +904,6 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
           <div class="grp only-narrow">
             <div class="grp-btns"><button class="tb" data-act="panel" title="Show the properties panel"><svg class="i"><use href="#i-panel"/></svg>Properties</button></div>
             <div class="grp-label">Panel</div>
-          </div>
-          <div class="grp">
-            <div class="grp-btns">
-              <button class="tb" data-tool="select" title="Select and drag (Esc)"><svg class="i"><use href="#i-select"/></svg>Select</button>
-            </div>
-            <div class="grp-label">Pick</div>
           </div>
           <div class="grp">
             <div class="grp-btns">
@@ -914,13 +928,6 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
               <button class="tb" data-tool="nmass" title="Center of mass"><svg class="i"><use href="#i-mass"/></svg>Mass</button>
             </div>
             <div class="grp-label">Mechanics</div>
-          </div>
-          <div class="grp">
-            <div class="grp-btns">
-              <button class="tb" data-act="layers" title="Note layers: show, hide, lock and choose where new notes go"><svg class="i"><use href="#i-layers"/></svg>Layers</button>
-              <button class="tb" data-act="hide" title="Hide or show the selection (H). Shift+H shows everything."><svg class="i"><use href="#i-hide"/></svg>Hide/Show</button>
-            </div>
-            <div class="grp-label">Organize</div>
           </div>
         </div>
         </div>
@@ -7247,7 +7254,7 @@ function updateToolbar() {
 const flyOf = (b) => [...document.querySelectorAll('.tb[data-fly="' + b.dataset.fly + '"]')];
 function showFly(b) { for (const o of flyOf(b)) o.hidden = o !== b; }
 function openFly(b) {
-  const pick = (o) => { hidePop(); showFly(o); o.click(); };
+  const pick = (o) => { hidePop(); showFly(o); if (!o.dataset.tool || o.dataset.tool !== app.tool) o.click(); };
   openPop(b, [el('div', { class: 'pop-menu fly-menu', role: 'menu' }, flyOf(b).map((o) => {
     const it = el('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(o === b), onclick: () => pick(o) });
     it.append(o.querySelector('svg').cloneNode(true), el('span', { text: o.textContent.trim() }));
@@ -9283,7 +9290,8 @@ function onKeyUp(e) {
 }
 function wireUI() {
   for (const b of document.querySelectorAll('[data-tool]')) b.addEventListener('click', () => {
-    setTool(b.dataset.tool);
+    // There is no Select button: a click on the tool in use goes back to it.
+    setTool(b.dataset.tool === app.tool ? 'select' : b.dataset.tool);
     openPanelOnNarrow(false);
     if (window.matchMedia('(max-width: 760px)').matches && app.side) openSide(false);
   });
@@ -9301,7 +9309,6 @@ function wireUI() {
   $('btnDelete').addEventListener('click', deleteSelection);
   $('btnLink').addEventListener('click', linkFromSelection);
   $('btnEq').addEventListener('click', openEquations);
-  $('btnGroup').addEventListener('click', () => groupSelection(app.sel.slice()));
   for (const b of document.querySelectorAll('[data-act="hide"]')) b.addEventListener('click', hideToggle);
   for (const b of document.querySelectorAll('[data-act="side"]')) b.addEventListener('click', () => openSide(!app.side, true));
   for (const b of document.querySelectorAll('[data-act="layers"]')) b.addEventListener('click', () => {
@@ -12242,7 +12249,7 @@ function openShortcuts() {
     ['Ctrl+Z / Ctrl+Y', 'Undo / redo'], ['Ctrl+S', 'Save (Shift for a copy)'], ['Ctrl+O', 'Open a saved sketch'], ['Ctrl+A', 'Select all'],
     ['Ctrl+C / Ctrl+X', 'Copy / cut the selection'], ['Ctrl+V', 'Paste: the copy follows the pointer until you click (Esc cancels), or paste a picture to trace'],
     ['Ctrl+D', 'Duplicate: the copy follows the pointer until you click (Ctrl+D again places it and makes the next one)'],
-    ['Shift+R / Shift+D', 'Show or hide relations / dimensions'], ['Del', 'Delete the selection'], ['Esc', 'Cancel, then back to Select'],
+    ['Shift+R / Shift+D', 'Show or hide relations / dimensions'], ['Del', 'Delete the selection'], ['Esc', 'Cancel, then back to selecting (or click the tool in use again)'],
     ['Wheel', 'Zoom'], ['Middle or right drag, Space+drag', 'Pan'],
   ];
   const t = el('table', { class: 'keys-table' }, el('tbody', {}, rows.map(([k, v]) => el('tr', {}, el('td', {}, ...k.split(' / ').flatMap((x, i) => (i ? [' / ', el('kbd', { text: x })] : [el('kbd', { text: x })]))), el('td', { text: v })))));
