@@ -427,6 +427,8 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .ctx-tools svg.i { width: 20px; height: 20px; }
 .ctx-rels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ctx-rels button { gap: 7px; padding: 4px 7px; white-space: nowrap; }
+.ctx-rels > button > svg.i { color: var(--ink-soft); }
+.ctx button:disabled { background: transparent; opacity: .4; cursor: default; }
 .ctx-row { white-space: nowrap; }
 .ctx.full .ctx-row { padding: 5px 9px 5px 8px; }
 .ctx-row > svg.i { color: var(--ink-soft); }
@@ -775,6 +777,10 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="M5 19l.9-3.9L15.8 5.2a1.6 1.6 0 0 1 2.3 0l.7.7a1.6 1.6 0 0 1 0 2.3L8.9 18.1z"/><path d="M14 7l3 3"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="1.8"/><path d="M15.5 8.5V6.3a1.8 1.8 0 0 0-1.8-1.8H6.3a1.8 1.8 0 0 0-1.8 1.8v7.4a1.8 1.8 0 0 0 1.8 1.8h2.2"/></symbol>
     <symbol id="i-duplicate" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="1.8"/><path d="M14 11.4v5.2M11.4 14h5.2"/><path d="M15.5 8.5V6.3a1.8 1.8 0 0 0-1.8-1.8H6.3a1.8 1.8 0 0 0-1.8 1.8v7.4a1.8 1.8 0 0 0 1.8 1.8h2.2"/></symbol>
+    <symbol id="i-tofront" viewBox="0 0 24 24"><path d="M5.5 4.5h13M12 20V9M7.5 13.2L12 8.7l4.5 4.5"/></symbol>
+    <symbol id="i-forward" viewBox="0 0 24 24"><path d="M12 19V6M7.5 10.2L12 5.7l4.5 4.5"/></symbol>
+    <symbol id="i-toback" viewBox="0 0 24 24"><path d="M5.5 19.5h13M12 4v11M7.5 10.8l4.5 4.5 4.5-4.5"/></symbol>
+    <symbol id="i-backward" viewBox="0 0 24 24"><path d="M12 5v13M7.5 13.8l4.5 4.5 4.5-4.5"/></symbol>
     <symbol id="i-turn" viewBox="0 0 24 24"><rect x="4.5" y="11.5" width="8.5" height="8.5" rx="1"/><path d="M9 6.5h4.5a5 5 0 0 1 5 5V14"/><path d="M15.8 11.6l2.7 2.7 2.7-2.7"/></symbol>
     <symbol id="i-template" viewBox="0 0 24 24"><path d="M12 3.6l3 3-3 3-3-3zM12 14.4l3 3-3 3-3-3zM6.6 9l3 3-3 3-3-3zM17.4 9l3 3-3 3-3-3z"/></symbol>
     <symbol id="i-side" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M14 5v14M16.3 9h1.6M16.3 12h1.6"/></symbol>
@@ -1439,6 +1445,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         if (e.style && Object.keys(e.style).length) o.style = Object.assign({}, e.style);
         if (e.group) o.group = e.group;
         if (e.tk) o.tk = e.tk;
+        if (e.z) o.z = e.z;
         if (e.hidden) o.hidden = true;
         entities.push(o);
       }
@@ -1514,6 +1521,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         if (st) e.style = st;
         if (grp(o.group)) e.group = grp(o.group);
         if (o.tk | 0) e.tk = o.tk | 0;
+        if (cleanZ(o.z) && !e.origin) e.z = cleanZ(o.z);
         if (o.hidden && !e.origin) e.hidden = true;
       };
       for (const o of j.entities) {
@@ -1645,15 +1653,18 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     const fin = (v) => Number.isFinite(+v);
     if (!id || typeof o.asset !== 'string' || !/^[\w-]{1,64}$/.test(o.asset)) return null;
     if (![o.x, o.y, o.w, o.h].every(fin) || !(+o.w > 0) || !(+o.h > 0)) return null;
-    return {
+    return Object.assign({
       id, asset: o.asset, name: String(o.name || 'Picture').slice(0, 80),
       x: +o.x, y: +o.y, w: +o.w, h: +o.h, rot: fin(o.rot) ? +o.rot : 0,
       opacity: fin(o.opacity) ? clamp(+o.opacity, 0.05, 1) : 0.5,
       locked: !!o.locked, hidden: !!o.hidden, exp: !!o.exp,
-    };
+    }, cleanZ(o.z) ? { z: cleanZ(o.z) } : {});
   }
 
   /* ---- validation of loaded data ---- */
+  /* z, on an entity, a note or a picture: its level in the stacking order, 0
+     (absent) for the front one, then -1, -2… behind it. */
+  const cleanZ = (v) => (Number.isInteger(v) && v < 0 ? Math.max(v, -1e6) : 0);
   const DASH_KEYS = ['solid', 'dash', 'hidden', 'dot', 'dashdot', 'center', 'phantom'];
   const MARKER_KEYS = ['dot', 'circle', 'square', 'diamond', 'cross', 'x'];
   function cleanColor(v) {
@@ -1836,6 +1847,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     Object.assign(n, sizesMm(o));
     if (sk.groups.has(o.group | 0)) n.group = o.group | 0;
     if (o.tk | 0) n.tk = o.tk | 0;
+    if (cleanZ(o.z)) n.z = cleanZ(o.z);
     for (const k of NOTE_ANCHORS[o.type]) {
       let a = cleanAnchor(sk, o[k]);
       if (!a) return null;
@@ -3948,6 +3960,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     const inherit = (n) => {
       if (e.style) n.style = Object.assign({}, e.style);
       if (e.group) n.group = e.group;
+      if (e.z) n.z = e.z;
       if (e.hidden) n.hidden = true;
     };
     if (plan.kind === 'delete') { sk.removeEnt(id); return { status: 'ok', deleted: true }; }
@@ -4060,6 +4073,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     const S = ccw ? T1 : T2, F = ccw ? T2 : T1;
     const arc = sk.addArc(C.x, C.y, S.x, S.y, F.x, F.y, { construction: A.l.construction && B.l.construction });
     const AR = sk.get(arc);
+    if (A.l.z && B.l.z) AR.z = Math.max(A.l.z, B.l.z);
     addRel(sk, 'coincident', [A.pid, ccw ? AR.p1 : AR.p2], { implicit: true });
     addRel(sk, 'coincident', [B.pid, ccw ? AR.p2 : AR.p1], { implicit: true });
     addRel(sk, 'tangent', [A.l.id, arc]);
@@ -4104,6 +4118,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
           if (p && p.style && q) sk.get(q).style = Object.assign({}, p.style);
         }
         if (e.group) ne.group = e.group;
+        if (e.z) ne.z = e.z;
       }
     }
     if (!made.length) return { status: 'invalid', msg: 'Nothing to mirror.' };
@@ -4420,6 +4435,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       const n = sk.get(id);
       if (src.style) { n.style = Object.assign({}, src.style); delete n.style.label; }
       if (src.group) n.group = src.group;
+      if (src.z) n.z = src.z;
       made.push(id); pairs.push([src.id, id]);
     };
     const joinsToAdd = [];
@@ -4935,6 +4951,7 @@ function commit(before) {
     syncTemplateTexts();
     keepSizes();
     fitTexts();
+    tidyStack();
     if (snapshot() === before) { refresh(); return false; }
     app.undo.push(before);
     if (app.undo.length > 150) app.undo.shift();
@@ -5075,16 +5092,39 @@ function drawScene(R) {
   const ctx = R.ctx;
   ctx.fillStyle = R.pal.sheet;
   ctx.fillRect(0, 0, R.W, R.H);
-  drawPictures(R);
-  if (!R.exp) drawGrid(R);
-  drawSheet(R);
-  if (!R.exp && app.showOrigin) drawOrigin(R);
-  atRealSize(R, (Q) => {
-    drawEntities(Q);
-    if (app.showDims) drawDims(Q);
-    drawNotes(Q);
-  });
+  drawStack(R, { back() {
+    if (!R.exp) drawGrid(R);
+    drawSheet(R);
+    if (!R.exp && app.showOrigin) drawOrigin(R);
+  } });
   if (!R.exp && relShown()) drawGlyphs(R);
+}
+/* The level of an item in the stacking order: 0 in front, then -1, -2…
+   behind it. A point of a curve is on the level of the curve. */
+const zOf = (o) => ((o.owner && app.sk.itemOf(o.id)) || o).z || 0;
+/* Draws the levels one after the other, from the back to the front, and in
+   each of them the pictures, the fills, the lines, the points, then the notes.
+   Dimensions are in front of all the shapes. back() draws what lies under the
+   shapes and over the pictures they are traced from: the grid, the sheet. */
+function drawStack(R, { pictures = true, dims = true, notes = true, back = null } = {}) {
+  const sk = app.sk, levels = new Set([0]);
+  let first = 0, plan = null;
+  for (const p of sk.pictures.values()) levels.add(zOf(p));
+  const shape = (o) => { levels.add(o.z); first = Math.min(first, o.z); };
+  for (const e of sk.ents.values()) if (e.z && sk.entVisible(e.id)) shape(e);
+  if (notes) for (const n of sk.notes.values()) if (n.z && noteVisible(n)) shape(n);
+  if (R.record) app.noteBoxes = [];
+  for (const z of [...levels].sort((a, b) => a - b)) {
+    if (pictures) drawPictures(R, z);
+    if (z < first) continue;
+    if (z === first && back) back();
+    atRealSize(R, (Q) => {
+      plan = plan || planEntities(Q);
+      drawEntities(Q, plan, z);
+      if (!z && dims && app.showDims) drawDims(Q);
+      if (notes) drawNotes(Q, z);
+    });
+  }
 }
 /* Grid steps to choose from, in the unit of the drawing. */
 const GRID_STEPS = [0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1];
@@ -5499,9 +5539,10 @@ function labelLayouts(s) {
   }
   return out;
 }
-function drawLabels(R) {
+function drawLabels(R, labels, z) {
   const ctx = R.ctx;
-  for (const { e, label, size, rows } of labelLayouts(R.s)) {
+  for (const { e, label, size, rows } of labels) {
+    if (zOf(e) !== z) continue;
     const px = size * R.s;
     if (!R.exp && px * (R.z || 1) < 0.8) continue;
     ctx.save();
@@ -5527,12 +5568,12 @@ function labelColor(R, e, label) {
   const [r, g, b] = m.slice(1).map((h) => parseInt(h, 16) / 255);
   return 0.3 * r + 0.59 * g + 0.11 * b < 0.6 ? '#ffffff' : '#14181c';
 }
-function drawEntities(R) {
-  drawFills(R);
-  const sk = app.sk, ctx = R.ctx;
-  const curves = [];
+/* What drawEntities needs for every level: the fills, the lines in the order
+   they are painted, the labels, and the places where a point has its own format. */
+function planEntities(R) {
+  const sk = app.sk, curves = [];
   for (const e of sk.ents.values()) if (e.type !== 'point' && sk.entVisible(e.id)) curves.push(e);
-  curves.sort((a, b) => (b.construction ? 1 : 0) - (a.construction ? 1 : 0));
+  curves.sort((a, b) => zOf(a) - zOf(b) || (b.construction ? 1 : 0) - (a.construction ? 1 : 0));
   const looks = curves.map((e) => {
     const lk = entLook(R, e);
     let col = lk.color, w = lk.width, alpha = lk.alpha;
@@ -5545,7 +5586,7 @@ function drawEntities(R) {
       else if (mr === 2 || app.hot.has(e.id)) { col = R.pal.hover; w = Math.max(w + 0.8 / z, 2.4 / z); alpha = lit; }
       w = hair(R, w);
     }
-    return { e, key: [col, w, alpha, lk.cap, lk.dash].join('|'), col, w, alpha, dash: lk.dash, cap: lk.cap, heads: arrowHeads(R, e, lk.width) };
+    return { e, key: [col, w, alpha, lk.cap, lk.dash, zOf(e)].join('|'), col, w, alpha, dash: lk.dash, cap: lk.cap, heads: arrowHeads(R, e, lk.width) };
   });
   const corners = cornersOf(R, looks), of = new Map(looks.map((k) => [k.e, k]));
   // Translucent curves of the same look are painted in one stroke, or their
@@ -5564,8 +5605,21 @@ function drawEntities(R) {
     for (const it of run.items) rank.set(it.k, one);
   }
   for (const p of corners.patches) { const a = rank.get(p.a), b = rank.get(p.b); (a.n < b.n ? a : b).patches.push(p); }
+  // Where a point has its own format, the plain dots of the other ends that
+  // meet there are left out, so they do not cover it.
+  const at = (e) => { const p = sk.P(e.id), [x, y] = R.toS(p.x, p.y); return Math.round(x * 4) + ',' + Math.round(y * 4); };
+  const marked = new Set();
+  for (const e of sk.ents.values()) if (e.type === 'point' && e.style && !(R.exp && e.construction) && sk.entVisible(e.id)) marked.add(at(e));
+  for (const e of curves) if (e.style && e.style.arrow && e.type !== 'circle') for (const r of ['p1', 'p2']) if (e.style.arrow !== (r === 'p1' ? 'end' : 'start')) marked.add(at(sk.get(e[r])));
+  return { fills: fillGroups(sk), strokes, labels: labelLayouts(R.s), marked, at };
+}
+/* Draws the entities of level z. */
+function drawEntities(R, { fills, strokes, labels, marked, at }, z) {
+  const sk = app.sk, ctx = R.ctx;
+  drawFills(R, fills, z);
   const join = ctx.lineJoin, limit = ctx.miterLimit;
   for (const { k, runs, patches } of strokes) {
+    if (zOf(k.e) !== z) continue;
     const heads = runs.flatMap((r) => r.items).map((it) => it.k.heads).filter(Boolean);
     const cross = () => { for (const h of heads) for (const b of h.bars) { ctx.moveTo(b[0], b[1]); ctx.lineTo(b[2], b[3]); } };
     ctx.globalAlpha = k.alpha;
@@ -5588,29 +5642,23 @@ function drawEntities(R) {
   ctx.globalAlpha = 1;
   ctx.setLineDash([]);
   ctx.lineCap = 'butt';
-  drawLabels(R);
-  // Where a point has its own format, the plain dots of the other ends that
-  // meet there are left out, so they do not cover it.
-  const at = (e) => { const p = sk.P(e.id), [x, y] = R.toS(p.x, p.y); return Math.round(x * 4) + ',' + Math.round(y * 4); };
-  const marked = new Set();
-  for (const e of sk.ents.values()) if (e.type === 'point' && e.style && !(R.exp && e.construction) && sk.entVisible(e.id)) marked.add(at(e));
-  for (const e of curves) if (e.style && e.style.arrow && e.type !== 'circle') for (const r of ['p1', 'p2']) if (e.style.arrow !== (r === 'p1' ? 'end' : 'start')) marked.add(at(sk.get(e[r])));
+  drawLabels(R, labels, z);
   for (const e of sk.ents.values()) {
-    if (e.type !== 'point' || e.origin || sk.textOf(e.id) || !sk.entVisible(e.id)) continue;
+    if (e.type !== 'point' || e.origin || sk.textOf(e.id) || zOf(e) !== z || !sk.entVisible(e.id)) continue;
     if (R.exp && ((e.owner && !e.style) || e.construction)) continue;
     // Plain ends and centers are handles to place relations, not part of the
     // drawing: they are never exported and can be hidden. They still show
     // under the pointer and when selected. Those with their own format stay.
-    const handle = e.owner && !e.style, z = R.z || 1;
+    const handle = e.owner && !e.style, q = R.z || 1;
     if (handle && !isSelE(e.id) && !app.hot.has(e.id) && (!app.showPoints || app.readonly || (marked.size && marked.has(at(e))))) continue;
     const owner = e.owner ? sk.get(e.owner) : null;
     const st = e.style || {};
     let col = lookColor(R, e, owner && st.color ? { style: st } : owner || e);
     let r = pointR(e);
-    if (handle) { const lk = entLook(R, owner); r = Math.max(r, lk.alpha < 1 ? 0 : 0.7 * lk.width, 0.9 / z); } // never lost under a thick line
+    if (handle) { const lk = entLook(R, owner); r = Math.max(r, lk.alpha < 1 ? 0 : 0.7 * lk.width, 0.9 / q); } // never lost under a thick line
     if (!R.exp) {
-      if (isSelE(e.id)) { col = R.pal.select; r = Math.max(r + 1.5 / z, 3.4 / z); }
-      else if (app.hot.has(e.id)) { col = R.pal.hover; r = Math.max(r + 1.3 / z, 3.2 / z); }
+      if (isSelE(e.id)) { col = R.pal.select; r = Math.max(r + 1.5 / q, 3.4 / q); }
+      else if (app.hot.has(e.id)) { col = R.pal.hover; r = Math.max(r + 1.3 / q, 3.2 / q); }
     }
     const p = sk.P(e.id), [x, y] = R.toS(p.x, p.y);
     drawMarker(ctx, x, y, r, st.marker || 'dot', col, e.construction, pointW(e));
@@ -6151,8 +6199,8 @@ function drawOverlay(R) {
 /* ---------- picking ---------- */
 /* Pick order: note handles, dimension labels, relation glyphs, points of
    texts, note labels, points, note bodies, then curves. Hidden items are
-   skipped. o.add: the click adds to the selection; o.noText leaves the
-   points of texts out. */
+   skipped, and so is what a picture in front of it covers. o.add: the click
+   adds to the selection; o.noText leaves the points of texts out. */
 function pick(sx, sy, o = {}) {
   const sk = app.sk;
   const tol = app.touch ? 15 : 7;
@@ -6162,7 +6210,9 @@ function pick(sx, sy, o = {}) {
     for (const [cid, b] of app.dimBoxes) if (sx >= b.x - 2 && sx <= b.x + b.w + 2 && sy >= b.y - 2 && sy <= b.y + b.h + 2) return { kind: 'c', id: cid, dim: true };
     if (relShown()) for (const g of app.glyphs) if (Math.abs(sx - g.x) <= 8.5 && Math.abs(sy - g.y) <= 8.5) return { kind: 'c', id: g.cid, glyph: true };
   }
-  if (notes) { const n = pickTextPt(sx, sy, o.add) || pickTextSide(sx, sy, o.add) || pickNote(sx, sy, true); if (n) return n; }
+  const [wx, wy] = toW(sx, sy), pic = notes ? pickPicture(wx, wy) : null, front = pic ? zOf(sk.pictures.get(pic.id)) : -Infinity;
+  const seen = (h) => (front > zOf(h.kind === 'n' ? sk.notes.get(h.id) : sk.get(h.id)) ? pic : h);
+  if (notes) { const n = pickTextPt(sx, sy, o.add) || pickTextSide(sx, sy, o.add) || pickNote(sx, sy, true); if (n) return seen(n); }
   let best = null, bd = tol;
   if (!o.curvesOnly) {
     for (const e of sk.ents.values()) {
@@ -6173,11 +6223,11 @@ function pick(sx, sy, o = {}) {
       const d = hyp(px - sx, py - sy) - (e.owner ? 0 : 0.5) + (tx ? TEXT_YIELD : 0) - (realOn() && (e.style || !e.owner) ? fat(2 * pointR(e) * app.V.s * realK()) : 0);
       if (d < bd) { bd = d; best = { kind: 'e', id: e.id }; }
     }
-    if (best) return best;
+    if (best) return seen(best);
   }
-  if (notes) { const n = pickNote(sx, sy, false); if (n) return n; }
+  if (notes) { const n = pickNote(sx, sy, false); if (n) return seen(n); }
   bd = tol;
-  const [wx, wy] = toW(sx, sy), zr = realOn() ? app.V.s * realK() : 0, RR = zr ? makeRC(app.ctx) : null;
+  const zr = realOn() ? app.V.s * realK() : 0, RR = zr ? makeRC(app.ctx) : null;
   for (const e of sk.ents.values()) {
     if (e.type === 'point' || !sk.entVisible(e.id)) continue;
     const q = K.closestOnCurve(K.curveOf(sk, e), wx, wy);
@@ -6189,7 +6239,7 @@ function pick(sx, sy, o = {}) {
     const d = K.closestOnCurve(K.curveOf(sk, e), wx, wy).d * app.V.s + TEXT_YIELD;
     if (d < bd) { bd = d; best = { kind: 'e', id: e.id }; }
   }
-  if (!best && notes) best = pickPicture(wx, wy);
+  if (notes) return best ? seen(best) : pic;
   // Dimensioning a text by clicking its words takes the nearest of its points.
   if (!best && o.geomOnly && !o.noText) best = pickInText(sx, sy);
   return best;
@@ -7854,6 +7904,7 @@ function pasteClip(text, at, by) {
     const g = groupOf(e.group);
     if (g) ne.group = g;
     if (e.tk && inInst(g)) ne.tk = e.tk;
+    if (e.z) ne.z = e.z;
     keys.push(keyE(id));
   }
   // The points of texts come first: other notes, and the relations and
@@ -7969,10 +8020,10 @@ function startPlacing(before, prevSel, keys, ref) {
   app.hover = null;
   app.cv.style.cursor = 'move';
 }
-/* Middle (world) of the box around what the items look like at the
-   current zoom: their geometry, notes as drawn (a note's anchor can be far
-   from its text; a text note counts by its text alone), and pictures. */
-function drawnMiddle(keys) {
+/* The box (world) around what the items look like at the current zoom: their
+   geometry, notes as drawn (a note's anchor can be far from its text; a text
+   note counts by its text alone), and pictures. Null when there is nothing. */
+function drawnBox(keys) {
   const sk = app.sk;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const add = (x, y) => { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; };
@@ -8001,7 +8052,11 @@ function drawnMiddle(keys) {
       if (p) for (const q of Object.values(pictureCorners(p))) add(q.x, q.y);
     }
   }
-  return Number.isFinite(x0) ? { x: (x0 + x1) / 2, y: (y0 + y1) / 2 } : null;
+  return Number.isFinite(x0) ? { x0, y0, x1, y1 } : null;
+}
+function drawnMiddle(keys) {
+  const b = drawnBox(keys);
+  return b && { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 };
 }
 /* Moves the copy so it keeps its place relative to the pointer (world
    point p), by whole grid steps when snapping to the grid. */
@@ -8913,7 +8968,8 @@ function ctxRow(icon, name, key, act, o = {}) {
 }
 /* Right click: the drawing tools, then what the selection can do, in blocks:
    its value or text, its dimension and relations, what changes it in place,
-   what makes another thing of it, and Delete alone at the end. */
+   its place in the stacking order, what makes another thing of it, and Delete
+   alone at the end. */
 function showCtx(ev) {
   const blocks = [];
   const T = TOOLS[app.tool];
@@ -8947,6 +9003,8 @@ function showCtx(ev) {
       items && ctxRow('i-turn', 'Turn 90°', 'R', turnSelection),
       app.sel.length && ctxRow('i-hide', 'Hide', 'H', hideToggle),
     ], [
+      items && stackGrid(),
+    ], [
       items && ctxRow('i-copy', 'Copy', 'Ctrl+C', () => { const t = copySelection(false); if (t && navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {}); }),
       items && ctxRow('i-duplicate', 'Duplicate', 'Ctrl+D', duplicateSelection),
       (ents.length || dims.length) && ctxRow('i-group', 'Group', 'Ctrl+G', () => groupSelection(app.sel.slice())),
@@ -8975,6 +9033,20 @@ function relationGrid(ents, named) {
       onclick: () => { hideCtx(); applyRelations(a); },
     }, glyphIco((K.REL_INFO[a.key] || {}).glyph), named ? name : null);
   }));
+}
+/* The four moves in the stacking order, two by two. Those that would change
+   nothing are greyed, and all are left out when none would do anything. */
+const STACK_MOVES = [
+  ['To Front', 'i-tofront', 1, true, 'Bring to Front: over everything else'], ['Forward', 'i-forward', 1, false, 'Bring Forward: over the next item that it touches'],
+  ['To Back', 'i-toback', -1, true, 'Send to Back: behind everything else'], ['Backward', 'i-backward', -1, false, 'Send Backward: behind the next item that it touches'],
+];
+function stackGrid() {
+  const state = stackState(), plans = STACK_MOVES.map(([, , dir, far]) => stackPlan(state, dir, far));
+  if (!plans.some(Boolean)) return null;
+  return el('div', { class: 'ctx-rels', role: 'group', 'aria-label': 'Order' }, STACK_MOVES.map(([name, icon, , , title], i) => el('button', {
+    type: 'button', role: 'menuitem', title, disabled: !plans[i],
+    onclick: () => { hideCtx(); const before = snapshot(); setLevels(plans[i]); commit(before); },
+  }, svgUse(icon), name)));
 }
 /* The relations come up by themselves, next to the pointer, once the entities
    to relate are selected: two of them, or up to `max` one click after the
@@ -9446,12 +9518,7 @@ function drawExport(ctx, vw) {
   const R = makeRC(ctx, { exp: true, V: vw.V, W: vw.W, H: vw.H });
   const saved = app.hot;
   app.hot = new Set();
-  drawPictures(R);
-  atRealSize(R, (Q) => {
-    drawEntities(Q);
-    if (app.showDims) drawDims(Q);
-    drawNotes(Q);
-  });
+  drawStack(R);
   app.hot = saved;
 }
 let measureCanvas = null;
@@ -10752,10 +10819,9 @@ function drawDL(R, dl, col, tint) {
   }
   ctx.restore();
 }
-function drawNotes(R) {
-  if (R.record) app.noteBoxes = [];
+function drawNotes(R, z) {
   for (const n of app.sk.notes.values()) {
-    if (!noteVisible(n)) continue;
+    if (zOf(n) !== z || !noteVisible(n)) continue;
     const dl = noteDL(R, n);
     if (!dl) continue;
     let col = noteColor(R, n), tint = false;
@@ -13985,18 +14051,30 @@ function traceLoop(R, ch) {
   });
   ctx.closePath();
 }
-function drawFills(R) {
-  const sk = app.sk, { loops, circles } = filledLoops(sk);
-  if (!loops.length && !circles.length) return;
-  const groups = new Map();
-  const add = (st, fn) => { const k = fillKey(st); if (!groups.has(k)) groups.set(k, { st, fns: [] }); groups.get(k).fns.push(fn); };
-  for (const ch of loops) add(ch.items[0].e.style, () => traceLoop(R, ch));
-  for (const e of circles) add(e.style, () => { const c = sk.P(e.c), [x, y] = R.toS(c.x, c.y), r = Math.max(sk.X[e.r] * R.s, 0.01); R.ctx.moveTo(x + r, y); R.ctx.arc(x, y, r, 0, TAU); R.ctx.closePath(); });
-  const ctx = R.ctx;
-  for (const { st, fns } of groups.values()) {
+/* The fills to paint, in order: those of the same level and look are painted
+   at once. A shape is a chain of lines and arcs, or a circle alone. The level
+   of a chain is that of most of its edges: it can share some with another. */
+function fillGroups(sk) {
+  const { loops, circles } = filledLoops(sk), groups = new Map();
+  for (const ch of [...loops, ...circles.map((e) => ({ items: [{ e }] }))]) {
+    const st = ch.items[0].e.style, zs = ch.items.map((it) => zOf(it.e)).sort((a, b) => a - b), z = zs[(zs.length - 1) >> 1], k = z + '|' + fillKey(st);
+    if (!groups.has(k)) groups.set(k, { z, st, shapes: [] });
+    groups.get(k).shapes.push(ch);
+  }
+  return [...groups.values()];
+}
+function drawFills(R, groups, level) {
+  const sk = app.sk, ctx = R.ctx;
+  for (const { z, st, shapes } of groups) {
+    if (z !== level) continue;
     ctx.save();
     ctx.beginPath();
-    for (const fn of fns) fn();
+    for (const ch of shapes) {
+      const e = ch.items[0].e;
+      if (e.type !== 'circle') { traceLoop(R, ch); continue; }
+      const c = sk.P(e.c), [x, y] = R.toS(c.x, c.y), r = Math.max(sk.X[e.r] * R.s, 0.01);
+      ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); ctx.closePath();
+    }
     ctx.fillStyle = colorOf(st.fill, R.exp ? false : DARK) || '#888888';
     ctx.globalAlpha = st.fillOp === undefined ? FILL_OPACITY : st.fillOp;
     ctx.fill('evenodd');
@@ -14050,6 +14128,103 @@ function pmFill(kids, selected) {
     const { shown } = filledLoops(sk);
     if (curves.some((e) => e.style && e.style.fill && !shown.has(e.id))) kids.push(el('p', { class: 'note-line', text: 'Part of this fill is not shown: lines and arcs only fill once they form a closed outline.' }));
   } else row.append(el('span', { class: 'lab', text: 'None' }));
+}
+
+/* ---------- stacking order ----------
+   Items are on levels (z, see drawStack). The front level is always 0, so what
+   is drawn next is in front of the rest without having to be told: to bring
+   something to the front sends the others back. A move works on the units that
+   make up the drawing, from the back to the front. */
+/* Each picture is a unit; the entities of a level are one together, as taking
+   them apart would change how their fills and lines cover each other, and so
+   are its notes. */
+function stackUnits() {
+  const sk = app.sk, levels = new Map();
+  const put = (o, kind) => { const z = zOf(o); if (!levels.has(z)) levels.set(z, { p: [], e: [], n: [] }); levels.get(z)[kind].push(o); };
+  for (const p of sk.pictures.values()) put(p, 'p');
+  for (const e of sk.ents.values()) if (!e.owner && !e.origin) put(e, 'e');
+  for (const n of sk.notes.values()) put(n, 'n');
+  return [...levels].sort((a, b) => a[0] - b[0]).flatMap(([z, l]) => [...l.p.map((p) => ({ kind: 'p', z, items: [p] })), { kind: 'e', z, items: l.e }, { kind: 'n', z, items: l.n }]).filter((u) => u.items.length);
+}
+/* The level of every item for units in this order: as few levels as possible,
+   each with its pictures, then its entities, then its notes. */
+function stackLevels(units) {
+  const order = [...app.sk.pictures.values()], out = new Map(), kinds = 'pen';
+  let z = 0, over = null;
+  for (const u of units.slice().reverse()) {
+    if (!u.items.length) continue;
+    const under = !over || kinds.indexOf(u.kind) < kinds.indexOf(over.kind) || (u.kind === 'p' && over.kind === 'p' && order.indexOf(u.items[0]) < order.indexOf(over.items[0]));
+    if (!under) z--;
+    for (const it of u.items) out.set(it, z);
+    over = u;
+  }
+  return out;
+}
+function setLevels(levels) { for (const [it, z] of levels) if (z) it.z = z; else delete it.z; }
+/* Leaves no empty level, so that 0 stays the front one. */
+function tidyStack() {
+  const sk = app.sk;
+  if ([sk.ents, sk.notes, sk.pictures].some((m) => [...m.values()].some((o) => o.z))) setLevels(stackLevels(stackUnits()));
+}
+/* What a move takes along (picks), and the units, each with what is picked in
+   it (mine), the others (rest) and where both are drawn. An edge takes the
+   closed outline it is on, and a filled outline the holes in it. */
+function stackState() {
+  const sk = app.sk, picks = new Set();
+  for (const k of app.sel) {
+    const id = +k.slice(1), o = k[0] === 'p' ? sk.pictures.get(id) : k[0] === 'n' ? sk.notes.get(id) : k[0] === 'e' ? sk.itemOf(id) : null;
+    if (o && !o.origin) picks.add(o);
+  }
+  const fills = fillGroups(sk).flatMap((g, n) => g.shapes.map((ch) => {
+    const edges = ch.items.map((it) => it.e), e = edges[0], c = e.type === 'circle' && sk.P(e.c);
+    const pts = c ? Array.from({ length: 24 }, (_, i) => ({ x: c.x + sk.X[e.r] * Math.cos(i * TAU / 24), y: c.y + sk.X[e.r] * Math.sin(i * TAU / 24) })) : K.chainPts(sk, ch);
+    return { g, n, edges, flat: pts.flatMap((p) => [p.x, p.y]), box: drawnBox(edges.map((x) => keyE(x.id))) };
+  }));
+  const taken = (f) => f.edges.every((e) => picks.has(e)), add = (es) => es.forEach((e) => picks.add(e));
+  const segs = segsOf([...picks]), whole = fills.filter(taken);
+  // An edge shared by two outlines says nothing when one of them is all picked.
+  const more = segs.flatMap((e) => (whole.some((f) => f.edges.includes(e)) ? [] : fills.filter((f) => f.edges.includes(e))));
+  for (const f of more) add(f.edges);
+  add(fillTargets(segs.filter((e) => !whole.some((f) => f.edges.includes(e)))));
+  const inside = (a, b) => { let n = 0; for (let i = 0; i < a.flat.length; i += 2) if (inPoly(b.flat, a.flat[i], a.flat[i + 1])) n++; return n > a.flat.length / 4; };
+  const within = (a, b) => a.x0 >= b.x0 && a.y0 >= b.y0 && a.x1 <= b.x1 && a.y1 <= b.y1;
+  for (const f of fills.filter(taken)) for (const h of fills) if (h !== f && h.g === f.g && within(h.box, f.box) && inside(h, f)) add(h.edges);
+  const drawn = (kind, z, items, mine) => ({
+    items,
+    areas: kind === 'p' ? items.filter((p) => !p.hidden).map((p) => ({ n: 0, box: drawnBox(['p' + p.id]) })) : kind === 'e' ? fills.filter((f) => f.g.z === z && taken(f) === mine) : [],
+    marks: kind === 'p' ? [] : items.filter((o) => (kind === 'n' ? noteVisible(o) : sk.entVisible(o.id))).map((o) => ({ box: drawnBox([kind + o.id]) })).filter((m) => m.box),
+  });
+  const units = stackUnits().map((u) => Object.assign(u, { mine: drawn(u.kind, u.z, u.items.filter((o) => picks.has(o)), true), rest: drawn(u.kind, u.z, u.items.filter((o) => !picks.has(o)), false) }));
+  return { picks, units };
+}
+/* The levels after a move of the picked items: dir 1 to the front, -1 to the
+   back; far all the way, or else past the next unit where the drawing changes,
+   that is where a picture or a fill of one covers the other. Null when the
+   order would stay as it is. */
+function stackPlan({ picks, units }, dir, far) {
+  if (!picks.size) return null;
+  const as = (u, items) => ({ kind: u.kind, items }), mine = (u) => as(u, u.mine.items), rest = (u) => as(u, u.rest.items);
+  let seq;
+  if (far) seq = dir > 0 ? [...units.map(rest), ...units.map(mine)] : [...units.map(mine), ...units.map(rest)];
+  else {
+    const meet = (A, B, ok = () => true) => A.some((a) => B.some((b) => ok(a, b) && a.box.x0 < b.box.x1 && b.box.x0 < a.box.x1 && a.box.y0 < b.box.y1 && b.box.y0 < a.box.y1));
+    // On the same level, fills are already under all the lines, in the order n.
+    const passes = (u, t) => {
+      const S = u.mine, T = t.rest;
+      if (u !== t) return meet(S.areas, T.areas) || meet(S.areas, T.marks) || meet(S.marks, T.areas);
+      return meet(S.areas, T.areas, (a, b) => (b.n - a.n) * dir >= 0) || (dir > 0 ? meet(S.areas, T.marks) : meet(S.marks, T.areas));
+    };
+    const next = units.map((_, i) => i).filter((j) => units.some((u, i) => (i - j) * dir <= 0 && passes(u, units[j])));
+    if (!next.length) return null;
+    const j = dir > 0 ? next[0] : next[next.length - 1], moves = (i) => (i - j) * dir <= 0;
+    const moved = units.filter((_, i) => moves(i)).map(mine);
+    seq = units.flatMap((u, i) => {
+      const stay = moves(i) ? rest(u) : as(u, u.items);
+      return i !== j ? [stay] : dir > 0 ? [stay, ...moved] : [...moved, stay];
+    });
+  }
+  const levels = stackLevels(seq), now = stackLevels(units);
+  return [...levels].some(([it, z]) => z !== now.get(it)) ? levels : null;
 }
 
 /* ---------- Offset tool ---------- */
@@ -14329,12 +14504,12 @@ async function insertPictureFile(file, at) {
   else toast('Picture added at half opacity. Calibrate it to its real size in the panel, lock it, then trace over it.');
 }
 function selPictures() { return app.sel.filter((k) => k[0] === 'p').map((k) => +k.slice(1)).filter((id) => app.sk.pictures.has(id)); }
-function drawPictures(R) {
+function drawPictures(R, z) {
   const sk = app.sk;
   if (!sk.pictures.size) return;
   const ctx = R.ctx;
   for (const p of sk.pictures.values()) {
-    if (p.hidden || (R.exp && !p.exp)) continue;
+    if (zOf(p) !== z || p.hidden || (R.exp && !p.exp)) continue;
     const q = pictureCorners(p), S = (w) => { const [x, y] = R.toS(w.x, w.y); return { x, y }; };
     const TL = S(q.TL), TR = S(q.TR), BL = S(q.BL), BR = S(q.BR);
     const a = assetCache.get(p.asset);
@@ -14381,7 +14556,7 @@ function turnHandle(TL, TR, BL) {
   return { x: (TL.x + TR.x) / 2 + dx / L * 26, y: (TL.y + TR.y) / 2 + dy / L * 26 };
 }
 function pickPicture(wx, wy) {
-  const list = [...app.sk.pictures.values()];
+  const list = [...app.sk.pictures.values()].sort((a, b) => zOf(a) - zOf(b));
   for (let i = list.length - 1; i >= 0; i--) {
     const p = list[i];
     if (p.hidden || p.locked) continue;
@@ -14539,7 +14714,7 @@ function picturesSection() {
     if (isLost(p)) { row.classList.add('lost'); row.title = p.name + ': missing. Select it to put it back.'; }
     list.append(row);
   }
-  box.append(list, el('p', { class: 'sb-empty', style: 'margin-top:6px', text: 'Pictures sit under the sketch for tracing. Locked pictures can still be selected here.' }));
+  box.append(list, el('p', { class: 'sb-empty', style: 'margin-top:6px', text: 'Pictures sit under the sketch for tracing: right-click one to bring it forward. Locked pictures can still be selected here.' }));
   return box;
 }
 
@@ -14556,20 +14731,15 @@ function sheetRC(ctx) {
 function drawPage(R, o = {}) {
   const ctx = R.ctx, saved = app.hot;
   app.hot = new Set();
-  if (o.pictures !== false) drawPictures(R);
   let clipped = false;
-  if (o.sheet && sheetShown()) {
+  drawStack(R, { pictures: o.pictures, dims: o.dims, notes: o.notes, back() {
+    if (!o.sheet || !sheetShown()) return;
     drawSheet(R);
     const g = sheetGeom(app.sk.sheet), a = g.W(g.frame.x0, g.frame.y1), b = g.W(g.frame.x1, g.frame.y0);
     const [x0, y0] = R.toS(a.x, a.y), [x1, y1] = R.toS(b.x, b.y);
     ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
     clipped = true;
-  }
-  atRealSize(R, (Q) => {
-    drawEntities(Q);
-    if (o.dims !== false && app.showDims) drawDims(Q);
-    if (o.notes !== false) drawNotes(Q);
-  });
+  } });
   if (clipped) ctx.restore();
   app.hot = saved;
 }
