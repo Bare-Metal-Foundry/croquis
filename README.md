@@ -29,7 +29,7 @@ Three things to know:
 Croquis can have its own window and icon, and open without a connection. It updates itself.
 
 - **Chrome or Edge**: press the install button next to the logo, or **?** › *Install as an app*. The app and the page share the same drawings.
-- **Safari**: *File › Add to Dock* on a Mac, *Share › Add to Home Screen* on an iPhone or iPad. The app starts without your drawings: export them as `.json` to bring them along.
+- **Safari**: *File › Add to Dock* on a Mac, *Share › Add to Home Screen* on an iPhone or iPad. The app starts without the drawings kept in the browser: export them as `.json` to bring them along.
 
 ## Features
 
@@ -56,7 +56,10 @@ Croquis can have its own window and icon, and open without a connection. It upda
 
 ### Private by design
 
-There is no server. Drawings are saved in your browser and never leave your device unless you export or share them.
+There is no server: drawings never leave your device unless you export or share them.
+
+- **Chrome or Edge**: *Save* writes the drawing and its pictures to one `.json` file, in the folder you choose, and keeps that file up to date. *Open* takes it back.
+- **Other browsers**: *Save* keeps the drawing in the browser, which may clear it. Export it as `.json` to have a file.
 
 ## Share and embed
 

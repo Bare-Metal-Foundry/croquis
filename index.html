@@ -499,6 +499,8 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .sb-row:hover { background: var(--hover-bg); }
 .sb-row[aria-selected="true"] { background: var(--active-bg); }
 .sb-row.off .sb-name, .sb-row.off .sb-count { opacity: 0.55; }
+.sb-row.lost .sb-name { color: var(--over); }
+.sb-row.lost .sb-name::after { content: ' (missing)'; }
 .sb-name { flex: 1; min-width: 0; padding-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .sb-name input { width: 100%; font: inherit; padding: 2px 5px; border: 1px solid var(--select); border-radius: 4px; background: var(--field); outline: none; }
 .sb-count { font: 11.5px var(--font-num); color: var(--ink-soft); min-width: 16px; text-align: right; padding-right: 2px; }
@@ -840,13 +842,13 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         </div>
         <div class="actions">
           <button class="ab" id="btnNew" title="New sketch"><svg class="i sm"><use href="#i-new"/></svg><span class="lbl">New</span></button>
-          <button class="ab" id="btnOpen" title="Open a saved sketch (Ctrl+O)"><svg class="i sm"><use href="#i-open"/></svg><span class="lbl">Open</span></button>
+          <button class="ab" id="btnOpen" title="Open a drawing (Ctrl+O)"><svg class="i sm"><use href="#i-open"/></svg><span class="lbl">Open</span></button>
           <button class="ab" id="btnSave" title="Save (Ctrl+S)"><svg class="i sm"><use href="#i-save"/></svg><span class="lbl">Save</span></button>
           <div class="menu-wrap">
             <button class="ab" id="btnExport" aria-haspopup="menu" aria-expanded="false" title="Export or import a file"><svg class="i sm"><use href="#i-export"/></svg><span class="lbl">File</span><svg class="i sm"><use href="#i-chev"/></svg></button>
             <div class="menu" id="exportMenu" role="menu" hidden>
               <button role="menuitem" data-act="share">Share a link or embed <span class="ext">view · edit · iframe</span></button>
-              <button role="menuitem" data-act="saveas">Save as copy <span class="ext"></span></button>
+              <button role="menuitem" data-act="saveas" id="miSaveAs">Save as copy <span class="ext"></span></button>
               <button role="menuitem" data-act="json">Export sketch <span class="ext">.json</span></button>
               <button role="menuitem" data-act="pdf">Export PDF drawing <span class="ext">.pdf</span></button>
               <button role="menuitem" data-act="svg">Export drawing <span class="ext">.svg</span></button>
@@ -9024,13 +9026,167 @@ const store = {
   },
   async remove(it) { const lib = this.localLib(); delete lib[it.id]; lsSet(LS_LIB, JSON.stringify(lib)); return true; },
 };
-function updateStoreInfo() { /* saving is always in this browser; the footer shows the state */ }
+function updateStoreInfo() { /* the asterisk after the name shows the state */ }
+
+/* A small key → value table in the browser's database. Never rejects: get
+   gives null and put false when the browser refuses. */
+const browserTable = (base, table) => ({
+  p: null,
+  open() {
+    if (!this.p) {
+      this.p = new Promise((resolve) => {
+        try {
+          const rq = indexedDB.open(base, 1);
+          rq.onupgradeneeded = () => rq.result.createObjectStore(table);
+          // The browser may clear its data while the page is open: open again then.
+          rq.onsuccess = () => { rq.result.onclose = () => { this.p = null; }; resolve(rq.result); };
+          rq.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+    }
+    return this.p;
+  },
+  async run(mode, act, otherwise) {
+    const db = await this.open();
+    if (!db) return otherwise;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(table, mode), rq = act(tx.objectStore(table));
+        tx.oncomplete = () => resolve(mode === 'readonly' ? rq.result || otherwise : true);
+        tx.onerror = tx.onabort = () => resolve(otherwise);
+      } catch (e) { resolve(otherwise); }
+    });
+  },
+  get(id) { return this.run('readonly', (t) => t.get(id), null); },
+  keys() { return this.run('readonly', (t) => t.getAllKeys(), []); },
+  put(id, v) { return this.run('readwrite', (t) => t.put(v, id), false); },
+  del(id) { return this.run('readwrite', (t) => t.delete(id), false); },
+});
+
+/* ---------- storage: files on the disk ----------
+   Save writes the drawing, with its pictures, to a file the user chose, where
+   Chrome and Edge allow it; the other browsers keep the library above. The
+   browser gives a handle for each file. Handles are kept in a database of
+   their own, so a drawing still knows its file after a reload:
+   doc.file = { key, name, at }, `at` being the date of the file when it was
+   last read or written here. */
+const handleDB = browserTable('croquis-files', 'handles');
+const fileHandles = new Map();
+const canPickFiles = () => typeof window.showSaveFilePicker === 'function' && !app.readonly;
+async function pickDrawing() {
+  try { return (await window.showOpenFilePicker({ id: 'croquis', types: [{ description: 'Croquis drawing or DXF', accept: { 'application/json': ['.json'], 'application/dxf': ['.dxf'] } }] }))[0]; }
+  catch (e) { pickError(e); return null; }
+}
+const pickError = (e) => { if (!e || e.name !== 'AbortError') toast('The browser could not open its file window' + (e && e.message ? ': ' + e.message : '') + '.', 'err'); };
+async function handleOf(file) {
+  if (!file) return null;
+  if (!fileHandles.has(file.key)) { const h = await handleDB.get(file.key); if (h) fileHandles.set(file.key, h); }
+  return fileHandles.get(file.key) || null;
+}
+async function linkFile(h, f) {
+  const key = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  fileHandles.set(key, h);
+  await handleDB.put(key, h);
+  return { key, name: h.name, at: f.lastModified };
+}
+/* Forgets the files of drawings that are no longer open. */
+async function pruneHandles() {
+  const used = new Set(tabs.list.map((t) => (t.id === tabs.active ? app.doc : t.doc)).map((d) => d && d.file && d.file.key));
+  for (const key of await handleDB.keys()) if (!used.has(key)) handleDB.del(key);
+}
+/* The browser asks the user once per file and session; `ask` needs a click or a key. */
+async function mayUse(h, mode, ask) {
+  try { return await h.queryPermission({ mode }) === 'granted' || (!!ask && await h.requestPermission({ mode }) === 'granted'); } catch (e) { return false; }
+}
+const docOf = (sk) => { const t = sk === app.sk ? null : tabs.list.find((x) => x.sk === sk); return sk === app.sk ? app.doc : t ? t.doc : null; };
+const sketchOf = (doc) => { const t = doc === app.doc ? null : tabs.list.find((x) => x.doc === doc); return doc === app.doc ? app.sk : t ? t.sk : null; };
+async function drawingText(name, sk) {
+  const j = Object.assign({ name }, sk.toJSON()), assets = await assetsFor(sk);
+  if (assets) j.assets = assets;
+  return JSON.stringify(j, null, 1);
+}
+let savingFile = false;
+async function saveToFile(as) {
+  if (savingFile) return;
+  savingFile = true;
+  try { await writeDrawing(app.doc, as); } finally { savingFile = false; setSaveState(); }
+}
+async function writeDrawing(doc, as) {
+  const old = await handleOf(doc.file);
+  let h = as ? null : old, link = doc.file;
+  if (h) {
+    if (!await mayUse(h, 'readwrite', true)) { toast('Croquis was not allowed to write to “' + h.name + '”, so nothing was saved. Save again and allow it, or choose another file with Save as.', 'err'); return; }
+    let now = null;
+    try { now = await h.getFile(); } catch (e) { h = null; } // moved, renamed or deleted: ask where to save
+    if (now && now.lastModified !== link.at && !await confirmBox('Replace “' + h.name + '”?', 'This file has changed on the disk since Croquis last read or saved it, maybe from another window or another computer. Saving replaces it with this drawing.', 'Replace it')) return;
+  }
+  // What this browser lost may still be in the file about to be replaced.
+  const gone = await lostPictures(sketchOf(doc));
+  if (gone.length && old) await picturesFromFile(old, gone);
+  // The link to the file goes with the images when the browser clears its data,
+  // and its save window empties the file picked: that would be their last copy.
+  else if (gone.length && link && !await confirmBox('Save without ' + (gone.length > 1 ? gone.length + ' pictures?' : 'the picture “' + gone[0].name + '”?'),
+    'The browser has cleared it here, but “' + link.name + '” should still hold it. Put it back first: select it under Pictures, in the Browser. Saving over that file now would lose it for good.', 'Save without it')) return;
+  if (!h) {
+    const wish = (doc.name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '') || 'Untitled sketch') + '.json';
+    try { h = await window.showSaveFilePicker({ id: 'croquis', suggestedName: wish, types: [{ description: 'Croquis drawing', accept: { 'application/json': ['.json'] } }] }); }
+    catch (e) { pickError(e); return; }
+    link = null;
+    // A drawing takes the name given to its file.
+    if (h.name !== wish) { doc.name = h.name.replace(/\.json$/i, '') || doc.name; if (doc === app.doc) $('docName').value = doc.name; }
+  }
+  const sk = sketchOf(doc);
+  if (!sk) return; // its tab was closed meanwhile
+  const saved = JSON.stringify(sk.toJSON());
+  let out = null, f = null;
+  try {
+    // The browser writes beside the file and swaps at close(): a failure leaves the old one whole.
+    const text = await drawingText(doc.name, sk);
+    out = await h.createWritable();
+    await out.write(text);
+    await out.close();
+    f = await h.getFile();
+  } catch (e) {
+    if (out) out.abort().catch(() => {});
+    toast('“' + h.name + '” could not be written' + (e && e.name === 'QuotaExceededError' ? ': the disk is full' : e && e.message ? ': ' + e.message : '') + '. Nothing was saved.', 'err');
+    return;
+  }
+  const first = !link, kept = !!doc.id;
+  doc.file = link ? Object.assign({}, link, { at: f.lastModified }) : await linkFile(h, f);
+  doc.id = null; doc.where = 'file'; doc.example = false;
+  const now = sketchOf(doc);
+  doc.dirty = !!now && JSON.stringify(now.toJSON()) !== saved;
+  if (doc === app.doc) { saveDraft(); renderPM(); }
+  else { const t = tabs.list.find((x) => x.doc === doc); if (t) persistTab(t); }
+  const lost = await lostPictures(sk);
+  if (lost.length) toast('Saved in “' + h.name + '”, without ' + (lost.length > 1 ? lost.length + ' pictures that are missing.' : 'the picture “' + lost[0].name + '”, which is missing.'), 'err');
+  else toast('Saved in “' + h.name + '”.' + (first ? ' Save now updates this file.' + (kept ? ' The earlier copy stays in this browser, under Open.' : '') : ''));
+}
+async function openFromDisk() {
+  hideMenus();
+  hideDialog();
+  if (!canPickFiles() || !window.showOpenFilePicker) { $('fileInput').click(); return; }
+  const h = await pickDrawing();
+  if (h) await openHandle(h);
+}
+async function openHandle(h) {
+  for (const t of tabs.list) {
+    const doc = t.id === tabs.active ? app.doc : t.doc, o = await handleOf(doc && doc.file);
+    if (o && await o.isSameEntry(h)) { switchTab(t.id); toast('“' + h.name + '” is already open.'); return; }
+  }
+  let f;
+  try { f = await h.getFile(); } catch (e) { toast('This file could not be read.', 'err'); return; }
+  await onFilePicked(f, h);
+}
 /* Unsaved changes show as an asterisk after the sketch name. */
 function setSaveState(state) {
   const dirty = !!app.doc.dirty && state !== 'saving';
   const star = $('dirtyStar');
   star.hidden = !dirty;
-  star.title = app.doc.example ? 'The example is not saved: Save (Ctrl+S) keeps a copy' : 'Unsaved changes: Save (Ctrl+S) keeps them in this browser';
+  const file = app.doc.file, pick = canPickFiles();
+  star.title = app.doc.example ? 'The example is not saved: Save (Ctrl+S) keeps a copy'
+    : 'Unsaved changes: Save (Ctrl+S) ' + (!pick ? 'keeps them in this browser' : file ? 'writes them to “' + file.name + '”' : 'puts the drawing in a file you choose');
+  $('btnSave').title = !pick ? 'Save (Ctrl+S)' : file ? 'Save in “' + file.name + '” (Ctrl+S)' : 'Save in a file (Ctrl+S)';
   fitDocName();
   if (!app.readonly) document.title = (dirty ? '* ' : '') + (app.doc.name || 'Untitled sketch') + ' · Croquis';
   renderTabs();
@@ -9043,6 +9199,7 @@ function fitDocName() {
 }
 async function saveDoc(copy) {
   const name = ($('docName').value || '').trim() || 'Untitled sketch';
+  if (canPickFiles()) { app.doc.name = name; $('docName').value = name; return saveToFile(copy); }
   app.doc.name = copy ? name + ' copy' : name;
   $('docName').value = app.doc.name;
   if (copy || !app.doc.id) app.doc.id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -9056,7 +9213,7 @@ async function saveDoc(copy) {
 function loadSketch(sk, meta, view) {
   K.solve(sk);
   app.sk = sk;
-  app.doc = { id: meta.id || null, name: meta.name || 'Untitled sketch', where: meta.where || null, dirty: !!meta.dirty, example: !!meta.example };
+  app.doc = { id: meta.id || null, name: meta.name || 'Untitled sketch', where: meta.where || null, file: meta.file || null, dirty: !!meta.dirty, example: !!meta.example };
   if ([...sk.cons.values()].filter((c) => !c.dim).length > MANY_RELATIONS) app.doc.manyRel = true;
   app.undo = []; app.redo = []; app.sel = []; app.hover = null; app.hoverCon = null;
   app.selGroups = []; app.hoverGroup = 0; app.hideMemo = null;
@@ -9104,13 +9261,17 @@ function drawThumb(cv, json) {
 }
 async function openLibrary() {
   hideMenus();
-  const importBtn = el('button', { class: 'btn', type: 'button', onclick: () => { hideDialog(); $('fileInput').click(); } }, svgUse('i-import'), 'Import a file');
+  const pick = canPickFiles();
+  if (pick && !Object.keys(store.localLib()).length) { openFromDisk(); return; }
+  const importBtn = pick ? el('button', { class: 'btn primary', type: 'button', onclick: openFromDisk }, svgUse('i-open'), 'Open a file…')
+    : el('button', { class: 'btn', type: 'button', onclick: () => { hideDialog(); $('fileInput').click(); } }, svgUse('i-import'), 'Import a file');
   const closeBtn = el('button', { class: 'btn', type: 'button', text: 'Close', onclick: hideDialog });
   const note = el('span', { class: 'note' });
   showDialog({ title: 'Open sketch', body: [el('p', { class: 'hint', text: 'Loading your sketches…' })], foot: [note, importBtn, closeBtn] });
   const items = await store.list();
   if ($('dlg').hidden || $('dlgTitle').textContent !== 'Open sketch') return;
-  note.textContent = 'Sketches are kept in this browser. Export them as .json to move them to another device.';
+  note.textContent = pick ? 'These drawings are only in this browser, which may clear them. Open one and save it to put it in a file.'
+    : 'Sketches are kept in this browser. Export them as .json to move them to another device.';
   const body = $('dlgBody');
   body.replaceChildren();
   if (!items.length) {
@@ -9467,7 +9628,7 @@ function buildDXF() {
 async function doExport(kind) {
   hideMenus();
   const base = slug(app.doc.name);
-  if (kind === 'json') { const j = Object.assign({ name: app.doc.name }, app.sk.toJSON()); const assets = await assetsFor(app.sk); if (assets) j.assets = assets; await offerFile(base + '.json', JSON.stringify(j, null, 1), 'application/json'); }
+  if (kind === 'json') await offerFile(base + '.json', await drawingText(app.doc.name, app.sk), 'application/json');
   else if (kind === 'pdf') await exportPDF(base);
   else if (kind === 'tikz') openTikzDialog(base);
   else if (kind === 'svg') { const s = buildSVG(); if (!s) { toast('The sketch is empty.'); return; } await offerFile(base + '.svg', s, 'image/svg+xml'); }
@@ -9546,7 +9707,9 @@ function importDXF(text) {
   if (!made) throw new Error('No lines, arcs, circles or points were found in this DXF.');
   return { sk, made, skipped };
 }
-async function onFilePicked(f) {
+/* With h, the handle of the file, Save then writes to that file; not for a
+   DXF or a description for the CLI, which a drawing must not replace. */
+async function onFilePicked(f, h) {
   if (!f) return;
   let text;
   try { text = await f.text(); } catch (e) { toast('This file could not be read.', 'err'); return; }
@@ -9557,9 +9720,10 @@ async function onFilePicked(f) {
       toast('Imported ' + r.made + ' entities' + (r.skipped ? ' (' + r.skipped + ' unsupported entities skipped)' : '') + '. Endpoints that touch were merged.');
     } else {
       const j = JSON.parse(text);
+      const sk = K.Sketch.fromJSON(j), file = h && Number.isFinite(j.nextId) ? await linkFile(h, f) : null;
       await storeAssets(j.assets);
-      openInTab(K.Sketch.fromJSON(j), { name: j.name || f.name.replace(/\.json$/i, ''), dirty: true });
-      toast('Imported “' + app.doc.name + '”. Save it to keep it in your library.');
+      openInTab(sk, { name: j.name || f.name.replace(/\.json$/i, ''), file, dirty: !file });
+      if (!file) toast('Imported “' + app.doc.name + '”. Save it to keep it' + (canPickFiles() ? '.' : ' in your library.'));
     }
   } catch (e) { toast('This file could not be imported: ' + (e && e.message ? e.message : 'unknown format') + '.', 'err'); }
 }
@@ -9797,6 +9961,7 @@ function wireUI() {
   $('btnNew').addEventListener('click', newDoc);
   $('btnOpen').addEventListener('click', openLibrary);
   $('btnSave').addEventListener('click', () => saveDoc(false));
+  if (canPickFiles()) $('miSaveAs').firstChild.data = 'Save as another file… ';
   $('btnExport').addEventListener('click', (e) => {
     e.stopPropagation();
     const m = $('exportMenu'), open = m.hidden;
@@ -12643,7 +12808,7 @@ function captureTab(t) {
 }
 function tabPristine(t) {
   const sk = t.sk;
-  return !!(t.doc && sk && !t.doc.dirty && !t.doc.id && !t.doc.example && sk.ents.size <= 1 && !sk.notes.size && !sk.pictures.size && !sk.sheet && !(t.undo && t.undo.length));
+  return !!(t.doc && sk && !t.doc.dirty && !t.doc.id && !t.doc.file && !t.doc.example && sk.ents.size <= 1 && !sk.notes.size && !sk.pictures.size && !sk.sheet && !(t.undo && t.undo.length));
 }
 function persistTab(t) {
   if (app.readonly || !t || !t.sk) return;
@@ -12804,6 +12969,7 @@ function restoreTabs() {
   }
   saveTabIndex();
   renderTabs();
+  pruneHandles();
 }
 
 /* ---------- share links: the whole drawing travels in the link ---------- */
@@ -13214,7 +13380,7 @@ function openShortcuts() {
     ['D', 'Smart Dimension'], ['E', 'Fillet'], ['T', 'Trim'], ['M', 'Mirror'], ['O', 'Offset'], ['Shift+T', 'Text note'], ['Ctrl+B / Ctrl+I / Ctrl+U', 'In a text: bold, italic, underline, on the selected letters'],
     ['X / Q', 'Toggle construction'], ['H / Shift+H', 'Hide or show the selection / show everything'], ['Ctrl+G', 'Group the selection'],
     ['G', 'Snap to grid'], ['N / Shift+N', 'Larger / smaller grid step (or hold the snap button)'], ['F', 'Zoom to fit'], ['Ctrl', 'Hold while sketching to skip automatic relations'],
-    ['Ctrl+Z / Ctrl+Y', 'Undo / redo'], ['Ctrl+S', 'Save (Shift for a copy)'], ['Ctrl+O', 'Open a saved sketch'], ['Ctrl+A', 'Select all'],
+    ['Ctrl+Z / Ctrl+Y', 'Undo / redo'], ['Ctrl+S', canPickFiles() ? 'Save in a file (Shift for another file)' : 'Save (Shift for a copy)'], ['Ctrl+O', 'Open a drawing'], ['Ctrl+A', 'Select all'],
     ['Ctrl+C / Ctrl+X', 'Copy / cut the selection'], ['Ctrl+V', 'Paste: the copy follows the pointer until you click (Esc cancels), or paste a picture to trace'],
     ['Ctrl+D', 'Duplicate: the copy follows the pointer until you click (Ctrl+D again places it and makes the next one)'],
     ['Shift+R / Shift+D', 'Show or hide relations / dimensions'], ['Del', 'Delete the selection'], ['Esc', 'Cancel, then back to selecting (or click the tool in use again)'],
@@ -13483,7 +13649,11 @@ function wireExtras() {
     const f = e.dataTransfer.files[0];
     if (!f) return;
     if (/^image\//.test(f.type)) { const r = app.cv.getBoundingClientRect(); const [x, y] = toW(e.clientX - r.left, e.clientY - r.top); insertPictureFile(f, { x, y }); }
-    else onFilePicked(f);
+    else {
+      // Asked for during the event: the file is out of reach afterwards.
+      const it = canPickFiles() && e.dataTransfer.items[0], h = it && it.getAsFileSystemHandle ? it.getAsFileSystemHandle().catch(() => null) : null;
+      Promise.resolve(h).then((x) => (x && x.kind === 'file' ? openHandle(x) : onFilePicked(f)));
+    }
   });
 }
 
@@ -14007,38 +14177,7 @@ function offsetLabel(c, m) {
 /* Image data lives outside the sketch (in IndexedDB), so undo, drafts and
    links stay small; the sketch keeps the placement. */
 const assetCache = new Map();
-const assetDB = {
-  p: null,
-  open() {
-    if (!this.p) {
-      this.p = new Promise((resolve) => {
-        try {
-          const rq = indexedDB.open('croquis', 1);
-          rq.onupgradeneeded = () => rq.result.createObjectStore('assets');
-          rq.onsuccess = () => resolve(rq.result);
-          rq.onerror = () => resolve(null);
-        } catch (e) { resolve(null); }
-      });
-    }
-    return this.p;
-  },
-  async get(id) {
-    const db = await this.open();
-    if (!db) return null;
-    return new Promise((resolve) => {
-      try { const rq = db.transaction('assets').objectStore('assets').get(id); rq.onsuccess = () => resolve(rq.result || null); rq.onerror = () => resolve(null); }
-      catch (e) { resolve(null); }
-    });
-  },
-  async put(id, url) {
-    const db = await this.open();
-    if (!db) return false;
-    return new Promise((resolve) => {
-      try { const tx = db.transaction('assets', 'readwrite'); tx.objectStore('assets').put(url, id); tx.oncomplete = () => resolve(true); tx.onerror = () => resolve(false); }
-      catch (e) { resolve(false); }
-    });
-  },
-};
+const assetDB = browserTable('croquis', 'assets');
 const loadImg = (url) => new Promise((resolve, reject) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = () => reject(new Error('image')); im.src = url; });
 async function cacheAsset(id, url) {
   if (assetCache.has(id) && assetCache.get(id).img) return assetCache.get(id);
@@ -14048,13 +14187,86 @@ async function cacheAsset(id, url) {
   requestRender();
   return a;
 }
-async function putAsset(id, url) { const a = await cacheAsset(id, url); await assetDB.put(id, url); return a; }
+async function putAsset(id, url) {
+  const a = await cacheAsset(id, url);
+  if (a) { lostAssets.delete(id); a.kept = await assetDB.put(id, url); }
+  return a;
+}
+/* The browser may clear the images while it keeps the drawings (when the disk
+   runs low, or with a cleaning tool). They are then looked for in the file of
+   the drawing; the ones still missing are shown as such, and can be given
+   again (missingPicture). */
+const lostAssets = new Set();
+const isLost = (p) => lostAssets.has(p.asset);
+async function lostPictures(sk) {
+  const out = [];
+  for (const p of sk ? sk.pictures.values() : []) if (!assetCache.has(p.asset) && !await assetDB.get(p.asset)) out.push(p);
+  return out;
+}
+async function picturesFromFile(h, pics) {
+  try {
+    const all = JSON.parse(await (await h.getFile()).text()).assets || {}, some = {};
+    for (const p of pics) if (all[p.asset]) some[p.asset] = all[p.asset];
+    await storeAssets(some);
+  } catch (e) { /* no longer there, or not a drawing any more */ }
+  return pics.filter((p) => !assetCache.has(p.asset));
+}
 async function ensureAssets(sk) {
+  let lost = [];
   for (const p of sk.pictures.values()) {
     if (assetCache.has(p.asset)) continue;
     const url = await assetDB.get(p.asset);
-    if (url) await cacheAsset(p.asset, url);
+    if (!url || !await cacheAsset(p.asset, url)) lost.push(p);
   }
+  if (!lost.length || app.readonly) return;
+  const doc = docOf(sk), h = await handleOf(doc && doc.file);
+  if (h && await mayUse(h, 'read')) lost = await picturesFromFile(h, lost);
+  if (!lost.length) return;
+  for (const p of lost) lostAssets.add(p.asset);
+  if (app.sk !== sk) return;
+  picturesChanged();
+  toast((lost.length > 1 ? lost.length + ' pictures are missing' : 'The picture “' + lost[0].name + '” is missing') + ': the browser has cleared its data. Select it under Pictures, in the Browser, to put it back.', 'err');
+}
+function picturesChanged() { renderSide(); renderPM(); requestRender(); }
+/* Asks the browser not to clear the drawings and their pictures when space runs low. */
+function keepStorage() { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }
+/* Gives a missing picture its image again. It keeps its place, and so does
+   every drawing that uses the same one. */
+function chooseImageFor(p) {
+  const inp = el('input', { type: 'file', accept: 'image/*' });
+  inp.addEventListener('change', async () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    let a = null;
+    try { a = await putAsset(p.asset, await normalizeImage(f)); } catch (e) { /* not an image */ }
+    if (!a) { toast('This picture could not be read.', 'err'); return; }
+    keepStorage();
+    if (app.doc.file) markDirty(); // its file has no image yet
+    picturesChanged();
+    if (Math.abs(a.w / a.h / (p.w / p.h) - 1) > 0.02) toast('This image does not have the proportions of “' + p.name + '”, so it is stretched. If it is the right one, use Original proportions.', 'err');
+    else toast('“' + p.name + '” is back in its place.');
+  });
+  inp.click();
+}
+async function readPictureAgain(p) {
+  const doc = app.doc;
+  let h = await handleOf(doc.file);
+  if (!h) { // the link was cleared too
+    h = await pickDrawing();
+    if (!h) return;
+    if (h.name === doc.file.name) doc.file = Object.assign(await linkFile(h, {}), { at: doc.file.at });
+  } else if (!await mayUse(h, 'read', true)) { toast('Croquis was not allowed to read “' + h.name + '”.', 'err'); return; }
+  const lost = await picturesFromFile(h, [...app.sk.pictures.values()].filter(isLost));
+  saveDraft();
+  picturesChanged();
+  toast(lost.includes(p) ? '“' + h.name + '” does not hold this picture. Choose the image instead.' : '“' + p.name + '” is back in its place.', lost.includes(p) ? 'err' : '');
+}
+function missingPicture(p) {
+  const file = canPickFiles() && app.doc.file;
+  return sec('Missing picture', el('p', { class: 'hint', text: 'The browser has cleared this image. ' + (file ? '“' + file.name + '” should still hold it.' : 'Choose its file again: it goes back to the same place, at the same size.') }),
+    el('div', { class: 'btn-row', style: 'margin-top:8px' },
+      file ? el('button', { class: 'btn primary', type: 'button', onclick: () => readPictureAgain(p) }, 'Take it from there…') : null,
+      el('button', { class: 'btn' + (file ? '' : ' primary'), type: 'button', onclick: () => chooseImageFor(p) }, svgUse('i-picture'), 'Choose the image…')));
 }
 async function assetsFor(sk) {
   const out = {};
@@ -14112,7 +14324,9 @@ async function insertPictureFile(file, at) {
   commit(before);
   if (app.tool !== 'select') setTool('select');
   setSel(['p' + pid]);
-  toast('Picture added at half opacity. Calibrate it to its real size in the panel, lock it, then trace over it.');
+  keepStorage();
+  if (!a.kept) toast('Picture added, but this browser has no room to keep it: save the drawing in a file before you close the page.', 'err');
+  else toast('Picture added at half opacity. Calibrate it to its real size in the panel, lock it, then trace over it.');
 }
 function selPictures() { return app.sel.filter((k) => k[0] === 'p').map((k) => +k.slice(1)).filter((id) => app.sk.pictures.has(id)); }
 function drawPictures(R) {
@@ -14135,7 +14349,13 @@ function drawPictures(R) {
       }
     } else if (!R.exp) {
       ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = R.pal['ink-soft']; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(TL.x, TL.y); ctx.lineTo(TR.x, TR.y); ctx.lineTo(BR.x, BR.y); ctx.lineTo(BL.x, BL.y); ctx.closePath(); ctx.stroke(); ctx.restore();
+      ctx.beginPath(); ctx.moveTo(TL.x, TL.y); ctx.lineTo(TR.x, TR.y); ctx.lineTo(BR.x, BR.y); ctx.lineTo(BL.x, BL.y); ctx.closePath(); ctx.stroke();
+      if (isLost(p)) {
+        const w = hyp(TR.x - TL.x, TR.y - TL.y);
+        ctx.setLineDash([]); ctx.fillStyle = R.pal['ink-soft']; ctx.font = '500 14px ' + FONT_UI; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        if (w > 120) ctx.fillText('Missing picture: ' + p.name, (TL.x + BR.x) / 2, (TL.y + BR.y) / 2, w - 16);
+      }
+      ctx.restore();
     }
     if (R.exp) continue;
     const sel = app.sel.includes('p' + p.id), hot = app.hover && app.hover.kind === 'p' && app.hover.id === p.id;
@@ -14222,6 +14442,7 @@ function pmPictures(out, ids) {
   const sk = app.sk, pics = ids.map((id) => sk.pictures.get(id)).filter(Boolean);
   if (pics.length === 1) {
     const p = pics[0];
+    if (isLost(p)) out.push(missingPicture(p));
     const set = (fn) => patchPictures([p.id], fn);
     const name = inputField('pmPicName', p.name, { text: true, label: 'Picture name', onCommit: (v) => set((q) => { q.name = (v || 'Picture').slice(0, 80); }) });
     const op = fmtRow(...opacitySlider('pmPicOp', 'Opacity', [p.opacity], (v) => { p.opacity = v; }, true));
@@ -14315,6 +14536,7 @@ function picturesSection() {
     const lock = miniBtn(p.locked ? 'i-lock' : 'i-unlock', p.locked ? 'Unlock picture' : 'Lock picture', (e) => { e.stopPropagation(); patchPictures([p.id], (q) => { q.locked = !q.locked; }); }, p.locked ? 'on' : '');
     row.append(eye, lock, el('span', { class: 'sb-name', text: p.name }), pictureOpacity(p));
     row.addEventListener('click', () => { if (p.hidden) return; if (app.tool !== 'select') setTool('select'); setSel(['p' + p.id]); });
+    if (isLost(p)) { row.classList.add('lost'); row.title = p.name + ': missing. Select it to put it back.'; }
     list.append(row);
   }
   box.append(list, el('p', { class: 'sb-empty', style: 'margin-top:6px', text: 'Pictures sit under the sketch for tracing. Locked pictures can still be selected here.' }));
