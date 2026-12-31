@@ -101,7 +101,7 @@ const FIELDS = {
   top: words('name units real entities relations dimensions notes measure sheet groups layers showRelations hideConstruction'),
   real: words('line text arrow point'),
   entity: { all: words('id type construction style label group hidden'), point: ['at'], line: ['from', 'to'], circle: ['center', 'r', 'd'], arc: words('center from to r start end'), rect: words('from to corner size'), slot: words('from to width'), polygon: words('center vertex sides inscribed') },
-  style: words('color dash width marker size widthMm sizeMm fill fillOpacity fillOp opacity arrow arrowMm'),
+  style: words('color dash width marker size widthMm sizeMm fill fillOpacity fillOp opacity arrow head arrowMm'),
   label: words('text size textMm color align valign bold italic underline font'),
   part: words('text size textMm color bold italic underline font'),
   relation: ['type', 'refs'],
@@ -613,7 +613,8 @@ Description (JSON; lengths in "units", angles in degrees)
     optional on any entity: "style": {"color":"blue"|"#rrggbb","dash":"dash|hidden|dot|dashdot|center|phantom",
                                       "width":1.6, "opacity":0.5 (of the line), "fill":"blue", "fillOpacity":0.3}
                  on a point also: "marker":"dot|circle|square|diamond|cross|x", "size":2.9
-                 on a line or arc also: "arrow":"start|end|both" (arrowheads; length "arrowMm" in mm)
+                 on a line or arc also: "arrow":"start|end|both" (which ends are marked), "head":"arrow|dot|cross"
+                                          (with what; size "arrowMm" in mm)
                  real sizes in mm: "widthMm":0.35 instead of "width", "sizeMm":2 (diameter) instead of "size"
     optional on any closed shape: "label": "Text" | {"text":"…","size":14,"textMm":3,"color":"blue","align":"left|center|right",
                                                      "valign":"top|middle|bottom","bold":true,"italic":true,"underline":true,"font":"sans|serif|mono"}

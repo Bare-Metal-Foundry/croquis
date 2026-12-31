@@ -1672,7 +1672,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     for (const k of REAL_KEYS) if (posMm(o[k])) r[k] = posMm(o[k]);
     return r.on || Object.keys(r).length > 1 ? r : null;
   }
-  const ARROW_KEYS = ['start', 'end', 'both'];
+  const ARROW_KEYS = ['start', 'end', 'both'], HEAD_KEYS = ['arrow', 'dot', 'cross'];
   /* The look of a whole text: bold, italic, underline and font (without one,
      that of the app). */
   const TEXT_FONTS = ['sans', 'serif', 'mono'], TEXT_FLAGS = ['bold', 'italic', 'underline'];
@@ -1732,6 +1732,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     if (MARKER_KEYS.includes(s.marker)) o.marker = s.marker;
     if (Number.isFinite(+s.size) && +s.size > 0) o.size = clamp(+s.size, 0.5, 20);
     if (ARROW_KEYS.includes(s.arrow)) o.arrow = s.arrow;
+    if (HEAD_KEYS.includes(s.head)) o.head = s.head;
     if (s.opacity !== null && s.opacity !== '' && +s.opacity < 1) o.opacity = clamp(+s.opacity, 0.05, 1);
     Object.assign(o, sizesMm(s, ['widthMm', 'sizeMm', 'arrowMm']));
     const lab = cleanLabel(s.label);
@@ -3956,8 +3957,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       if (e.style && (e.style.arrow || e.style.label)) {
         const a = e.style.arrow;
         delete N.style.label;
-        if (a === 'start') delete N.style.arrow; else if (a) N.style.arrow = 'end';
-        if (a === 'end') delete e.style.arrow; else if (a) e.style.arrow = 'start';
+        if (a === 'start') { delete N.style.arrow; delete N.style.head; } else if (a) N.style.arrow = 'end';
+        if (a === 'end') { delete e.style.arrow; delete e.style.head; } else if (a) e.style.arrow = 'start';
       }
       const eb = sk.get(B);
       if (eb.style) { sk.get(N.p2).style = eb.style; delete eb.style; }
@@ -5138,51 +5139,173 @@ function entColor(R, e) {
   const st = app.an ? app.an.entStatus.get(e.id) : 'under';
   return st === 'over' ? R.pal.over : st === 'full' ? R.pal.ink : R.pal.under;
 }
-function tracePath(R, e) {
-  const sk = app.sk, ctx = R.ctx;
+/* The path of a curve. In a run of curves joined end to end, `on` goes on from
+   the one before, `rev` goes from its end to its start, and `close` comes back
+   to where the run began. cut: what is left out at its start and at its end. */
+function tracePath(R, e, { on, rev, close, cut } = {}) {
+  const sk = app.sk, ctx = R.ctx, [c1, c2] = cut || [0, 0];
   if (e.type === 'line') {
     const a = sk.P(e.p1), b = sk.P(e.p2);
-    const A = R.toS(a.x, a.y), B = R.toS(b.x, b.y);
-    ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]);
+    let A = R.toS(a.x, a.y), B = R.toS(b.x, b.y);
+    if (c1 || c2) {
+      const L = hyp(B[0] - A[0], B[1] - A[1]), at = (t) => [A[0] + (B[0] - A[0]) * t / L, A[1] + (B[1] - A[1]) * t / L];
+      [A, B] = [at(c1), at(L - c2)];
+    }
+    if (rev) [A, B] = [B, A];
+    if (!on) ctx.moveTo(A[0], A[1]);
+    if (!close) ctx.lineTo(B[0], B[1]);
   } else if (e.type === 'circle') {
     const c = sk.P(e.c), C = R.toS(c.x, c.y), r = Math.max(sk.X[e.r] * R.s, 0.01);
     ctx.moveTo(C[0] + r, C[1]); ctx.arc(C[0], C[1], r, 0, TAU);
   } else if (e.type === 'arc') {
     const g = sk.arcGeom(e), C = R.toS(g.c.x, g.c.y), r = Math.max(g.r * R.s, 0.01);
-    ctx.moveTo(C[0] + r * Math.cos(-g.a1), C[1] + r * Math.sin(-g.a1));
-    ctx.arc(C[0], C[1], r, -g.a1, -g.a2, true);
+    let a1 = -(g.a1 + c1 / r), a2 = -(g.a2 - c2 / r);
+    if (rev) [a1, a2] = [a2, a1];
+    if (!on) ctx.moveTo(C[0] + r * Math.cos(a1), C[1] + r * Math.sin(a1));
+    ctx.arc(C[0], C[1], r, a1, a2, !rev);
   }
+  if (close) ctx.closePath();
+}
+/* Length of a line or arc, in the unit of R. */
+function curveLen(R, e) {
+  const sk = app.sk;
+  if (e.type === 'arc') { const g = sk.arcGeom(e); return g.r * g.sweep * R.s; }
+  const a = sk.P(e.p1), b = sk.P(e.p2);
+  return hyp(b.x - a.x, b.y - a.y) * R.s;
 }
 function mirrorRole(id) {
   if (app.tool !== 'mirror' || !app.ts) return 0;
   if (app.ts.axis === id) return 2;
   return app.ts.ents && app.ts.ents.includes(id) ? 1 : 0;
 }
-/* Arrowheads of a line or arc (style.arrow: start, end or both): pts, the
-   triangles, and trace(), its path stopped inside them so that a thick line
-   does not show past the tips (at their base if it is translucent, or it would
-   show through them). Null when it has none. */
+/* What a line or arc has at its ends (style.arrow: start, end or both), in the
+   shape style.head: an arrowhead, a point (dot) or a cross. Null when nothing.
+   - pts: the triangles of arrowheads; dots: [x, y, radius]; bars: the strokes
+     of crosses.
+   - cut: how far from each end its line stops, so that a thick one does not
+     show past the tip of an arrowhead. A translucent one stops at the base of
+     the arrowhead, or at the edge of the point, or it would show through. */
+const HEAD_NAMES = { arrow: 'Arrow', dot: 'Point', cross: 'Cross' };
+const headOf = (e) => (e.style && e.style.head) || 'arrow';
+/* Length of an arrowhead, diameter of a point or width of a cross. */
+const headSize = (e) => (e.style.arrowMm ? toPx(e.style.arrowMm) : symPx('arrow') * (headOf(e) === 'arrow' ? 1 : 0.7));
 function arrowHeads(R, e, w) {
   const st = e.style;
   if (!st || !st.arrow || (e.type !== 'line' && e.type !== 'arc')) return null;
-  const sk = app.sk, ctx = R.ctx, start = st.arrow !== 'end', end = st.arrow !== 'start';
-  const a = sk.P(e.p1), b = sk.P(e.p2), A = R.toS(a.x, a.y), B = R.toS(b.x, b.y), g = e.type === 'arc' ? sk.arcGeom(e) : null;
-  const L = g ? g.r * g.sweep * R.s : hyp(B[0] - A[0], B[1] - A[1]);
+  const sk = app.sk, start = st.arrow !== 'end', end = st.arrow !== 'start', kind = headOf(e);
+  const a = sk.P(e.p1), b = sk.P(e.p2), A = R.toS(a.x, a.y), B = R.toS(b.x, b.y), g = e.type === 'arc' ? sk.arcGeom(e) : null, L = curveLen(R, e);
   if (!(L > 1e-6)) return null;
-  const len = Math.min(Math.max(st.arrowMm ? toPx(st.arrowMm) : symPx('arrow'), w * 3), L * (start && end ? 0.45 : 0.9)), cut = st.opacity ? len : len * 0.8;
+  const len = Math.min(Math.max(headSize(e), w * { arrow: 3, dot: 2.4, cross: 4 }[kind]), L * (start && end ? 0.45 : 0.9));
   const C = g && R.toS(g.c.x, g.c.y), r = g && g.r * R.s;
   // The point at a length t along, from the start.
   const at = (t) => { if (!g) return [A[0] + (B[0] - A[0]) * t / L, A[1] + (B[1] - A[1]) * t / L]; const q = g.a1 + t / r; return [C[0] + r * Math.cos(q), C[1] - r * Math.sin(q)]; };
-  const head = (T, F) => { const d = hyp(T[0] - F[0], T[1] - F[1]) || 1; return headPts(T[0], T[1], (T[0] - F[0]) / d, (T[1] - F[1]) / d, len, len * 0.34); };
-  const pts = [];
-  if (start) pts.push(head(at(0), at(len)));
-  if (end) pts.push(head(at(L), at(L - len)));
-  const t0 = start ? cut : 0, t1 = end ? L - cut : L;
-  return { pts, trace() {
-    const P = at(t0), Q = at(t1);
-    ctx.moveTo(P[0], P[1]);
-    if (g) ctx.arc(C[0], C[1], r, -(g.a1 + t0 / r), -(g.a1 + t1 / r), true); else ctx.lineTo(Q[0], Q[1]);
-  } };
+  const out = { pts: [], dots: [], bars: [], cut: [0, 0] };
+  let cut = 0;
+  if (kind === 'arrow') cut = st.opacity ? len : len * 0.8;
+  else if (kind === 'dot' && st.opacity) cut = Math.sqrt(Math.max(len * len - w * w, 0)) / 2;
+  const put = (T, F) => {
+    const d = hyp(T[0] - F[0], T[1] - F[1]) || 1, ux = (T[0] - F[0]) / d, uy = (T[1] - F[1]) / d, h = len / 2;
+    if (kind === 'arrow') out.pts.push(headPts(T[0], T[1], ux, uy, len, len * 0.34));
+    else if (kind === 'dot') out.dots.push([T[0], T[1], h]);
+    else for (const k of [1, -1]) { const x = h * (ux - k * uy), y = h * (uy + k * ux); out.bars.push([T[0] - x, T[1] - y, T[0] + x, T[1] + y]); }
+  };
+  if (start) { put(at(0), at(len)); out.cut[0] = cut; }
+  if (end) { put(at(L), at(L - len)); out.cut[1] = cut; }
+  return out;
+}
+/* ---------- corners ----------
+   Lines and arcs end square, which leaves a notch on the outside of the corner
+   where two of them meet. Those with the same look are drawn as one path, with
+   a sharp join; between two that differ (color, thickness, dashes) the notch is
+   filled. A corner has one notch at most, in the gap over half a turn between
+   two neighbours. A line does not hide the notch of thicker ones, nor a dashed
+   line that of solid ones, so they are looked at from the thickest down.
+   Construction lines make corners only among themselves. */
+const MITER = 4; // a sharper corner is cut, as in SVG
+/* The outside of the corner at P between two ends: a, and b which comes next
+   counter-clockwise, past the gap. Their edges stop at A and B and would meet
+   at M (null if too far); da and db are their directions on screen. */
+function cornerAt(P, a, b) {
+  const da = [Math.cos(a.dir), -Math.sin(a.dir)], db = [Math.cos(b.dir), -Math.sin(b.dir)], wa = a.k.w / 2, wb = b.k.w / 2;
+  const A = [P[0] + da[1] * wa, P[1] - da[0] * wa], B = [P[0] - db[1] * wb, P[1] + db[0] * wb];
+  const D = da[0] * db[1] - da[1] * db[0], x = A[0] - B[0], y = A[1] - B[1], t = (x * db[1] - y * db[0]) / D, u = (x * da[1] - y * da[0]) / D;
+  const M = [A[0] - t * da[0], A[1] - t * da[1]];
+  return { A, B, da, db, M: t >= 0 && u >= 0 && hyp(M[0] - P[0], M[1] - P[1]) <= MITER * Math.max(wa, wb) * (1 + 1e-9) ? M : null };
+}
+/* Is there a dash at this end? Every line starts with one. */
+function dashAt(R, k, role) {
+  if (!k.dash.length || role === 'p1') return true;
+  let t = (curveLen(R, k.e) - (k.heads ? k.heads.cut[0] : 0)) % k.dash.reduce((q, v) => q + v, 0);
+  for (let i = 0; i < k.dash.length; i++) { if (t <= k.dash[i]) return i % 2 === 0 && t > 0.1; t -= k.dash[i]; }
+  return false;
+}
+/* looks: the curves to draw ({ e, key, w, dash, cap, heads… }). Returns the
+   first end of each line and arc, the ends that go on with one another (next),
+   and the notches to fill, each with the two curves it lies between. */
+function cornersOf(R, looks) {
+  const sk = app.sk, of = new Map(), first = new Map(), next = new Map(), patches = [];
+  // On screen, lines under a pixel wide are left as they are: no notch can be seen.
+  for (const k of looks) if ((k.e.type === 'line' || k.e.type === 'arc') && k.cap === 'butt' && (R.exp || k.w * (R.z || 1) >= 1)) of.set(k.e, k);
+  const { ends, at } = K.endNodes(sk, [...of.keys()]);
+  for (const x of ends) if (x.role === 'p1') first.set(x.e, x);
+  for (const all of at.values()) for (const aid of [false, true]) {
+    const l = all.filter((x) => !!x.e.construction === aid);
+    if (l.length < 2) continue;
+    const here = [];
+    for (const x of l) {
+      const k = of.get(x.e), g = x.e.type === 'arc' ? sk.arcGeom(x.e) : null, q = x.other.p;
+      if (k.heads && k.heads.cut[x.role === 'p1' ? 0 : 1]) continue;
+      if (!g && !(hyp(q.x - x.p.x, q.y - x.p.y) > 1e-12)) continue;
+      const dir = g ? (x.role === 'p1' ? g.a1 + Math.PI / 2 : g.a2 - Math.PI / 2) : Math.atan2(q.y - x.p.y, q.x - x.p.x);
+      here.push({ x, k, dir: ((dir % TAU) + TAU) % TAU, rank: k.dash.length ? 0 : k.w });
+    }
+    here.sort((a, b) => a.dir - b.dir);
+    for (const rank of [...new Set(here.map((q) => q.rank))].sort((a, b) => b - a)) {
+      const some = here.filter((q) => q.rank >= rank), n = some.length;
+      let gap = 0, i = 0;
+      some.forEach((q, j) => { const v = j + 1 < n ? some[j + 1].dir - q.dir : some[0].dir + TAU - q.dir; if (v > gap) { gap = v; i = j; } });
+      const a = some[i], b = some[(i + 1) % n];
+      if (n < 2 || gap < Math.PI - 1e-6 || Math.min(a.rank, b.rank) > rank) continue;
+      const P = R.toS(a.x.p.x, a.x.p.y), same = a.k.key === b.k.key && !a.k.dash.length;
+      if (same) { next.set(a.x, b.x); next.set(b.x, a.x); }
+      if (gap < Math.PI + 0.01) continue;
+      const c = cornerAt(P, a, b);
+      if (!same) { if (dashAt(R, a.k, a.x.role) && dashAt(R, b.k, b.x.role)) patches.push({ P, c, a: a.k, b: b.k }); continue; }
+      // The margin of a figure holds half the thickness: a sharp tip needs more.
+      const d = c.M ? hyp(c.M[0] - P[0], c.M[1] - P[1]) : 0, more = d && 1 - a.k.w * Math.SQRT1_2 / d;
+      if (R.ctx.room && more > 1e-6) R.ctx.room(P[0] + (c.M[0] - P[0]) * more, P[1] + (c.M[1] - P[1]) * more);
+    }
+  }
+  return { first, next, patches };
+}
+/* The curves joined to this one, in order: { items: [{ k, rev }], closed }. */
+function runOf(k, of, { first, next }) {
+  const x0 = first.get(k.e);
+  if (!x0) return { items: [{ k }], closed: false };
+  let x = x0;
+  for (let y = next.get(x); y; y = next.get(x)) { x = y.other; if (x === x0) break; }
+  const from = x, items = [];
+  let closed = false;
+  for (;;) {
+    items.push({ k: of.get(x.e), rev: x.role === 'p2' });
+    const y = next.get(x.other);
+    if (!y) break;
+    if (y === from) { closed = true; break; }
+    x = y;
+  }
+  // A loop is best closed by a line, which then ends exactly where it began.
+  if (closed) { const i = items.findIndex((it) => it.k.e.type === 'line'); if (i >= 0) items.push(...items.splice(0, i + 1)); }
+  return { items, closed };
+}
+/* Fills a notch in the look of the curve drawn first. It goes a little way
+   under the other one, and over its own, so that no gap shows between them. */
+function fillCorner(ctx, { P, c, a, b }) {
+  const { A, B, da, db, M } = c, d = a.alpha < 1 || b.alpha < 1 ? 0 : 0.2 * Math.min(a.w, b.w);
+  const on = (Q, u) => [Q[0] + u[0] * d, Q[1] + u[1] * d], pts = [A, M, B].filter(Boolean);
+  if (d) pts.push(on(B, db), on(P, db), on(P, da), on(A, da)); else pts.push(P);
+  ctx.beginPath();
+  pts.forEach((Q, i) => { if (i) ctx.lineTo(Q[0], Q[1]); else ctx.moveTo(Q[0], Q[1]); });
+  ctx.closePath(); ctx.fill();
 }
 /* ---------- labels of closed shapes ----------
    A label is written in the middle of its shape, wrapped to the width there
@@ -5400,10 +5523,7 @@ function drawEntities(R) {
   const curves = [];
   for (const e of sk.ents.values()) if (e.type !== 'point' && sk.entVisible(e.id)) curves.push(e);
   curves.sort((a, b) => (b.construction ? 1 : 0) - (a.construction ? 1 : 0));
-  // Translucent curves of the same look are painted in one stroke, or their
-  // corners would come out darker, where they cover each other.
-  const strokes = [], faint = new Map();
-  for (const e of curves) {
+  const looks = curves.map((e) => {
     const lk = entLook(R, e);
     let col = lk.color, w = lk.width, alpha = lk.alpha;
     if (!R.exp) {
@@ -5415,23 +5535,45 @@ function drawEntities(R) {
       else if (mr === 2 || app.hot.has(e.id)) { col = R.pal.hover; w = Math.max(w + 0.8 / z, 2.4 / z); alpha = lit; }
       w = hair(R, w);
     }
-    const one = { col, w, alpha, dash: lk.dash, cap: lk.cap, list: [{ e, heads: arrowHeads(R, e, lk.width) }] };
-    if (alpha < 1) {
-      const k = [col, w, alpha, lk.cap, lk.dash].join('|'), same = faint.get(k);
-      if (same) { same.list.push(one.list[0]); continue; }
-      faint.set(k, one);
+    return { e, key: [col, w, alpha, lk.cap, lk.dash].join('|'), col, w, alpha, dash: lk.dash, cap: lk.cap, heads: arrowHeads(R, e, lk.width) };
+  });
+  const corners = cornersOf(R, looks), of = new Map(looks.map((k) => [k.e, k]));
+  // Translucent curves of the same look are painted in one stroke, or their
+  // corners would come out darker, where they cover each other.
+  const strokes = [], faint = new Map(), rank = new Map();
+  for (const k of looks) {
+    if (rank.has(k)) continue;
+    const run = runOf(k, of, corners);
+    let one = k.alpha < 1 ? faint.get(k.key) : null;
+    if (!one) {
+      one = { k, runs: [], patches: [], n: strokes.length };
+      strokes.push(one);
+      if (k.alpha < 1) faint.set(k.key, one);
     }
-    strokes.push(one);
+    one.runs.push(run);
+    for (const it of run.items) rank.set(it.k, one);
   }
-  for (const { col, w, alpha, dash, cap, list } of strokes) {
-    ctx.globalAlpha = alpha;
+  for (const p of corners.patches) { const a = rank.get(p.a), b = rank.get(p.b); (a.n < b.n ? a : b).patches.push(p); }
+  const join = ctx.lineJoin, limit = ctx.miterLimit;
+  for (const { k, runs, patches } of strokes) {
+    const heads = runs.flatMap((r) => r.items).map((it) => it.k.heads).filter(Boolean);
+    const cross = () => { for (const h of heads) for (const b of h.bars) { ctx.moveTo(b[0], b[1]); ctx.lineTo(b[2], b[3]); } };
+    ctx.globalAlpha = k.alpha;
     ctx.beginPath();
-    for (const { e, heads } of list) if (heads) heads.trace(); else tracePath(R, e);
-    ctx.setLineDash(dash);
-    ctx.lineCap = cap;
-    ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke();
-    ctx.fillStyle = col;
-    for (const { heads } of list) if (heads) for (const P of heads.pts) { ctx.beginPath(); ctx.moveTo(P[0], P[1]); ctx.lineTo(P[2], P[3]); ctx.lineTo(P[4], P[5]); ctx.closePath(); ctx.fill(); }
+    for (const { items, closed } of runs) items.forEach((it, i) => tracePath(R, it.k.e, { on: i > 0, rev: it.rev, close: closed && i === items.length - 1, cut: it.k.heads && it.k.heads.cut }));
+    if (!k.dash.length) cross();
+    ctx.setLineDash(k.dash);
+    ctx.lineCap = k.cap;
+    if (runs.some((r) => r.closed || r.items.length > 1)) { ctx.lineJoin = 'miter'; ctx.miterLimit = MITER; }
+    ctx.lineWidth = k.w; ctx.strokeStyle = k.col; ctx.stroke();
+    ctx.lineJoin = join; ctx.miterLimit = limit;
+    if (k.dash.length && heads.some((h) => h.bars.length)) { ctx.beginPath(); cross(); ctx.setLineDash([]); ctx.lineCap = 'butt'; ctx.stroke(); }
+    ctx.fillStyle = k.col;
+    for (const h of heads) {
+      for (const P of h.pts) { ctx.beginPath(); ctx.moveTo(P[0], P[1]); ctx.lineTo(P[2], P[3]); ctx.lineTo(P[4], P[5]); ctx.closePath(); ctx.fill(); }
+      for (const P of h.dots) { ctx.beginPath(); ctx.arc(P[0], P[1], P[2], 0, TAU); ctx.fill(); }
+    }
+    for (const p of patches) fillCorner(ctx, p);
   }
   ctx.globalAlpha = 1;
   ctx.setLineDash([]);
@@ -8436,7 +8578,7 @@ function applyStyle(items, patch) {
       if (k === 'dash' && e.type === 'point') continue;
       if ((k === 'marker' || k === 'size' || k === 'sizeMm') && e.type !== 'point') continue;
       if ((k === 'fill' || k === 'fillOp' || k === 'opacity') && e.type === 'point') continue;
-      if ((k === 'arrow' || k === 'arrowMm') && e.type !== 'line' && e.type !== 'arc') continue;
+      if ((k === 'arrow' || k === 'arrowMm' || k === 'head') && e.type !== 'line' && e.type !== 'arc') continue;
       if (patch[k] === null || patch[k] === undefined) delete st[k]; else st[k] = patch[k];
     }
     if (Object.keys(st).length) e.style = st; else delete e.style;
@@ -8491,11 +8633,14 @@ function opacitySlider(id, title, values, set) {
   });
   return [range, lab];
 }
-function arrowPreview(kind) {
+function arrowPreview(kind, head = 'arrow') {
   const s = svgEl('svg', { viewBox: '0 0 30 14', 'aria-hidden': 'true' });
   s.append(svgEl('path', { d: 'M4 7h22', stroke: 'currentColor', 'stroke-width': '1.6' }));
-  if (kind === 'start' || kind === 'both') s.append(svgEl('path', { d: 'M2 7l8-4v8z', fill: 'currentColor' }));
-  if (kind === 'end' || kind === 'both') s.append(svgEl('path', { d: 'M28 7l-8-4v8z', fill: 'currentColor' }));
+  const put = (x, d) => s.append(head === 'dot' ? svgEl('circle', { cx: x, cy: 7, r: 3.4, fill: 'currentColor' })
+    : head === 'cross' ? svgEl('path', { d: 'M' + (x - 3.5) + ' 3.5l7 7m0-7l-7 7', stroke: 'currentColor', 'stroke-width': '1.6' })
+      : svgEl('path', { d: 'M' + (x - 2 * d) + ' 7l' + 8 * d + '-4v8z', fill: 'currentColor' }));
+  if (kind === 'start' || kind === 'both') put(4, 1);
+  if (kind === 'end' || kind === 'both') put(26, -1);
   return s;
 }
 function alignPreview(kind) {
@@ -8527,15 +8672,23 @@ function pmStyle(out, items) {
     kids.push(fmtRow(gw, bare(sizeField('pmRealW', 'Thickness', curves, (e) => (e.style && e.style.widthMm) || toMm(entLook(RR, e).width), (v) => applyStyle(curves, { widthMm: v, width: null })))));
     const ends = curves.filter((e) => e.type !== 'circle');
     if (ends.length) {
-      const ar = common(ends, (e) => (e.style && e.style.arrow) || 'none');
-      const ga = el('div', { class: 'optgrid', id: 'segArrow', role: 'group', 'aria-label': 'Arrowheads' });
-      for (const [v, lab] of [['none', 'No arrowhead'], ['start', 'Arrowhead at the start'], ['end', 'Arrowhead at the end'], ['both', 'Arrowheads at both ends']]) {
-        const b = optBtn(arrowPreview(v), ar === v, lab, () => applyStyle(ends, v === 'none' ? { arrow: null, arrowMm: null } : { arrow: v }));
+      const ar = common(ends, (e) => (e.style && e.style.arrow) || 'none'), arrowed = ends.filter((e) => e.style && e.style.arrow), hd = common(arrowed, headOf);
+      const ga = el('div', { class: 'optgrid', id: 'segArrow', role: 'group', 'aria-label': 'Line ends' });
+      for (const [v, lab] of [['none', 'Plain ends'], ['start', 'Mark the start'], ['end', 'Mark the end'], ['both', 'Mark both ends']]) {
+        const b = optBtn(arrowPreview(v, hd), ar === v, lab, () => applyStyle(ends, v === 'none' ? { arrow: null, arrowMm: null, head: null } : { arrow: v }));
         b.dataset.v = v;
         ga.append(b);
       }
-      const arrowed = ends.filter((e) => e.style && e.style.arrow);
-      kids.push(fmtRow(ga, arrowed.length ? bare(sizeField('pmRealArrowE', 'Arrow length', arrowed, (e) => e.style.arrowMm || toMm(symPx('arrow')), (v) => applyStyle(arrowed, { arrowMm: v }))) : null));
+      kids.push(fmtRow(ga));
+      if (arrowed.length) {
+        const gh = el('div', { class: 'optgrid three', id: 'segHead', role: 'group', 'aria-label': 'Shape of the line ends' });
+        for (const [k, lab] of Object.entries(HEAD_NAMES)) {
+          const b = optBtn(arrowPreview('end', k), hd === k, lab, () => applyStyle(arrowed, { head: k === 'arrow' ? null : k }));
+          b.dataset.v = k;
+          gh.append(b);
+        }
+        kids.push(fmtRow(gh, bare(sizeField('pmRealArrowE', { arrow: 'Arrow length', dot: 'Point diameter', cross: 'Cross width' }[hd] || 'Size of the line ends', arrowed, (e) => e.style.arrowMm || toMm(headSize(e)), (v) => applyStyle(arrowed, { arrowMm: v })))));
+      }
     }
   }
   if (pts.length) {
@@ -8566,7 +8719,7 @@ function pmStyle(out, items) {
     })));
     pmFill(kids, curves);
   }
-  const reset = !items.some((e) => e.style) ? null : el('button', { class: 'reset', type: 'button', text: 'Reset', title: 'Back to the usual format', onclick: () => applyStyle(fillTargets(items), { color: null, dash: null, width: null, widthMm: null, marker: null, size: null, sizeMm: null, opacity: null, fill: null, fillOp: null, arrow: null, arrowMm: null }) });
+  const reset = !items.some((e) => e.style) ? null : el('button', { class: 'reset', type: 'button', text: 'Reset', title: 'Back to the usual format', onclick: () => applyStyle(fillTargets(items), { color: null, dash: null, width: null, widthMm: null, marker: null, size: null, sizeMm: null, opacity: null, fill: null, fillOp: null, arrow: null, arrowMm: null, head: null }) });
   if (app.colorMode === 'status') kids.push(el('p', { class: 'note-line', text: 'Status colors are on under Display, so lines show their definition status instead of these colors.' }));
   const box = sec(curves.length ? 'Format' : 'Point format', ...kids);
   if (reset) box.firstElementChild.append(reset);
@@ -8992,6 +9145,9 @@ function offerFile(filename, data, mime) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 const nf = (x) => { const s = (+x).toFixed(2); return s.indexOf('.') >= 0 ? s.replace(/0+$/, '').replace(/\.$/, '') : s; };
+/* An arc that goes on from the end of a line, but for rounding: a tiny segment
+   between the two would show as a spike in a sharp join. */
+const sameSpot = (p, x, y) => Math.abs(p[0] - x) < 1e-4 && Math.abs(p[1] - y) < 1e-4;
 class SvgCtx {
   constructor() { this.parts = []; this.d = ''; this.cur = null; this.start = null; this.stack = []; this.ext = [Infinity, Infinity, -Infinity, -Infinity]; this.st = { strokeStyle: '#000', fillStyle: '#000', lineWidth: 1, dash: [], font: '12px monospace', textAlign: 'start', textBaseline: 'alphabetic', lineCap: 'butt' }; }
   get strokeStyle() { return this.st.strokeStyle; } set strokeStyle(v) { this.st.strokeStyle = v; }
@@ -9001,6 +9157,7 @@ class SvgCtx {
   get textAlign() { return this.st.textAlign; } set textAlign(v) { this.st.textAlign = v; }
   get textBaseline() { return this.st.textBaseline; } set textBaseline(v) { this.st.textBaseline = v; }
   get lineCap() { return this.st.lineCap; } set lineCap(v) { this.st.lineCap = v; }
+  get lineJoin() { return this.st.lineJoin || 'round'; } set lineJoin(v) { this.st.lineJoin = v; }
   save() { this.stack.push(Object.assign({}, this.st, { dash: this.st.dash.slice(), open: this.open || 0 })); }
   restore() {
     if (!this.stack.length) return;
@@ -9018,6 +9175,8 @@ class SvgCtx {
   }
   setLineDash(d) { this.st.dash = d.slice(); }
   setTransform() {} translate() {}
+  /* Something may be drawn up to there: the figure must have room for it. */
+  room(x, y) { this._pt(x, y); }
   _pt(x, y) { const e = this.ext; if (x < e[0]) e[0] = x; if (y < e[1]) e[1] = y; if (x > e[2]) e[2] = x; if (y > e[3]) e[3] = y; }
   beginPath() { this.d = ''; this.cur = null; }
   moveTo(x, y) { this.d += 'M' + nf(x) + ' ' + nf(y); this.cur = [x, y]; this.start = [x, y]; this._pt(x, y); }
@@ -9026,7 +9185,7 @@ class SvgCtx {
   quadraticCurveTo(qx, qy, x, y) { this.d += 'Q' + nf(qx) + ' ' + nf(qy) + ' ' + nf(x) + ' ' + nf(y); this.cur = [x, y]; this._pt(x, y); }
   arc(cx, cy, r, a0, a1, ccw) {
     const sx = cx + r * Math.cos(a0), sy = cy + r * Math.sin(a0);
-    if (this.cur) this.lineTo(sx, sy); else this.moveTo(sx, sy);
+    if (!this.cur) this.moveTo(sx, sy); else if (!sameSpot(this.cur, sx, sy)) this.lineTo(sx, sy);
     let sweep = ccw ? a0 - a1 : a1 - a0;
     const f = ccw ? 0 : 1;
     if (sweep >= TAU - 1e-9) {
@@ -9036,7 +9195,8 @@ class SvgCtx {
       return;
     }
     sweep = ((sweep % TAU) + TAU) % TAU;
-    const ex = cx + r * Math.cos(a1), ey = cy + r * Math.sin(a1);
+    let ex = cx + r * Math.cos(a1), ey = cy + r * Math.sin(a1);
+    if (sameSpot(this.start, ex, ey)) [ex, ey] = this.start;
     this.d += 'A' + nf(r) + ' ' + nf(r) + ' 0 ' + (sweep > Math.PI ? 1 : 0) + ' ' + f + ' ' + nf(ex) + ' ' + nf(ey);
     for (let k = 0; k <= 12; k++) { const a = a0 + (ccw ? -1 : 1) * sweep * k / 12; this._pt(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
     this.cur = [ex, ey];
@@ -9046,7 +9206,7 @@ class SvgCtx {
     if (!this.d) return;
     const s = this.st;
     const cap = s.lineCap === 'round' || s.lineCap === 'square' ? s.lineCap : 'butt';
-    this.parts.push('<path d="' + this.d + '" fill="none" stroke="' + s.strokeStyle + '" stroke-width="' + nf(s.lineWidth) + '"' + (this.globalAlpha < 1 ? ' stroke-opacity="' + nf(this.globalAlpha) + '"' : '') + (s.dash.length ? ' stroke-dasharray="' + s.dash.map(nf).join(' ') + '"' : '') + ' stroke-linecap="' + cap + '" stroke-linejoin="round"/>');
+    this.parts.push('<path d="' + this.d + '" fill="none" stroke="' + s.strokeStyle + '" stroke-width="' + nf(s.lineWidth) + '"' + (this.globalAlpha < 1 ? ' stroke-opacity="' + nf(this.globalAlpha) + '"' : '') + (s.dash.length ? ' stroke-dasharray="' + s.dash.map(nf).join(' ') + '"' : '') + ' stroke-linecap="' + cap + '" stroke-linejoin="' + this.lineJoin + '"/>');
   }
   fill() { if (this.d) this.parts.push('<path d="' + this.d + '" fill="' + this.st.fillStyle + '"/>'); }
   fillRect(x, y, w, h) { this.parts.push('<rect x="' + nf(x) + '" y="' + nf(y) + '" width="' + nf(w) + '" height="' + nf(h) + '" fill="' + this.st.fillStyle + '"/>'); this._pt(x, y); this._pt(x + w, y + h); }
@@ -9231,7 +9391,10 @@ function buildDXF() {
   for (const e of sk.ents.values()) {
     if (e.construction || !sk.entVisible(e.id)) continue;
     const heads = arrowHeads(R, e, entLook(R, e).width);
-    if (heads) for (const P of heads.pts) solid(props(e), W(P[0], P[1]), W(P[2], P[3]), W(P[4], P[5]));
+    if (!heads) continue;
+    for (const P of heads.pts) solid(props(e), W(P[0], P[1]), W(P[2], P[3]), W(P[4], P[5]));
+    for (const [x, y, r] of heads.dots) for (let i = 0, q = (j) => W(x + r * Math.cos(j * TAU / 24), y + r * Math.sin(j * TAU / 24)); i < 24; i++) solid(props(e), W(x, y), q(i), q(i + 1));
+    for (const b of heads.bars) { const p = W(b[0], b[1]), q = W(b[2], b[3]); E.push('0', 'LINE', ...props(Object.assign({}, e, { style: Object.assign({}, e.style, { dash: null }) })), '10', n(p[0]), '20', n(p[1]), '30', '0.0', '11', n(q[0]), '21', n(q[1]), '31', '0.0'); }
   }
   for (const { e, label, size, rows } of labelLayouts(s)) for (const r of rows) text(props(e).slice(0, 2), [r.x, r.y - size * (r.k || 1) * (0.8 + (LABEL_LH - 1) / 2)], size * (r.k || 1) * 0.72, label.align || 'center', r.t);
   for (const nt of sk.notes.values()) {
@@ -14273,7 +14436,7 @@ class PdfCtx {
   get textAlign() { return this.st.textAlign; } set textAlign(v) { this.st.textAlign = v; }
   get textBaseline() { return this.st.textBaseline; } set textBaseline(v) { this.st.textBaseline = v; }
   get lineCap() { return this.st.lineCap; } set lineCap(v) { this.st.lineCap = v; }
-  set lineJoin(v) { /* always round */ } get lineJoin() { return 'round'; }
+  get lineJoin() { return this.st.lineJoin || 'round'; } set lineJoin(v) { this.st.lineJoin = v; }
   X(x) { return (x - this.ox) * 0.75; }
   Y(y) { return (this.H - (y - this.oy)) * 0.75; }
   P(x, y) { return pn(this.X(x)) + ' ' + pn(this.Y(y)); }
@@ -14295,7 +14458,7 @@ class PdfCtx {
     if (sweep >= TAU - 1e-9) sweep = TAU; else sweep = ((sweep % TAU) + TAU) % TAU;
     if (ccw) sweep = -sweep;
     const sx = cx + r * Math.cos(a0), sy = cy + r * Math.sin(a0);
-    if (this.cur) this.lineTo(sx, sy); else this.moveTo(sx, sy);
+    if (!this.cur) this.moveTo(sx, sy); else if (!sameSpot(this.cur, sx, sy)) this.lineTo(sx, sy);
     const n = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 2) - 1e-9));
     const da = sweep / n, kk = 4 / 3 * Math.tan(da / 4);
     let t = a0;
@@ -14309,7 +14472,7 @@ class PdfCtx {
   rect(x, y, w, h) { this.moveTo(x, y); this.lineTo(x + w, y); this.lineTo(x + w, y + h); this.lineTo(x, y + h); this.closePath(); }
   _strokeState() {
     const s = this.st, cap = s.lineCap === 'round' ? 1 : s.lineCap === 'square' ? 2 : 0;
-    return pn(s.lineWidth * 0.75) + ' w ' + cap + ' J 1 j [' + s.dash.map((v) => pn(Math.max(v, 0.01) * 0.75)).join(' ') + '] 0 d ' + pdfColor(s.strokeStyle) + ' RG';
+    return pn(s.lineWidth * 0.75) + ' w ' + cap + ' J ' + (this.lineJoin === 'miter' ? MITER + ' M 0' : '1') + ' j [' + s.dash.map((v) => pn(Math.max(v, 0.01) * 0.75)).join(' ') + '] 0 d ' + pdfColor(s.strokeStyle) + ' RG';
   }
   stroke() { if (this.d.length) this._paint(this._strokeState() + '\n' + this.d.join(' ') + ' S'); }
   get globalAlpha() { return this.st.alpha === undefined ? 1 : this.st.alpha; }
@@ -14491,7 +14654,7 @@ class TikzCtx {
   get textAlign() { return this.st.textAlign; } set textAlign(v) { this.st.textAlign = v; }
   get textBaseline() { return this.st.textBaseline; } set textBaseline(v) { this.st.textBaseline = v; }
   get lineCap() { return this.st.lineCap; } set lineCap(v) { this.st.lineCap = v; }
-  set lineJoin(v) {} get lineJoin() { return 'round'; }
+  get lineJoin() { return this.st.lineJoin || 'round'; } set lineJoin(v) { this.st.lineJoin = v; }
   P(x, y) { return '(' + tn((x - this.cx) * this.k) + ',' + tn((this.cy - y) * this.k) + ')'; }
   color(css) {
     const h = /^#([0-9a-f]{6})$/i.exec(css || '');
@@ -14521,7 +14684,7 @@ class TikzCtx {
     if (sweep >= TAU - 1e-9) sweep = TAU; else sweep = ((sweep % TAU) + TAU) % TAU;
     if (ccw) sweep = -sweep;
     const sx = cx + r * Math.cos(a0), sy = cy + r * Math.sin(a0);
-    if (this.cur) this.lineTo(sx, sy); else this.moveTo(sx, sy);
+    if (!this.cur) this.moveTo(sx, sy); else if (!sameSpot(this.cur, sx, sy)) this.lineTo(sx, sy);
     if (Math.abs(sweep) < 1e-9) return;
     // canvas angles turn clockwise on paper; TikZ angles turn counter-clockwise
     this.d.push('arc[start angle=' + tn(-a0 / DEG) + ', delta angle=' + tn(-sweep / DEG) + ', radius=' + tn(r * this.k) + 'mm]');
@@ -14533,6 +14696,7 @@ class TikzCtx {
     const s = this.st, o = ['line width=' + tn(s.lineWidth * this.k) + 'mm', this.color(s.strokeStyle)];
     if (s.dash.length) { const p = s.dash.length % 2 ? s.dash.concat(s.dash) : s.dash; o.push('dash pattern=' + p.map((v, i) => (i % 2 ? 'off ' : 'on ') + tn(Math.max(v, 0.05) * this.k) + 'mm').join(' ')); }
     if (s.lineCap === 'round') o.push('line cap=round');
+    if (this.lineJoin === 'miter') o.push('miter limit=' + MITER);
     if (this.globalAlpha < 1) o.push('draw opacity=' + tn(this.globalAlpha));
     this.out.push('\\draw[' + o.join(', ') + '] ' + this.d.join(' ') + ';');
   }

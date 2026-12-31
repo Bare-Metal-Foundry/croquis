@@ -37,7 +37,7 @@ Croquis can have its own window and icon, and open without a connection. It upda
 - **Constrain**: relations, dimensions, equations (`=thickness*2 + 1`), global variables and linked values.
 - **Modify**: fillet, trim, mirror, offset, copy and paste, quarter turns, and templates for parts you reuse.
 - **Annotate**: text, forces, torques, distributed loads, supports, springs, dampers, frames and centers of mass. They stay attached to the geometry. Each word of a text can have its own font, size, color, bold, italic, underline and case. `F_1` and `m^2` make subscripts and superscripts, `F_{max}` a longer one; names such as `run_test` stay as they are.
-- **Format**: colors, thicknesses, opacity, fills, arrowheads, point markers, and labels inside shapes. Sizes are real, so the drawing looks the same at any zoom and in every export.
+- **Format**: colors, thicknesses, opacity, fills, line ends (arrow, point or cross), point markers, and labels inside shapes. Sizes are real, so the drawing looks the same at any zoom and in every export.
 - **Organize**: groups, note layers, one-click hiding of relations, dimensions and construction geometry, and several drawings open in tabs.
 - **Trace**: paste a photo of a hand sketch, calibrate it with two points, and draw over it.
 - **Drawing sheets**: A4 to A0, Letter and Tabloid, with a frame, a title block and a standard scale.

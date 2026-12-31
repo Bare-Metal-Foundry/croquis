@@ -2,18 +2,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="98.22mm" height="77.56mm" viewBox="76.55 39.2 392.9 310.25">
 <title>Bracket plate</title>
 <rect x="76.55" y="39.2" width="392.9" height="310.25" fill="#ffffff"/>
-<path d="M90 290L410 290L410 90L90 90L90 290ZM151.2 242L151.2 242A13.2 13.2 0 1 1 124.8 242A13.2 13.2 0 1 1 151.2 242ZM375.2 242L375.2 242A13.2 13.2 0 1 1 348.8 242A13.2 13.2 0 1 1 375.2 242Z" fill="#2b5fd9" fill-opacity="0.15" fill-rule="evenodd"/>
+<path d="M90 290L410 290L410 90L90 90L90 290ZM151.2 242A13.2 13.2 0 1 1 124.8 242A13.2 13.2 0 1 1 151.2 242ZM375.2 242A13.2 13.2 0 1 1 348.8 242A13.2 13.2 0 1 1 375.2 242Z" fill="#2b5fd9" fill-opacity="0.15" fill-rule="evenodd"/>
 <path d="M202 158L298 158" fill="none" stroke="#8a9099" stroke-width="1.4" stroke-dasharray="9 3 2 3" stroke-linecap="butt" stroke-linejoin="round"/>
-<path d="M90 290L410 290" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
-<path d="M410 290L410 90" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
-<path d="M410 90L90 90" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
-<path d="M90 90L90 290" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
-<path d="M151.2 242L151.2 242A13.2 13.2 0 1 1 124.8 242A13.2 13.2 0 1 1 151.2 242" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
-<path d="M375.2 242L375.2 242A13.2 13.2 0 1 1 348.8 242A13.2 13.2 0 1 1 375.2 242" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
-<path d="M202 142L298 142" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
-<path d="M202 174L298 174" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
-<path d="M202 142L202 142A16 16 0 0 0 202 174" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
-<path d="M298 174L298 174A16 16 0 0 0 298 142" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
+<path d="M410 290L410 90L90 90L90 290Z" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="miter"/>
+<path d="M151.2 242A13.2 13.2 0 1 1 124.8 242A13.2 13.2 0 1 1 151.2 242" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
+<path d="M375.2 242A13.2 13.2 0 1 1 348.8 242A13.2 13.2 0 1 1 375.2 242" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="round"/>
+<path d="M298 142A16 16 0 0 1 298 174L202 174A16 16 0 0 1 202 142Z" fill="none" stroke="#111418" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="miter"/>
 <clipPath id="clip1"><path d="M-1000 -1000L1500 -1000L1500 1380L-1000 1380ZM238.2 338.5L261.8 338.5L261.8 321.5L238.2 321.5Z"/></clipPath><g clip-path="url(#clip1)">
 <path d="M90 294L90 336" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
 <path d="M410 294L410 336" fill="none" stroke="#111418" stroke-width="1" stroke-linecap="butt" stroke-linejoin="round"/>
