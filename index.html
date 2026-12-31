@@ -482,6 +482,7 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .mini:hover { background: var(--hover-bg); color: var(--ink); }
 .mini svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .mini.on { color: var(--ink); }
+.mini:disabled { opacity: 0.4; cursor: default; background: transparent; }
 .sb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
 .bi-row { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0 2px 6px; }
 .bi { display: flex; align-items: center; justify-content: center; height: 28px; padding: 0; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); color: var(--ink-soft); cursor: pointer; }
@@ -6200,7 +6201,7 @@ function updateHover(ev, o) {
     if (h && h.kind === 'c' && h.dim) cur = 'move';
     else if (h && h.kind === 'e') cur = draggable(h.id) ? 'move' : 'pointer';
     else if (h && h.kind === 'n') cur = h.handle ? 'grab' : 'move';
-    else if (h && h.kind === 'p') cur = h.handle ? 'nwse-resize' : 'move';
+    else if (h && h.kind === 'p') cur = h.handle === 'rot' ? 'grab' : h.handle ? 'nwse-resize' : 'move';
     else if (h) cur = 'pointer';
     app.cv.style.cursor = cur;
   }
@@ -7393,7 +7394,7 @@ const SelectTool = {
     else if (g.kind === 'instdrag') endInstDrag(g);
     else if (g.kind === 'dimdrag') commit(g.before);
     else if (g.kind === 'notedrag') endNoteDrag(g);
-    else if (g.kind === 'picdrag') commit(g.before);
+    else if (g.kind === 'picdrag') { app.hud = null; commit(g.before); }
     else if (g.kind === 'box') { boxSelect(g); offerRelations(ev, 2); requestRender(); }
   },
   dbl(ev) {
@@ -7585,7 +7586,7 @@ function openFly(b) {
 function cancelGesture() {
   const g = app.gesture;
   app.gesture = null;
-  if (g && (g.kind === 'drag' || g.kind === 'seldrag' || g.kind === 'instdrag' || g.kind === 'dimdrag' || g.kind === 'notedrag' || g.kind === 'picdrag') && g.before) { restoreSnap(g.before); refresh(); }
+  if (g && (g.kind === 'drag' || g.kind === 'seldrag' || g.kind === 'instdrag' || g.kind === 'dimdrag' || g.kind === 'notedrag' || g.kind === 'picdrag') && g.before) { app.hud = null; restoreSnap(g.before); refresh(); }
   app.inf = null;
   requestRender();
 }
@@ -12208,7 +12209,11 @@ function turnSelection() {
   const c = M && M.sk === app.sk && M.sig === sig && hyp(M.mid.x - mid.x, M.mid.y - mid.y) < 1e-7 ? M.c : snapPt(mid);
   const before = snapshot();
   const err = turnQuarter(keys, c);
-  if (err === 'nothing') return false;
+  if (err === 'nothing') {
+    const pics = selPictures().length;
+    if (pics) toast(pics > 1 ? 'These pictures are locked. Unlock them to turn them.' : 'This picture is locked. Unlock it to turn it.');
+    return pics > 0;
+  }
   if (err) {
     restoreSnap(before);
     refresh();
@@ -14138,11 +14143,22 @@ function drawPictures(R) {
       ctx.save(); ctx.setLineDash(p.locked ? [5, 4] : []); ctx.strokeStyle = sel ? R.pal.select : R.pal.hover; ctx.lineWidth = sel ? 2 : 1.5;
       ctx.beginPath(); ctx.moveTo(TL.x, TL.y); ctx.lineTo(TR.x, TR.y); ctx.lineTo(BR.x, BR.y); ctx.lineTo(BL.x, BL.y); ctx.closePath(); ctx.stroke();
       if (sel && !p.locked && selPictures().length === 1 && app.tool === 'select') {
-        for (const h of [TL, TR, BR, BL]) { ctx.beginPath(); ctx.rect(h.x - 4.5, h.y - 4.5, 9, 9); ctx.fillStyle = R.pal.sheet; ctx.fill(); ctx.lineWidth = 1.6; ctx.stroke(); }
+        const top = turnHandle(TL, TR, BL);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo((TL.x + TR.x) / 2, (TL.y + TR.y) / 2); ctx.lineTo(top.x, top.y); ctx.stroke();
+        ctx.fillStyle = R.pal.sheet;
+        for (const h of [TL, TR, BR, BL]) { ctx.beginPath(); ctx.rect(h.x - 4.5, h.y - 4.5, 9, 9); ctx.fill(); ctx.stroke(); }
+        ctx.beginPath(); ctx.arc(top.x, top.y, 5.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
       }
       ctx.restore();
     }
   }
+}
+/* The round handle that turns a picture: on a stem above the middle of its
+   top edge. Takes and gives screen points. */
+function turnHandle(TL, TR, BL) {
+  const dx = TL.x - BL.x, dy = TL.y - BL.y, L = hyp(dx, dy) || 1;
+  return { x: (TL.x + TR.x) / 2 + dx / L * 26, y: (TL.y + TR.y) / 2 + dy / L * 26 };
 }
 function pickPicture(wx, wy) {
   const list = [...app.sk.pictures.values()];
@@ -14162,8 +14178,10 @@ function pickPictureHandle(sx, sy) {
   const p = app.sk.pictures.get(ids[0]);
   if (!p || p.locked || p.hidden) return null;
   const q = pictureCorners(p), tol = app.touch ? 14 : 7;
-  const keys = ['TL', 'TR', 'BR', 'BL'];
-  for (const k of keys) { const [x, y] = toS(q[k].x, q[k].y); if (Math.abs(x - sx) <= tol && Math.abs(y - sy) <= tol) return { kind: 'p', id: p.id, handle: k }; }
+  const at = {};
+  for (const k of ['TL', 'TR', 'BR', 'BL']) { const [x, y] = toS(q[k].x, q[k].y); at[k] = { x, y }; }
+  at.rot = turnHandle(at.TL, at.TR, at.BL);
+  for (const k of Object.keys(at)) if (Math.abs(at[k].x - sx) <= tol && Math.abs(at[k].y - sy) <= tol) return { kind: 'p', id: p.id, handle: k };
   return null;
 }
 function startPictureDrag(g) {
@@ -14171,7 +14189,8 @@ function startPictureDrag(g) {
   if (!p || p.locked) { g.kind = 'none'; return; }
   if (!app.sel.includes('p' + p.id)) setSel(['p' + p.id]);
   g.kind = 'picdrag'; g.before = snapshot(); g.pic = p.id; g.p0 = Object.assign({}, p);
-  if (g.hit.handle) {
+  if (g.hit.handle === 'rot') { g.a0 = Math.atan2(g.y - p.y, g.x - p.x) / DEG; app.cv.style.cursor = 'grabbing'; }
+  else if (g.hit.handle) {
     const q = pictureCorners(p), opp = { TL: 'BR', TR: 'BL', BR: 'TL', BL: 'TR' }[g.hit.handle];
     g.O = q[opp]; g.C0 = q[g.hit.handle];
   }
@@ -14179,7 +14198,12 @@ function startPictureDrag(g) {
 function pictureDragMove(g, ev) {
   const p = app.sk.pictures.get(g.pic);
   if (!p) return;
-  if (g.O) {
+  if (g.a0 !== undefined) {
+    // Stops at every 15°, unless Ctrl is held: a scan is often a degree or two off.
+    const a = norm360(g.p0.rot + Math.atan2(ev.y - p.y, ev.x - p.x) / DEG - g.a0);
+    p.rot = Math.round((ev.ctrl ? a : snap15(a)) * 10) / 10 % 360;
+    app.hud = fmt(p.rot, 1) + '°';
+  } else if (g.O) {
     const dx = g.C0.x - g.O.x, dy = g.C0.y - g.O.y, L = hyp(dx, dy) || 1;
     const t = Math.max(((ev.x - g.O.x) * dx + (ev.y - g.O.y) * dy) / (L * L), 0.02);
     p.w = g.p0.w * t; p.h = g.p0.h * t;
@@ -14206,20 +14230,24 @@ function pmPictures(out, ids) {
       checkbox('pmPicLock', 'Lock (cannot be picked on the sheet)', p.locked, (v) => set((q) => { q.locked = v; })),
       checkbox('pmPicExp', 'Include in PDF, SVG and PNG exports', p.exp, (v) => set((q) => { q.exp = v; })),
       checkbox('pmPicHide', 'Hidden', p.hidden, (v) => set((q) => { q.hidden = v; }))));
-    const asp = p.w / p.h;
+    const asp = p.w / p.h, turn = (a) => set((q) => { q.rot = norm360(a); });
+    const [rotLab, rotBox] = numField('pmPicR', 'Rotation', p.rot, '°', p.locked, turn);
+    const quarter = miniBtn('i-turn', 'Turn 90°', () => turn(p.rot + 90));
+    quarter.disabled = p.locked;
+    rotBox.append(quarter);
     const rows = [
       ...numField('pmPicX', 'Center X', p.x, 'mm', p.locked, (v) => set((q) => { q.x = v; })),
       ...numField('pmPicY', 'Center Y', p.y, 'mm', p.locked, (v) => set((q) => { q.y = v; })),
       ...numField('pmPicW', 'Width', p.w, 'mm', p.locked, (v) => { if (v > 0) set((q) => { q.w = v; q.h = v / asp; }); else toast('The width must be above zero.', 'err'); }),
       ...numField('pmPicH', 'Height', p.h, 'mm', p.locked, (v) => { if (v > 0) set((q) => { q.h = v; q.w = v * asp; }); else toast('The height must be above zero.', 'err'); }),
-      ...numField('pmPicR', 'Rotation', p.rot, '°', p.locked, (v) => set((q) => { q.rot = ((v % 360) + 360) % 360; })),
+      rotLab, rotBox,
     ];
     app.pmPicture = p.id;
     out.push(sec('Placement', el('div', { class: 'fields' }, ...rows),
       el('div', { class: 'btn-row', style: 'margin-top:8px' },
         el('button', { class: 'btn primary', type: 'button', disabled: p.locked, onclick: () => { app.calibrate = p.id; setTool('calibrate'); } }, 'Calibrate scale…'),
         el('button', { class: 'btn', type: 'button', disabled: p.locked, onclick: () => { const a = assetCache.get(p.asset); if (a) set((q) => { q.h = q.w * a.h / a.w; }); } }, 'Original proportions')),
-      el('p', { class: 'note-line', text: 'Width and height keep the proportions. Drag a corner square on the sheet to resize.' })));
+      el('p', { class: 'note-line', text: p.locked ? 'Unlock the picture to move, resize or turn it.' : 'Width and height keep the proportions. On the sheet, drag a corner square to resize, or the round handle to turn (Ctrl for any angle).' })));
   } else {
     out.push(sec('Pictures', el('ul', { class: 'rel-list' }, pics.map((p) => el('li', { class: 'rel-row' }, svgUse('i-picture'), el('span', { class: 'rn', text: p.name }))))));
   }
@@ -14350,6 +14378,7 @@ SvgCtx.prototype.picture = function (a, c, alpha) {
   const m = [(c.TR.x - c.TL.x), (c.TR.y - c.TL.y), (c.BL.x - c.TL.x), (c.BL.y - c.TL.y), c.TL.x, c.TL.y].map(nf).join(' ');
   this.parts.push('<image href="' + a.url + '" x="0" y="0" width="1" height="1" preserveAspectRatio="none" opacity="' + nf(alpha) + '" transform="matrix(' + m + ')"/>');
   this._pt(c.TL.x, c.TL.y); this._pt(c.TR.x, c.TR.y); this._pt(c.BL.x, c.BL.y);
+  this._pt(c.TR.x + c.BL.x - c.TL.x, c.TR.y + c.BL.y - c.TL.y); // sticks out once the picture is turned
 };
 function buildSheetSVG() {
   const ctx = new SvgCtx();
