@@ -501,6 +501,9 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .sb-name { flex: 1; min-width: 0; padding-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .sb-name input { width: 100%; font: inherit; padding: 2px 5px; border: 1px solid var(--select); border-radius: 4px; background: var(--field); outline: none; }
 .sb-count { font: 11.5px var(--font-num); color: var(--ink-soft); min-width: 16px; text-align: right; padding-right: 2px; }
+.sb-pc { flex: none; padding: 3px 4px; border: 1px solid transparent; border-radius: 4px; background: transparent; cursor: text; }
+.sb-pc:hover { border-color: var(--rule); background: var(--field); color: var(--ink); }
+.sb-count input { width: 48px; font: inherit; color: var(--ink); text-align: right; padding: 3px 4px; border: 1px solid var(--select); border-radius: 4px; background: var(--field); outline: none; }
 /* a group shows how many items it holds only while it is selected */
 .sb-row[data-gid] .sb-count { visibility: hidden; }
 .sb-row[data-gid][aria-selected="true"] .sb-count { visibility: visible; }
@@ -563,6 +566,7 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .pm-tools { display: flex; gap: 2px; flex: none; }
 .pm-tools:empty { display: none; }
 .fmt-row { display: flex; align-items: center; gap: 5px; min-height: 26px; margin-top: 5px; }
+.tb-fields .fmt-row { margin-top: 0; }
 .fmt-row .optgrid { flex: 1; min-width: 0; gap: 3px; }
 .fmt-row .opt { height: 26px; padding: 0 3px; }
 .fmt-row > .opt { flex: none; width: 26px; }
@@ -571,6 +575,7 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .fmt-row input[type="range"] + .unit { min-width: 40px; text-align: right; } /* the slider must not move with the digits */
 .fmt-row > .sw { flex: none; width: 20px; height: 20px; }
 .bare { flex: none; width: 82px; }
+.tb-fields .bare { width: 60px; } /* three digits at most: the room goes to the slider */
 .bare .num, .two .num { padding: 3px 5px; font-size: 12.5px; }
 .fields.two { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px 6px; }
 .two .unit { display: none; }
@@ -4609,6 +4614,8 @@ function drawDimMark(ctx, x, y, mark, col, a = 0, f = 1) {
 }
 /* Plain calculations in number fields: "25.4*2", "1in", "12,5". */
 function evalExpr(str) { return K.calc(str); }
+/* "40" and "40 %" alike. */
+const evalPercent = (str) => evalExpr(str.replace(/%\s*$/, ''));
 /* Number fields that may also read dimensions and variables ("D1/2"). */
 function evalWithNames(str) {
   const v = K.calc(str);
@@ -7329,7 +7336,7 @@ function numField(id, label, value, unit, disabled, onSet) {
   let last = inp.value;
   const apply = () => {
     if (inp.value === last) return;
-    const v = len ? entryToMM(inp.value, evalExpr(inp.value)) : evalExpr(inp.value);
+    const v = len ? entryToMM(inp.value, evalExpr(inp.value)) : unit === '%' ? evalPercent(inp.value) : evalExpr(inp.value);
     if (v === null) { inp.classList.add('bad'); return; }
     inp.classList.remove('bad');
     last = inp.value;
@@ -8469,17 +8476,25 @@ function colorBtn(current, title, mode, onPick) {
   b.addEventListener('click', (e) => { e.stopPropagation(); openColorPop(b, current, mode, onPick, title.split(':')[0]); });
   return b;
 }
+/* The opacity for a typed percentage. */
+function typedOpacity(pc) {
+  const v = clamp(Math.round(pc), 5, 100);
+  if (v !== Math.round(pc)) toast('The opacity goes from 5 to 100 %.');
+  return v / 100;
+}
 /* A slider from 5 to 100 % and its value: set(v) changes the drawing while it
-   moves, in one step of undo. */
-function opacitySlider(id, title, values, set) {
-  const pc = Math.round(values[0] * 100), range = el('input', { id, type: 'range', min: '5', max: '100', step: '5', title, 'aria-label': title });
+   moves, in one step of undo. With `exact`, the value is a field to type in,
+   and the slider goes by 1 % so that it can stand on any value typed. */
+function opacitySlider(id, title, values, set, exact) {
+  const pc = Math.round(values[0] * 100), range = el('input', { id, type: 'range', min: '5', max: '100', step: exact ? '1' : '5', title, 'aria-label': title });
   range.value = String(pc);
-  const lab = el('span', { class: 'unit', text: values.every((v) => v === values[0]) ? pc + ' %' : 'several' });
+  const lab = exact ? bare(numField(id + 'V', title, pc, '%', false, (v) => { const b = snapshot(); set(typedOpacity(v)); commit(b); }))
+    : el('span', { class: 'unit', text: values.every((v) => v === values[0]) ? pc + ' %' : 'several' });
   let before = null;
   range.addEventListener('input', () => {
     if (!before) before = snapshot();
     set(+range.value / 100);
-    lab.textContent = range.value + ' %';
+    if (exact) lab.querySelector('input').value = range.value; else lab.textContent = range.value + ' %';
     requestRender();
   });
   range.addEventListener('change', () => {
@@ -11392,8 +11407,8 @@ function miniBtn(icon, title, onclick, cls) {
   return b;
 }
 /* Swaps a label for a text box; Enter or leaving it commits, Esc cancels. */
-function renameInline(span, value, onCommit) {
-  const inp = el('input', { type: 'text', 'aria-label': 'Name', spellcheck: 'false' });
+function renameInline(span, value, onCommit, label = 'Name') {
+  const inp = el('input', { type: 'text', 'aria-label': label, spellcheck: 'false' });
   inp.value = value;
   span.replaceChildren(inp);
   let done = false;
@@ -14022,12 +14037,7 @@ function pmPictures(out, ids) {
     const p = pics[0];
     const set = (fn) => patchPictures([p.id], fn);
     const name = inputField('pmPicName', p.name, { text: true, label: 'Picture name', onCommit: (v) => set((q) => { q.name = (v || 'Picture').slice(0, 80); }) });
-    const op = el('input', { type: 'range', min: '5', max: '100', step: '5', id: 'pmPicOp', 'aria-label': 'Opacity' });
-    op.value = String(Math.round(p.opacity * 100));
-    let opBefore = null;
-    op.addEventListener('pointerdown', () => { opBefore = snapshot(); });
-    op.addEventListener('input', () => { if (!opBefore) opBefore = snapshot(); p.opacity = (+op.value) / 100; requestRender(); });
-    op.addEventListener('change', () => { if (opBefore) { commit(opBefore); opBefore = null; } });
+    const op = fmtRow(...opacitySlider('pmPicOp', 'Opacity', [p.opacity], (v) => { p.opacity = v; }, true));
     out.push(sec('Picture', el('div', { class: 'tb-fields' }, el('label', { for: 'pmPicName', text: 'Name' }), name, el('label', { for: 'pmPicOp', text: 'Opacity' }), op),
       el('div', { style: 'height:6px' }),
       checkbox('pmPicLock', 'Lock (cannot be picked on the sheet)', p.locked, (v) => set((q) => { q.locked = v; })),
@@ -14090,6 +14100,20 @@ const CalibrateTool = {
   busy: () => !!(app.ts && app.ts.pts && app.ts.pts.length),
 };
 Object.assign(TOOLS, { offset: OffsetTool, sheet: SheetTool, calibrate: CalibrateTool });
+/* The opacity of a picture in its row: a click makes it a field. */
+function pictureOpacity(p) {
+  const pc = Math.round(p.opacity * 100) + '%';
+  return el('button', { class: 'sb-count sb-pc', type: 'button', text: pc, title: 'Opacity: click to change it', 'aria-label': 'Opacity of ' + p.name + ': ' + pc, onclick: (e) => {
+    e.stopPropagation();
+    const box = el('span', { class: 'sb-count' });
+    e.currentTarget.replaceWith(box);
+    renameInline(box, pc, (t) => {
+      const v = evalPercent(t);
+      if (v === null) { toast('Type a percentage from 5 to 100.', 'err'); renderSide(); return; }
+      patchPictures([p.id], (q) => { q.opacity = typedOpacity(v); });
+    }, 'Opacity');
+  } });
+}
 function picturesSection() {
   const sk = app.sk;
   const box = el('section', { class: 'sb-sec', 'aria-label': 'Pictures' }, sectionHead('Pictures', miniBtn('i-plus', 'Insert a picture', choosePicture)));
@@ -14098,7 +14122,7 @@ function picturesSection() {
     const row = el('li', { class: 'sb-row' + (p.hidden ? ' off' : ''), 'aria-selected': String(app.sel.includes('p' + p.id)), title: p.name });
     const eye = miniBtn(p.hidden ? 'i-hide' : 'i-eye', p.hidden ? 'Show picture' : 'Hide picture', (e) => { e.stopPropagation(); patchPictures([p.id], (q) => { q.hidden = !q.hidden; }); }, p.hidden ? '' : 'on');
     const lock = miniBtn(p.locked ? 'i-lock' : 'i-unlock', p.locked ? 'Unlock picture' : 'Lock picture', (e) => { e.stopPropagation(); patchPictures([p.id], (q) => { q.locked = !q.locked; }); }, p.locked ? 'on' : '');
-    row.append(eye, lock, el('span', { class: 'sb-name', text: p.name }), el('span', { class: 'sb-count', text: Math.round(p.opacity * 100) + '%' }));
+    row.append(eye, lock, el('span', { class: 'sb-name', text: p.name }), pictureOpacity(p));
     row.addEventListener('click', () => { if (p.hidden) return; if (app.tool !== 'select') setTool('select'); setSel(['p' + p.id]); });
     list.append(row);
   }
