@@ -8519,7 +8519,7 @@ function pmStyle(out, items) {
   if (curves.length) {
     const dash = common(curves, (e) => (e.style && e.style.dash) || (e.construction ? 'construct' : 'solid'));
     const g = el('div', { class: 'optgrid seven', role: 'group', 'aria-label': 'Line style' });
-    for (const k of ['solid', 'dash', 'hidden', 'dot', 'dashdot', 'center', 'phantom']) g.append(optBtn(linePreview(DASHES[k].pat, 1.6, k === 'dot'), dash === k, DASHES[k].name, () => applyStyle(curves, { dash: k })));
+    for (const k of ['solid', 'dash', 'hidden', 'dot', 'dashdot', 'center', 'phantom']) g.append(optBtn(k === 'dot' ? linePreview([0.1, 7.2], 3.4, true) : linePreview(DASHES[k].pat, 1.6), dash === k, DASHES[k].name, () => applyStyle(curves, { dash: k })));
     kids.push(fmtRow(g));
     const w = common(curves, (e) => near(entLook(RR, e).width));
     const gw = el('div', { class: 'optgrid six' });
