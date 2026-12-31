@@ -442,6 +442,8 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
   padding: 8px 14px; border-radius: 7px; background: var(--ink); color: var(--sheet); font-size: 13.5px; box-shadow: 0 8px 22px var(--shadow);
 }
 .toast.err { background: var(--over); color: #fff; }
+.toast .btn { display: block; margin: 9px 0 1px; background: transparent; border-color: currentColor; color: inherit; }
+.toast .btn:hover { background: rgba(255, 255, 255, 0.18); }
 
 /* ---------- status bar ---------- */
 .statusbar { display: flex; align-items: center; gap: 14px; min-height: 22px; padding-block: 0; font: 12px var(--font-num); color: var(--ink-soft); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
@@ -7549,13 +7551,15 @@ function numField(id, label, value, unit, disabled, onSet) {
 
 /* ---------- toasts & dialogs ---------- */
 let toastTimer = 0;
-function toast(msg, kind) {
+/* act: { label, run }, a button in the message, which then stays long enough to use it. */
+function toast(msg, kind, act) {
   const t = $('toast');
   t.textContent = msg;
+  if (act) t.append(el('button', { class: 'btn', type: 'button', text: act.label, onclick: () => { t.hidden = true; act.run(); } }));
   t.className = 'toast' + (kind === 'err' ? ' err' : '');
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, kind === 'err' ? 5200 : 3600);
+  toastTimer = setTimeout(() => { t.hidden = true; }, act ? 30000 : kind === 'err' ? 5200 : 3600);
 }
 function showDialog(o) {
   $('dlgTitle').textContent = o.title;
@@ -9198,7 +9202,7 @@ async function writeDrawing(doc, as) {
   // The link to the file goes with the images when the browser clears its data,
   // and its save window empties the file picked: that would be their last copy.
   else if (gone.length && link && !await confirmBox('Save without ' + (gone.length > 1 ? gone.length + ' pictures?' : 'the picture “' + gone[0].name + '”?'),
-    'The browser has cleared it here, but “' + link.name + '” should still hold it. Put it back first: select it under Pictures, in the Browser. Saving over that file now would lose it for good.', 'Save without it')) return;
+    'The browser has cleared it here, but “' + link.name + '” should still hold it. Cancel and put it back first, from its Properties. Saving over that file now would lose it for good.', 'Save without it')) return;
   if (!h) {
     const wish = (doc.name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '') || 'Untitled sketch') + '.json';
     try { h = await window.showSaveFilePicker({ id: 'croquis', suggestedName: wish, types: [{ description: 'Croquis drawing', accept: { 'application/json': ['.json'] } }] }); }
@@ -14400,7 +14404,21 @@ async function ensureAssets(sk) {
   for (const p of lost) lostAssets.add(p.asset);
   if (app.sk !== sk) return;
   picturesChanged();
-  toast((lost.length > 1 ? lost.length + ' pictures are missing' : 'The picture “' + lost[0].name + '” is missing') + ': the browser has cleared its data. Select it under Pictures, in the Browser, to put it back.', 'err');
+  tellMissing('');
+}
+/* Names the first missing picture, with a button that gives it back. */
+function tellMissing(done) {
+  const lost = [...app.sk.pictures.values()].filter(isLost), p = lost[0], file = canPickFiles() && app.doc.file;
+  if (!p) { toast(done); return; }
+  toast((done ? done + ' ' : '') + 'The picture “' + p.name + '” is ' + (done ? 'still ' : '') + 'missing: the browser has cleared its data.' + (lost.length > 2 ? ' ' + (lost.length - 1) + ' more are missing too.' : lost.length > 1 ? ' One more is missing too.' : ''), 'err',
+    file ? { label: 'Take it from “' + file.name + '”…', run: () => { showPicture(p); readPictureAgain(p); } }
+      : { label: 'Choose the image…', run: () => { showPicture(p); chooseImageFor(p); } });
+}
+/* Selects a picture and shows its Properties. */
+function showPicture(p) {
+  if (app.tool !== 'select') setTool('select');
+  setSel(['p' + p.id]);
+  openSide(false);
 }
 function picturesChanged() { renderSide(); renderPM(); requestRender(); }
 /* Asks the browser not to clear the drawings and their pictures when space runs low. */
@@ -14419,7 +14437,7 @@ function chooseImageFor(p) {
     if (app.doc.file) markDirty(); // its file has no image yet
     picturesChanged();
     if (Math.abs(a.w / a.h / (p.w / p.h) - 1) > 0.02) toast('This image does not have the proportions of “' + p.name + '”, so it is stretched. If it is the right one, use Original proportions.', 'err');
-    else toast('“' + p.name + '” is back in its place.');
+    else tellMissing('“' + p.name + '” is back in its place.');
   });
   inp.click();
 }
@@ -14434,7 +14452,8 @@ async function readPictureAgain(p) {
   const lost = await picturesFromFile(h, [...app.sk.pictures.values()].filter(isLost));
   saveDraft();
   picturesChanged();
-  toast(lost.includes(p) ? '“' + h.name + '” does not hold this picture. Choose the image instead.' : '“' + p.name + '” is back in its place.', lost.includes(p) ? 'err' : '');
+  if (lost.includes(p)) toast('“' + h.name + '” does not hold this picture.', 'err', { label: 'Choose the image…', run: () => chooseImageFor(p) });
+  else tellMissing('“' + p.name + '” is back in its place.');
 }
 function missingPicture(p) {
   const file = canPickFiles() && app.doc.file;
@@ -14711,7 +14730,7 @@ function picturesSection() {
     const lock = miniBtn(p.locked ? 'i-lock' : 'i-unlock', p.locked ? 'Unlock picture' : 'Lock picture', (e) => { e.stopPropagation(); patchPictures([p.id], (q) => { q.locked = !q.locked; }); }, p.locked ? 'on' : '');
     row.append(eye, lock, el('span', { class: 'sb-name', text: p.name }), pictureOpacity(p));
     row.addEventListener('click', () => { if (p.hidden) return; if (app.tool !== 'select') setTool('select'); setSel(['p' + p.id]); });
-    if (isLost(p)) { row.classList.add('lost'); row.title = p.name + ': missing. Select it to put it back.'; }
+    if (isLost(p)) { row.classList.add('lost'); row.title = p.name + ': missing. Click to put it back.'; row.addEventListener('click', () => showPicture(p)); }
     list.append(row);
   }
   box.append(list, el('p', { class: 'sb-empty', style: 'margin-top:6px', text: 'Pictures sit under the sketch for tracing: right-click one to bring it forward. Locked pictures can still be selected here.' }));
