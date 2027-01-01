@@ -312,13 +312,13 @@ input[type="range"] { width: 100%; accent-color: var(--select); }
 .pm { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
 .pm-head { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid var(--rule); min-height: 38px; }
 /* one side panel, two views: Properties and Browser */
-.ptabs { display: flex; align-items: flex-end; gap: 2px; padding: 6px 10px 0; background: var(--chrome); border-bottom: 2px solid var(--select); flex: none; }
+.ptabs { display: flex; align-items: flex-end; gap: 2px; padding: 6px 10px 0; background: var(--chrome); border-bottom: 1px solid var(--rule); flex: none; }
 .ptab { position: relative; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; border: 0; border-radius: 10px 10px 0 0; background: transparent; font-weight: 600; font-size: 13.5px; color: var(--ink-soft); }
 .ptab:hover { color: var(--ink); background: var(--hover-bg); }
 /* The open tab is outlined, and its outline curves out into the line below:
    it covers that line, and each foot is a quarter of a ring. */
-.ptab[aria-selected="true"] { z-index: 1; height: 36px; margin-bottom: -2px; border: 2px solid var(--select); border-bottom: 0; background: var(--panel); color: var(--select-ink); }
-.ptab[aria-selected="true"]::before, .ptab[aria-selected="true"]::after { content: ""; position: absolute; bottom: 0; width: 10px; height: 10px; background: radial-gradient(circle at var(--at) 0, transparent 7.6px, var(--select) 8.4px 9.6px, var(--panel) 10.4px); }
+.ptab[aria-selected="true"] { z-index: 1; height: 35px; margin-bottom: -1px; border: 1px solid var(--rule); border-bottom: 0; background: var(--panel); color: var(--select-ink); }
+.ptab[aria-selected="true"]::before, .ptab[aria-selected="true"]::after { content: ""; position: absolute; bottom: 0; width: 10px; height: 10px; background: radial-gradient(circle at var(--at) 0, transparent 8.7px, var(--rule) 9.2px 9.8px, var(--panel) 10.3px); }
 .ptab[aria-selected="true"]::before { --at: 0; right: 100%; }
 .ptab[aria-selected="true"]::after { --at: 100%; left: 100%; }
 .ptabs .pm-close { align-self: center; }
