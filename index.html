@@ -7892,8 +7892,9 @@ const SelectTool = {
       if (!g.hit) { if (!g.add) clearSel(); return; }
       if (g.hit.kind === 'z') return;
       const k = g.hit.kind + g.hit.id;
-      if (!g.add && g.hit.handle && isSelN(g.hit.id)) return;
-      clickSel(k, g.add);
+      if (g.add || !g.hit.handle || !isSelN(g.hit.id)) clickSel(k, g.add);
+      // What was clicked shows its Properties, even over the Browser.
+      if (app.side && app.sel.length) openSide(false);
       if (g.add && app.sel.includes(k)) offerRelations(ev, 3);
       return;
     }
