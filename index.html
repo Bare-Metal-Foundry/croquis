@@ -682,13 +682,13 @@ body.shape-edit .topbar .doc, body.shape-edit #btnSave, body.shape-edit #btnExpo
 .sample .mid { flex: 1; min-width: 0; }
 .sample .mid:not(:first-child) { border: solid var(--rule); border-width: 0 1px; }
 .sample button:hover { background: var(--hover-bg); }
-.sample button[aria-pressed="true"], .sample .mid[aria-expanded="true"] { background: var(--active-bg); }
+.sample button[aria-expanded="true"] { background: var(--active-bg); }
 .sample button:focus-visible { outline-offset: -2px; border-radius: 6px; }
 .sample svg { position: absolute; pointer-events: none; overflow: visible; }
 .sample .run { top: 0; height: 100%; }
 .sample .tip { top: 50%; width: 1px; height: 1px; }
 .sample .tip.ghost { opacity: 0; }
-@media (hover: hover) { .sample button:hover + .tip.ghost { opacity: 0.4; } } /* what a click would put there */
+@media (hover: hover) { .sample button:hover + .tip.ghost { opacity: 0.4; } } /* this end can be marked */
 .two .unit { display: none; }
 .pm-body .field-text { field-sizing: content; max-height: 140px; }
 .pm-body .rich { overflow-y: auto; line-height: 1.3; }
@@ -1852,7 +1852,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   }
   /* Sizes of the symbols in mm of the drawing: line thickness, marker or
      symbol size, height of the text, length of the arrowheads. */
-  const MM_KEYS = ['widthMm', 'sizeMm', 'textMm', 'arrowMm'];
+  const MM_KEYS = ['widthMm', 'sizeMm', 'textMm', 'arrowMm', 'startArrowMm'];
   const posMm = (v) => (v !== null && v !== '' && Number.isFinite(+v) && +v > 0 ? Math.min(+v, 1e6) : 0);
   function sizesMm(o, keys = MM_KEYS) {
     const out = {};
@@ -1931,14 +1931,37 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     if (MARKER_KEYS.includes(s.marker)) o.marker = s.marker;
     if (Number.isFinite(+s.size) && +s.size > 0) o.size = clamp(+s.size, 0.5, 20);
     if (ARROW_KEYS.includes(s.arrow)) o.arrow = s.arrow;
-    if (HEAD_KEYS.includes(s.head)) o.head = s.head;
-    if (s.opacity !== null && s.opacity !== '' && +s.opacity < 1) o.opacity = clamp(+s.opacity, 0.05, 1);
-    Object.assign(o, sizesMm(s, ['widthMm', 'sizeMm', 'arrowMm']));
+    for (const k of ['head', 'startHead']) if (HEAD_KEYS.includes(s[k])) o[k] = s[k];
+    if (s.opacity !== null && s.opacity !== '' && +s.opacity < 1) o.opacity = clamp(+s.opacity, 0, 1);
+    Object.assign(o, sizesMm(s, ['widthMm', 'sizeMm', 'arrowMm', 'startArrowMm']));
     const lab = cleanLabel(s.label);
     if (lab) o.label = lab;
     const fill = cleanColor(s.fill);
     if (fill) { o.fill = fill; if (Number.isFinite(+s.fillOp)) o.fillOp = clamp(+s.fillOp, 0.05, 1); }
     return Object.keys(o).length ? o : null;
+  }
+  /* What a style puts at each end of a line or arc: null, or its shape and its
+     size in mm (undefined: the usual one). head and arrowMm are those of both
+     ends, unless the start has its own (startHead, startArrowMm). */
+  function styleEnds(s) {
+    const a = (s && s.arrow) || '', on = (side) => a === side || a === 'both';
+    return {
+      start: on('start') ? { head: s.startHead || s.head || 'arrow', mm: s.startArrowMm || s.arrowMm } : null,
+      end: on('end') ? { head: s.head || 'arrow', mm: s.arrowMm } : null,
+    };
+  }
+  /* Writes these ends in the style s. A start of the usual size next to an end
+     with a size of its own takes that size. */
+  function putEnds(s, { start, end }) {
+    for (const k of ['arrow', 'head', 'startHead', 'arrowMm', 'startArrowMm']) delete s[k];
+    const main = end || start;
+    if (!main) return s;
+    s.arrow = start && end ? 'both' : end ? 'end' : 'start';
+    if (main.head !== 'arrow') s.head = main.head;
+    if (main.mm) s.arrowMm = main.mm;
+    if (start && start.head !== main.head) s.startHead = start.head;
+    if (start && start.mm && start.mm !== main.mm) s.startArrowMm = start.mm;
+    return s;
   }
   function cleanAnchor(sk, a) {
     if (!a || typeof a !== 'object') return null;
@@ -4172,10 +4195,10 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       inherit(N);
       // Each half keeps the arrowhead of its own end; the label stays on the first.
       if (e.style && (e.style.arrow || e.style.label)) {
-        const a = e.style.arrow;
+        const q = styleEnds(e.style);
         delete N.style.label;
-        if (a === 'start') { delete N.style.arrow; delete N.style.head; } else if (a) N.style.arrow = 'end';
-        if (a === 'end') { delete e.style.arrow; delete e.style.head; } else if (a) e.style.arrow = 'start';
+        putEnds(N.style, { start: null, end: q.end });
+        putEnds(e.style, { start: q.start, end: null });
       }
       const eb = sk.get(B);
       if (eb.style) { sk.get(N.p2).style = eb.style; delete eb.style; }
@@ -4307,7 +4330,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       if (made.length > n0) {
         const ne = sk.get(made[made.length - 1]);
         if (e.style) ne.style = Object.assign({}, e.style);
-        if (e.type === 'arc' && e.style && e.style.arrow && e.style.arrow !== 'both') ne.style.arrow = e.style.arrow === 'start' ? 'end' : 'start';
+        if (e.type === 'arc' && e.style && e.style.arrow) { const q = styleEnds(e.style); putEnds(ne.style, { start: q.end, end: q.start }); }
         // Formats of ends and centers; a mirrored arc runs the other way.
         for (const r of ['p1', 'p2', 'c']) {
           const p = e[r] && sk.get(e[r]), q = ne[e.type === 'arc' && r !== 'c' ? (r === 'p1' ? 'p2' : 'p1') : r];
@@ -4857,7 +4880,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     evaluateEquations, propagate, retarget, linkSource, setDimExpr, addVar, setVar, renameVar, renameDim, deleteVar,
     linkDims, unlinkDims, usersOf, nameError, freeName, dimValueError, EXPR_FUNCS,
     // notes and styles
-    NOTE_TYPES, NOTE_DEFAULTS, NOTE_PREFIX, NOTE_ANCHORS, BOX_PTS, BOX_ROLES, BOX_NAMES, BOX_SIDES, SIDE_ROLES, boxIds, sideIds, heldTexts, putBox, syncTexts, moveText, resizeText, DASH_KEYS, MARKER_KEYS, cleanStyle, cleanColor, MM_KEYS, REAL_KEYS, sizesMm, cleanReal,
+    NOTE_TYPES, NOTE_DEFAULTS, NOTE_PREFIX, NOTE_ANCHORS, BOX_PTS, BOX_ROLES, BOX_NAMES, BOX_SIDES, SIDE_ROLES, boxIds, sideIds, heldTexts, putBox, syncTexts, moveText, resizeText, DASH_KEYS, MARKER_KEYS, cleanStyle, styleEnds, putEnds, cleanColor, MM_KEYS, REAL_KEYS, sizesMm, cleanReal,
   };
 });
 
@@ -5223,7 +5246,7 @@ function entLook(R, e) {
   const st = e.style || {};
   const width = st.widthMm ? toPx(st.widthMm) : st.width || lineDef(R);
   const key = st.dash || (e.construction ? 'construct' : 'solid');
-  return { color: lookColor(R, e, e), width, dash: dashPattern(key, width), cap: key === 'dot' ? 'round' : 'butt', alpha: st.opacity || 1 };
+  return { color: lookColor(R, e, e), width, dash: dashPattern(key, width), cap: key === 'dot' ? 'round' : 'butt', alpha: st.opacity === undefined ? 1 : st.opacity };
 }
 function drawMarker(ctx, x, y, r, kind, col, hollow, w) {
   ctx.save();
@@ -5587,8 +5610,8 @@ function mirrorRole(id) {
   if (app.ts.axis === id) return 2;
   return app.ts.ents && app.ts.ents.includes(id) ? 1 : 0;
 }
-/* What a line or arc has at its ends (style.arrow: start, end or both), in the
-   shape style.head: an arrowhead, one of the ends of UML (open arrow, hollow
+/* What a line or arc has at its ends (style.arrow: start, end or both), each in
+   its shape (K.styleEnds): an arrowhead, one of the ends of UML (open arrow, hollow
    triangle, diamonds), a point (dot) or a cross. Null when nothing.
    - pts: what is solid, as polygons; dots: [x, y, radius]; bars: the strokes
      of crosses; lines: the other outlines, { p: [x, y…], closed }.
@@ -5602,9 +5625,9 @@ const HEAD_NAMES = { arrow: 'Arrow', open: 'Open arrow', triangle: 'Hollow trian
 const HEAD_SHAPE = {
   arrow: [1, 0.34, 3], open: [1.1, 0.42, 4], triangle: [1.3, 0.48, 5], diamond: [1.7, 0.3, 6], soliddiamond: [1.7, 0.3, 5], dot: [0.7, 0.5, 2.4], cross: [0.7, 0.5, 4],
 };
-const headOf = (e) => (e.style && e.style.head) || 'arrow';
-/* Length of an arrowhead, a triangle or a diamond, diameter of a point or width of a cross. */
-const headSize = (e) => (e.style.arrowMm ? toPx(e.style.arrowMm) : symPx('arrow') * HEAD_SHAPE[headOf(e)][0]);
+/* Length of an arrowhead, a triangle or a diamond, diameter of a point or width
+   of a cross, for one end as K.styleEnds gives it. */
+const headSize = (q) => (q.mm ? toPx(q.mm) : symPx('arrow') * HEAD_SHAPE[q.head][0]);
 /* Adds to `out` the end of that kind at T, in the direction (ux, uy), on a line
    w thick. Returns how far from T the line stops. */
 function putHead(out, kind, T, ux, uy, len, w, faint) {
@@ -5638,17 +5661,17 @@ function fillHeads(ctx, heads) {
 function arrowHeads(R, e, w) {
   const st = e.style;
   if (!st || !st.arrow || (e.type !== 'line' && e.type !== 'arc')) return null;
-  const sk = app.sk, start = st.arrow !== 'end', end = st.arrow !== 'start', kind = headOf(e);
+  const sk = app.sk, { start, end } = K.styleEnds(st);
   const a = sk.P(e.p1), b = sk.P(e.p2), A = R.toS(a.x, a.y), B = R.toS(b.x, b.y), g = e.type === 'arc' ? sk.arcGeom(e) : null, L = curveLen(R, e);
   if (!(L > 1e-6)) return null;
-  const len = Math.min(Math.max(headSize(e), w * HEAD_SHAPE[kind][2]), L * (start && end ? 0.45 : 0.9));
+  const size = (q) => Math.min(Math.max(headSize(q), w * HEAD_SHAPE[q.head][2]), L * (start && end ? 0.45 : 0.9));
   const C = g && R.toS(g.c.x, g.c.y), r = g && g.r * R.s;
   // The point at a length t along, from the start.
   const at = (t) => { if (!g) return [A[0] + (B[0] - A[0]) * t / L, A[1] + (B[1] - A[1]) * t / L]; const q = g.a1 + t / r; return [C[0] + r * Math.cos(q), C[1] - r * Math.sin(q)]; };
   const out = noHeads();
-  const put = (T, F) => { const d = hyp(T[0] - F[0], T[1] - F[1]) || 1; return putHead(out, kind, T, (T[0] - F[0]) / d, (T[1] - F[1]) / d, len, w, !!st.opacity); };
-  if (start) out.cut[0] = put(at(0), at(len));
-  if (end) out.cut[1] = put(at(L), at(L - len));
+  const put = (q, T, F, len) => { const d = hyp(T[0] - F[0], T[1] - F[1]) || 1; return putHead(out, q.head, T, (T[0] - F[0]) / d, (T[1] - F[1]) / d, len, w, st.opacity < 1); };
+  if (start) { const len = size(start); out.cut[0] = put(start, at(0), at(len), len); }
+  if (end) { const len = size(end); out.cut[1] = put(end, at(L), at(L - len), len); }
   return out;
 }
 /* ---------- corners ----------
@@ -5975,7 +5998,7 @@ function planEntities(R) {
       w = hair(R, w);
     }
     return { e, key: [col, w, alpha, lk.cap, lk.dash, zOf(e)].join('|'), col, w, alpha, dash: lk.dash, cap: lk.cap, heads: math ? null : arrowHeads(R, e, lk.width) };
-  });
+  }).filter((k) => k.alpha > 0); // at 0 %, a line shows only under the pointer and when selected
   const corners = cornersOf(R, looks), of = new Map(looks.map((k) => [k.e, k]));
   // Translucent curves of the same look are painted in one stroke, or their
   // corners would come out darker, where they cover each other.
@@ -9184,7 +9207,7 @@ function applyStyle(items, patch) {
       if (k === 'dash' && e.type === 'point') continue;
       if ((k === 'marker' || k === 'size' || k === 'sizeMm') && e.type !== 'point') continue;
       if ((k === 'fill' || k === 'fillOp' || k === 'opacity') && e.type === 'point') continue;
-      if ((k === 'arrow' || k === 'arrowMm' || k === 'head') && e.type !== 'line' && e.type !== 'arc') continue;
+      if (['arrow', 'head', 'startHead', 'arrowMm', 'startArrowMm'].includes(k) && e.type !== 'line' && e.type !== 'arc') continue;
       if (patch[k] === null || patch[k] === undefined) delete st[k]; else st[k] = patch[k];
     }
     if (Object.keys(st).length) e.style = st; else delete e.style;
@@ -9217,10 +9240,11 @@ function colorBtn(current, title, mode, onPick) {
   b.addEventListener('click', (e) => { e.stopPropagation(); openColorPop(b, current, mode, onPick, title.split(':')[0]); });
   return b;
 }
-/* The opacity for a typed percentage. */
-function typedOpacity(pc) {
-  const v = clamp(Math.round(pc), 5, 100);
-  if (v !== Math.round(pc)) toast('The opacity goes from 5 to 100 %.');
+/* The opacity for a typed percentage. That of a line goes down to 0, where only
+   the fill of its shape is left. */
+function typedOpacity(pc, least = 5) {
+  const v = clamp(Math.round(pc), least, 100);
+  if (v !== Math.round(pc)) toast('The opacity goes from ' + least + ' to 100 %.');
   return v / 100;
 }
 /* A slider from 5 to 100 % and a field for its value: set(v) changes the
@@ -9256,8 +9280,8 @@ function unitIn(field, long) {
   return f;
 }
 /* The opacities of several items, as a percentage to type. */
-function opacityField(id, title, values, set) {
-  const f = unitIn(numField(id, title, Math.round(values[0] * 100), '%', false, (v) => set(typedOpacity(v))));
+function opacityField(id, title, values, set, least) {
+  const f = unitIn(numField(id, title, Math.round(values[0] * 100), '%', false, (v) => set(typedOpacity(v, least))));
   if (!values.every((v) => v === values[0])) { const inp = f.querySelector('input'); inp.value = ''; inp.placeholder = 'several'; }
   return f;
 }
@@ -9286,40 +9310,44 @@ function valignPreview(kind) {
 }
 /* ---------- the sample line ----------
    The selected curves, as one line that shows their format and changes it: a
-   click on an end marks it or not, a click in the middle opens the menu with
-   the style, the thickness and the shape of the ends. */
+   click in the middle opens a menu with the style and the thickness, a click
+   on an end a menu with what this end can have. */
 const allSame = (list, get) => { const v = list.map(get); return v.every((x) => x === v[0]) ? v[0] : undefined; };
 const SAMPLE_PAD = 14; // from the line to the edges of the sample, in px
-let lineMenu = null; // opens the menu, from the panel as it is now
-const sampleOpened = (on) => { const b = document.querySelector('.sample .mid'); if (b) b.setAttribute('aria-expanded', String(on)); };
+let lineMenu = null; // opens the menu of a part (line, start or end), from the panel as it is now
+let linePart = ''; // the part whose menu was opened last
+const sampleOpened = (part) => { for (const b of document.querySelectorAll('.sample button')) b.setAttribute('aria-expanded', String(b.dataset.part === part)); };
 const lineMenuOpen = () => !$('pop').hidden && $('pop').classList.contains('line-pop');
 /* The panel is made again after each change: so is the menu, if it is open. */
 function keepLineMenu() {
   if (!lineMenuOpen()) return;
   if (!lineMenu) { hidePop(); return; }
   const on = $('pop').contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
-  lineMenu();
+  lineMenu(linePart);
   const same = on && [...$('pop').querySelectorAll('[aria-label]')].find((n) => n.getAttribute('aria-label') === on);
   if (same) same.focus({ preventScroll: true });
 }
-const headedOf = (curves) => curves.filter((e) => e.type !== 'circle' && e.style && e.style.arrow);
-const marked = (e, side) => { const a = e.style && e.style.arrow; return a === side || a === 'both'; };
-/* Marks that end (start or end) of the curves, or stops marking it. */
-function markEnds(curves, side, on) {
-  const before = snapshot(), other = side === 'start' ? 'end' : 'start';
+/* What the curve e has at that end (start or end), or null. */
+const endAt = (e, side) => K.styleEnds(e.style)[side];
+/* Changes that end of the curves: set(end, other) gives what it becomes, from
+   what the two ends have. */
+function setEnd(curves, side, set) {
+  const before = snapshot(), far = side === 'start' ? 'end' : 'start';
   for (const e of curves) {
-    const st = Object.assign({}, e.style), rest = marked(e, other);
-    if (on || rest) st.arrow = on && rest ? 'both' : on ? side : other;
-    else for (const k of ['arrow', 'arrowMm', 'head']) delete st[k];
+    const ends = K.styleEnds(e.style), other = ends[far];
+    ends[side] = set(ends[side], other);
+    // The size of the end is also that of a start without its own, which must not change.
+    if (side === 'end' && ends.end && ends.end.mm && other && !other.mm) other.mm = toMm(headSize(other));
+    const st = K.putEnds(Object.assign({}, e.style), ends);
     if (Object.keys(st).length) e.style = st; else delete e.style;
   }
   commit(before);
 }
 /* One end of the sample: dir is 1 on the right, -1 on the left. Returns its
    drawing, and how far from the tip the line stops. */
-function sampleTip(look, style, dir, w, cls) {
-  const kind = headOf({ style }), out = noHeads();
-  const len = Math.min(Math.max(headSize({ style }), w * HEAD_SHAPE[kind][2]), 24);
+function sampleTip(look, end, dir, w, cls) {
+  const kind = end.head, out = noHeads();
+  const len = Math.min(Math.max(headSize(end), w * HEAD_SHAPE[kind][2]), 24);
   const cut = putHead(out, kind, [0, 0], dir, 0, len, w, look.alpha < 1);
   const path = (p, closed) => p.reduce((d, v, i) => d + (i % 2 ? ' ' : i ? 'L' : 'M') + v.toFixed(2), '') + (closed ? 'z' : '');
   const s = svgEl('svg', { class: 'tip ' + cls, 'aria-hidden': 'true', style: (dir > 0 ? 'right:' + (SAMPLE_PAD - 1) : 'left:' + SAMPLE_PAD) + 'px' });
@@ -9335,23 +9363,23 @@ function lineSample(curves, R) {
   const sk = app.sk, looks = curves.map((e) => entLook(R, e)), look = Object.assign({}, looks[0]);
   const dash = allSame(curves, dashOf), same = dash !== undefined && allSame(looks, (k) => near2(k.width)) !== undefined;
   if (allSame(curves, (e) => (e.style && e.style.color) || null) === undefined) look.color = PAL['ink-soft'];
-  if (allSame(looks, (k) => k.alpha) === undefined) look.alpha = 1;
+  look.alpha = allSame(looks, (k) => k.alpha) === undefined ? 1 : Math.max(look.alpha, 0.15); // never lost in the sample
   const w = clamp(look.width, 0.6, 14), ends = curves.filter((e) => e.type !== 'circle');
   // A line of the color of the background would not show.
   const dark = isDark(PAL.sheet), lost = Math.abs(luminance(look.color) - luminance(PAL.sheet)) < 0.05;
   const box = el('div', { class: 'sample ' + (dark !== lost ? 'pal-dark' : 'pal-light'), role: 'group', 'aria-label': 'Line', style: 'background:' + (lost ? (dark ? '#dde2e7' : '#37424d') : PAL.sheet) });
   const what = same ? DASHES[dash].name + ', ' + sizeText(toMm(look.width)) : 'several styles';
-  const mid = el('button', { class: 'mid', type: 'button', title: 'Line: ' + what + '. Click to change the style, the thickness or the shape of the ends', 'aria-label': 'Line: ' + what, 'aria-haspopup': 'dialog', 'aria-expanded': 'false', text: same ? '' : 'Several styles' });
+  const mid = el('button', { class: 'mid', type: 'button', 'data-part': 'line', title: 'Line: ' + what + '. Click to change the style or the thickness', 'aria-label': 'Line: ' + what, 'aria-haspopup': 'dialog', 'aria-expanded': 'false', text: same ? '' : 'Several styles' });
   const cuts = [0, 0];
   if (ends.length) {
     // The sample reads as the drawing does: curves that all go to the left start on the right.
     const back = ends.every((e) => { const a = sk.P(e.p1), b = sk.P(e.p2); return a.x - b.x > 0.02 * hyp(b.x - a.x, b.y - a.y); });
-    const src = Object.assign({}, (headedOf(ends)[0] || {}).style);
     const zone = (i) => {
-      const side = (i === 1) !== back ? 'end' : 'start', n = ends.filter((e) => marked(e, side)).length, all = n === ends.length, name = 'Mark the ' + side;
-      const tip = sampleTip(look, src, i ? 1 : -1, w, n ? '' : 'ghost');
-      if (n) cuts[i] = tip.cut;
-      return [el('button', { type: 'button', title: all ? name + ': click to remove the mark' : n ? name + ': only some are' : name, 'aria-label': name, 'aria-pressed': all ? 'true' : n ? 'mixed' : 'false', onclick: () => markEnds(ends, side, !all) }), tip.s];
+      const side = (i === 1) !== back ? 'end' : 'start', first = ends.map((e) => endAt(e, side)).find(Boolean), now = endOf(ends, side);
+      const tip = sampleTip(look, first || { head: 'arrow' }, i ? 1 : -1, w, first ? '' : 'ghost');
+      if (first) cuts[i] = tip.cut;
+      const name = (side === 'end' ? 'End' : 'Start') + ' of the line: ' + (now ? END_NAMES[now] : 'several shapes');
+      return [el('button', { type: 'button', 'data-part': side, title: name + '. Click to change it', 'aria-label': name, 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }), tip.s];
     };
     box.append(...zone(0), mid, ...zone(1));
     if (back) look.back = true;
@@ -9361,10 +9389,18 @@ function lineSample(curves, R) {
     run.append(svgEl('line', { x1: look.back ? '100%' : 0, x2: look.back ? 0 : '100%', y1: '50%', y2: '50%', stroke: look.color, 'stroke-width': w, 'stroke-linecap': look.cap, 'stroke-dasharray': look.dash.join(' ') || 'none', opacity: look.alpha }));
     box.append(run);
   }
-  lineMenu = () => openLineMenu(box, curves, R, dash);
-  mid.addEventListener('click', (e) => { if (lineMenuOpen()) hidePop(); else { e.stopPropagation(); lineMenu(); } });
-  // A click on an end while the menu is open must not close it.
-  box.addEventListener('click', (e) => { if (lineMenuOpen()) e.stopPropagation(); });
+  lineMenu = (part) => {
+    if (part !== 'line' && !ends.length) { hidePop(); return; }
+    linePart = part;
+    if (part === 'line') openLineMenu(box, curves, R, dash); else openEndMenu(box, ends, part, (part === 'start') !== !!look.back);
+    sampleOpened(part);
+  };
+  // Before the click reaches the document, which closes the menu: it must not close the one just opened.
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (lineMenuOpen() && linePart === b.dataset.part) hidePop(); else { e.stopPropagation(); lineMenu(b.dataset.part); }
+  });
   return box;
 }
 const dashOf = (e) => (e.style && e.style.dash) || (e.construction ? 'construct' : 'solid'), near2 = (v) => Math.round(v * 100) / 100;
@@ -9376,17 +9412,25 @@ function widthPresets(list, now) {
 function openLineMenu(box, curves, R, dash) {
   const styles = el('div', { class: 'optgrid seven', role: 'group', 'aria-label': 'Line style' }, ['solid', 'dash', 'hidden', 'dot', 'dashdot', 'center', 'phantom'].map((k) =>
     optBtn(k === 'dot' ? linePreview([0.1, 7.2], 3.4, true) : linePreview(DASHES[k].pat, 1.6), dash === k, DASHES[k].name, () => applyStyle(curves, { dash: k }))));
-  const rows = [styles, widthPresets(curves, allSame(curves, (e) => near2(entLook(R, e).width)))], headed = headedOf(curves);
+  showLineMenu(box, 'Line', [styles, widthPresets(curves, allSame(curves, (e) => near2(entLook(R, e).width)))]);
+}
+const END_NAMES = Object.assign({ none: 'Plain' }, HEAD_NAMES);
+/* What the curves have at that end: none or a shape, undefined if they differ. */
+const endOf = (curves, side) => allSame(curves, (e) => (endAt(e, side) || { head: 'none' }).head);
+/* left: this end is on the left of the sample, and so in the tiles. */
+function openEndMenu(box, ends, side, left) {
+  const now = endOf(ends, side), headed = ends.filter((e) => endAt(e, side)), at = left ? 'start' : 'end';
+  const rows = [el('div', { class: 'optgrid', role: 'group', 'aria-label': 'Shape of this end' }, Object.entries(END_NAMES).map(([k, lab]) => optBtn(k === 'none' ? arrowPreview('none') : arrowPreview(at, k), now === k, lab, () => setEnd(ends, side, (q) => (k === 'none' ? null : { head: k, mm: q ? q.mm : undefined })))))];
   if (headed.length) {
-    const hd = allSame(headed, headOf);
-    rows.push(el('div', { class: 'optgrid seven', role: 'group', 'aria-label': 'Shape of the line ends' }, Object.entries(HEAD_NAMES).map(([k, lab]) => optBtn(arrowPreview('end', k), hd === k, lab, () => applyStyle(headed, { head: k === 'arrow' ? null : k })))));
-    const name = { arrow: 'Arrow length', open: 'Arrow length', triangle: 'Triangle length', diamond: 'Diamond length', soliddiamond: 'Diamond length', dot: 'Point diameter', cross: 'Cross width' }[hd] || 'Size of the line ends';
-    rows.push(fmtRow(el('span', { class: 'lab', text: name }), bare(sizeField('pmRealArrowE', name, headed, (e) => e.style.arrowMm || toMm(headSize(e)), (v) => applyStyle(headed, { arrowMm: v })))));
+    const name = { arrow: 'Arrow length', open: 'Arrow length', triangle: 'Triangle length', diamond: 'Diamond length', soliddiamond: 'Diamond length', dot: 'Point diameter', cross: 'Cross width' }[endOf(headed, side)] || 'Size';
+    rows.push(fmtRow(el('span', { class: 'lab', text: name }), bare(sizeField('pmRealArrowE', name, headed, (e) => endAt(e, side).mm || toMm(headSize(endAt(e, side))), (v) => setEnd(headed, side, (q) => ({ head: q.head, mm: v }))))));
   }
+  showLineMenu(box, side === 'end' ? 'End of the line' : 'Start of the line', rows);
+}
+function showLineMenu(box, title, rows) {
   // A choice makes the menu again: its button is then out of the page, and would count as a click outside.
-  openPop(box, [el('div', { class: 'line-menu', style: 'display:contents', onclick: (e) => e.stopPropagation() }, el('h4', { text: 'Line' }), ...rows)], 'Line');
+  openPop(box, [el('div', { style: 'display:contents', onclick: (e) => e.stopPropagation() }, el('h4', { text: title }), ...rows)], title);
   $('pop').classList.add('line-pop');
-  sampleOpened(true);
 }
 function pmStyle(out, items) {
   if (!items.length) return;
@@ -9396,7 +9440,7 @@ function pmStyle(out, items) {
   if (curves.length) {
     const row = fmtRow(colorBtn(color, 'Color: ' + (color === undefined ? 'several' : colorName(color)), 'auto', setColor),
       unitIn(sizeField('pmRealW', 'Thickness', curves, (e) => (e.style && e.style.widthMm) || toMm(entLook(RR, e).width), (v) => applyStyle(curves, { widthMm: v, width: null })), true),
-      opacityField('pmOpacity', 'Opacity of the line', curves.map((e) => (e.style && e.style.opacity) || 1), (v) => applyStyle(curves, { opacity: v < 1 ? v : null })));
+      opacityField('pmOpacity', 'Opacity of the line', curves.map((e) => entLook(RR, e).alpha), (v) => applyStyle(curves, { opacity: v < 1 ? v : null }), 0));
     kids.push(lineSample(curves, RR), row);
     pmFill(kids, row, curves.filter((e) => !shapeOf(keyE(e.id))));
   } else kids.push(swatchPicker(color, setColor, 'auto'));
@@ -9416,7 +9460,7 @@ function pmStyle(out, items) {
     for (const [v, lab] of POINT_SIZES) gs.append(optBtn(document.createTextNode(lab), sz === v, 'Size ' + lab, () => applyStyle(pts, { size: v, sizeMm: null })));
     kids.push(fmtRow(gs, bare(sizeField('pmRealP', 'Diameter', pts, (e) => (e.style && e.style.sizeMm) || toMm(2 * pointR(e)), (v) => applyStyle(pts, { sizeMm: v, size: null })))));
   }
-  const reset = !items.some((e) => e.style) ? null : el('button', { class: 'reset', type: 'button', text: 'Reset', title: 'Back to the usual format', onclick: () => applyStyle(fillTargets(items), { color: null, dash: null, width: null, widthMm: null, marker: null, size: null, sizeMm: null, opacity: null, fill: null, fillOp: null, arrow: null, arrowMm: null, head: null }) });
+  const reset = !items.some((e) => e.style) ? null : el('button', { class: 'reset', type: 'button', text: 'Reset', title: 'Back to the usual format', onclick: () => applyStyle(fillTargets(items), { color: null, dash: null, width: null, widthMm: null, marker: null, size: null, sizeMm: null, opacity: null, fill: null, fillOp: null, arrow: null, head: null, startHead: null, arrowMm: null, startArrowMm: null }) });
   if (app.colorMode === 'status') kids.push(el('p', { class: 'note-line', text: 'Status colors are on under Display, so lines show their definition status instead of these colors.' }));
   const box = sec(curves.length ? 'Format' : 'Point format', ...kids);
   if (reset) box.firstElementChild.append(reset);
@@ -12417,7 +12461,7 @@ function openPop(anchor, children, label, menu) {
   const pop = $('pop');
   pop.classList.toggle('menu', !!menu);
   pop.classList.remove('line-pop');
-  sampleOpened(false);
+  sampleOpened('');
   pop.replaceChildren(...children);
   pop.setAttribute('aria-label', label || '');
   pop.hidden = false;
@@ -12430,7 +12474,7 @@ function openPop(anchor, children, label, menu) {
   const first = pop.querySelector('button, input');
   if (first) first.focus({ preventScroll: true });
 }
-function hidePop() { const p = $('pop'); if (p && !p.hidden) { p.hidden = true; sampleOpened(false); } }
+function hidePop() { const p = $('pop'); if (p && !p.hidden) { p.hidden = true; sampleOpened(''); } }
 function openColorPop(anchor, current, mode, onPick, title) {
   openPop(anchor, [el('h4', { text: title }), swatchPicker(current, (v) => { hidePop(); onPick(v); }, mode)], title);
 }
@@ -15412,6 +15456,7 @@ function applyTheme(t, save) {
   if (save) lsSet(LS_THEME, t);
   readPalette();
   if (!window.CROQUIS_HEADLESS) renderShapes();
+  if (document.querySelector('.sample')) renderPM(); // the sample line has the colors of the drawing
   requestRender();
 }
 
