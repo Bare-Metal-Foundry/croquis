@@ -214,7 +214,7 @@ body.viewer .lcol, body.viewer .rcol { display: none !important; }
 .viewbar .vb-note { font-size: 12.5px; color: var(--ink-soft); padding: 1px 8px; border: 1px solid var(--rule); border-radius: 999px; white-space: nowrap; }
 .viewbar .grow { flex: 1; }
 body.viewer .ribbon, body.viewer .doctabs, body.viewer .pm, body.viewer .actions, body.viewer .doc,
-body.viewer #btnSnap, body.viewer #btnUnits { display: none !important; }
+body.viewer #btnSnap, body.viewer #btnPoints, body.viewer #btnUnits { display: none !important; }
 body.viewer .main { grid-template-columns: minmax(0, 1fr); }
 body.viewer .statusbar { min-height: 26px; }
 body.viewer .stage canvas { cursor: grab; }
@@ -1069,7 +1069,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         <button class="fbtn funits" id="btnUnits" type="button" title="Units of this drawing: click to switch between millimetres and inches">mm</button>
       <button class="fbtn" id="btnGrid" type="button" aria-pressed="true" title="Show or hide the grid" aria-label="Grid"><svg class="i sm"><use href="#i-gridlines"/></svg></button>
       <button class="fbtn" id="btnSnap" type="button" aria-pressed="false" title="Snap to grid (G)" aria-label="Snap to grid" aria-haspopup="menu"><svg class="i sm"><use href="#i-grid"/></svg></button>
-      <button class="fbtn" id="btnPoints" type="button" aria-pressed="true" title="Show or hide the points at line ends, corners and centers. They help to place relations and are never printed." aria-label="Points at line ends"><svg class="i sm"><use href="#i-points"/></svg></button>
+      <button class="fbtn" id="btnPoints" type="button" aria-pressed="false" aria-label="Mathematical view"><svg class="i sm"><use href="#i-points"/></svg></button>
       <button class="fbtn" id="btnFit" type="button" title="Zoom to fit (F)" aria-label="Zoom to fit"><svg class="i sm"><use href="#i-fit"/></svg></button>
         <button class="zoom" id="gridLbl" type="button" aria-label="Grid step" aria-haspopup="menu"></button>
         <span class="zoom" id="zoomLbl" title="Zoom: screen pixels per millimetre"></span>
@@ -4915,11 +4915,12 @@ const app = {
   showRel: true, showDims: true, snapGrid: false,
   gridSize: { mm: 0, in: 0 }, gridStep: 1, gridShown: 1, // chosen step per unit (0: follows the zoom), then in mm the one to snap to and the one drawn
   colorMode: 'style', showNames: false, side: true,
+  mathView: false, // the mathematical view: geometry, relations and dimensions alone
   noteBoxes: [], pmFields: [],
   undo: [], redo: [],
   doc: { id: null, name: '', dirty: false, where: null, example: false },
   glyphs: [], dimBoxes: new Map(),
-  gesture: null, pan: null, rpan: null, pinch: null, space: false, placing: null,
+  gesture: null, pan: null, rpan: null, pinch: null, space: false, tap: 0, placing: null,
   inf: null, hud: null, modify: null, noInfer: false, touch: false,
 };
 
@@ -4949,15 +4950,16 @@ function paletteOn(bg) {
   return pal;
 }
 const backOf = (sk) => (sk && sk.background) || null;
+const screenBack = () => (app.mathView ? null : backOf(app.sk));
 let palBack = null; // the background PAL was made for
 function readPalette() {
-  palBack = backOf(app.sk);
+  palBack = screenBack();
   PAL = paletteOn(palBack);
   DARK = isDark(PAL.sheet);
   UI_DARK = isDark(getComputedStyle(document.documentElement).getPropertyValue('--sheet').trim());
 }
 /* After anything that can bring another background: a tab, an undo, a choice. */
-function syncPalette() { if (palBack !== backOf(app.sk)) readPalette(); }
+function syncPalette() { if (palBack !== screenBack()) readPalette(); }
 /* Exports are in black on white, or on the background of the drawing. Those
    made for a page that has its own (plain: TikZ) leave it out. */
 function printPalette(plain) {
@@ -5021,7 +5023,7 @@ function lookColor(R, e, src) {
   const status = app.an ? app.an.entStatus.get(e.id) : 'under';
   if (R.exp) return custom ? colorOf(custom, R.dark) : (e.construction || (src && src.construction) ? R.pal.construct : R.pal.ink);
   if (status === 'over') return R.pal.over;
-  if (custom && app.colorMode !== 'status') return colorOf(custom, DARK) || R.pal.ink;
+  if (custom && app.colorMode !== 'status' && !app.mathView) return colorOf(custom, DARK) || R.pal.ink;
   return status === 'full' ? R.pal.ink : R.pal.under;
 }
 /* ---------- real sizes ----------
@@ -5133,7 +5135,21 @@ function layoutRC(V, W, H) {
   R.record = false;
   return R;
 }
+/* ---------- mathematical view ----------
+   The drawing as the solver sees it, to find what is held and what is not: on
+   screen, every curve is a thin line and every point a dot, in the color of
+   its definition status. Formats, fills, labels, pictures, the sheet and the
+   annotations are left out, and so they cannot be picked; construction lines
+   stay dashed, and texts stay as plain words, since relations can hold them.
+   Lines and points keep their size on screen at any zoom. Exports never
+   follow this view: ask mathOn(R) in code that they share. */
+const mathOn = (R) => app.mathView && !R.exp;
+const mathPx = () => 1 / (app.V.s * realK()); // a pixel of the screen, in symbol px
 function entLook(R, e) {
+  if (mathOn(R)) {
+    const k = mathPx();
+    return { color: lookColor(R, e, e), width: SYMBOL.line * k, dash: e.construction ? DASHES.construct.pat.map((v) => v * k) : [], cap: 'butt', alpha: 1 };
+  }
   const st = e.style || {};
   const width = st.widthMm ? toPx(st.widthMm) : st.width || lineDef(R);
   const key = st.dash || (e.construction ? 'construct' : 'solid');
@@ -5175,8 +5191,8 @@ function keyAlive(k) {
   const sk = app.sk, id = +k.slice(1);
   if (k[0] === 'e') return sk.ents.has(id) && sk.entVisible(id);
   if (k[0] === 'c') { const c = sk.cons.get(id); return !!c && sk.conVisible(c) && (!c.dim || app.showDims); }
-  if (k[0] === 'n') { const n = sk.notes.get(id); return !!n && noteVisible(n) && !noteLocked(n); }
-  if (k[0] === 'p') { const p = sk.pictures.get(id); return !!p && !p.hidden; }
+  if (k[0] === 'n') { const n = sk.notes.get(id); return !!n && noteShown(n) && !noteLocked(n); }
+  if (k[0] === 'p') { const p = sk.pictures.get(id); return !!p && !p.hidden && !app.mathView; }
   return false;
 }
 function pruneSel() {
@@ -5191,7 +5207,7 @@ function clearSel() { if (app.sel.length || app.selGroups.length) { app.sel = []
 function selectAll() {
   const keys = [];
   for (const e of app.sk.ents.values()) if (!e.origin && !(e.type === 'point' && e.owner) && app.sk.entVisible(e.id)) keys.push(keyE(e.id));
-  for (const n of app.sk.notes.values()) if (noteVisible(n) && !noteLocked(n)) keys.push(keyN(n.id));
+  for (const n of app.sk.notes.values()) if (noteShown(n) && !noteLocked(n)) keys.push(keyN(n.id));
   setSel(keys);
 }
 
@@ -5311,7 +5327,7 @@ const fitZoom = (b) => clamp(Math.min((app.W - 120) / Math.max(b.x1 - b.x0, 1), 
    passes settle it. */
 function zoomFit() {
   sizeCanvas();
-  const geo = unionBox(app.sk.bbox(), extraWorldBox());
+  const geo = unionBox(app.sk.bbox(), app.mathView ? null : extraWorldBox());
   let box = geo, s = geo ? fitZoom(geo) : 6;
   for (let pass = 0; pass < 2; pass++) {
     const nb = notesWorldBox(s);
@@ -5367,7 +5383,7 @@ function drawScene(R) {
   ctx.fillRect(0, 0, R.W, R.H);
   drawStack(R, { back() {
     if (!R.exp) drawGrid(R);
-    drawSheet(R);
+    if (!mathOn(R)) drawSheet(R);
     if (!R.exp && app.showOrigin) drawOrigin(R);
   } });
   if (!R.exp && relShown()) drawGlyphs(R);
@@ -5388,7 +5404,7 @@ function drawStack(R, { pictures = true, dims = true, notes = true, back = null 
   if (notes) for (const n of sk.notes.values()) if (n.z && noteVisible(n)) shape(n);
   if (R.record) app.noteBoxes = [];
   for (const z of [...levels].sort((a, b) => a - b)) {
-    if (pictures) drawPictures(R, z);
+    if (pictures && !mathOn(R)) drawPictures(R, z);
     if (z < first) continue;
     if (z === first && back) back();
     atRealSize(R, (Q) => {
@@ -5842,9 +5858,9 @@ function labelColor(R, e, label) {
   return 0.3 * r + 0.59 * g + 0.11 * b < 0.6 ? '#ffffff' : '#14181c';
 }
 /* What drawEntities needs for every level: the fills, the lines in the order
-   they are painted, the labels, and the places where a point has its own format. */
+   they are painted, and the labels. */
 function planEntities(R) {
-  const sk = app.sk, curves = [];
+  const sk = app.sk, curves = [], math = mathOn(R);
   for (const e of sk.ents.values()) if (e.type !== 'point' && sk.entVisible(e.id)) curves.push(e);
   curves.sort((a, b) => zOf(a) - zOf(b) || (b.construction ? 1 : 0) - (a.construction ? 1 : 0));
   const looks = curves.map((e) => {
@@ -5859,7 +5875,7 @@ function planEntities(R) {
       else if (mr === 2 || app.hot.has(e.id)) { col = R.pal.hover; w = Math.max(w + 0.8 / z, 2.4 / z); alpha = lit; }
       w = hair(R, w);
     }
-    return { e, key: [col, w, alpha, lk.cap, lk.dash, zOf(e)].join('|'), col, w, alpha, dash: lk.dash, cap: lk.cap, heads: arrowHeads(R, e, lk.width) };
+    return { e, key: [col, w, alpha, lk.cap, lk.dash, zOf(e)].join('|'), col, w, alpha, dash: lk.dash, cap: lk.cap, heads: math ? null : arrowHeads(R, e, lk.width) };
   });
   const corners = cornersOf(R, looks), of = new Map(looks.map((k) => [k.e, k]));
   // Translucent curves of the same look are painted in one stroke, or their
@@ -5878,17 +5894,11 @@ function planEntities(R) {
     for (const it of run.items) rank.set(it.k, one);
   }
   for (const p of corners.patches) { const a = rank.get(p.a), b = rank.get(p.b); (a.n < b.n ? a : b).patches.push(p); }
-  // Where a point has its own format, the plain dots of the other ends that
-  // meet there are left out, so they do not cover it.
-  const at = (e) => { const p = sk.P(e.id), [x, y] = R.toS(p.x, p.y); return Math.round(x * 4) + ',' + Math.round(y * 4); };
-  const marked = new Set();
-  for (const e of sk.ents.values()) if (e.type === 'point' && e.style && !(R.exp && e.construction) && sk.entVisible(e.id)) marked.add(at(e));
-  for (const e of curves) if (e.style && e.style.arrow && e.type !== 'circle') for (const r of ['p1', 'p2']) if (e.style.arrow !== (r === 'p1' ? 'end' : 'start')) marked.add(at(sk.get(e[r])));
-  return { fills: fillGroups(sk), strokes, labels: labelLayouts(R.s), marked, at };
+  return { fills: math ? [] : fillGroups(sk), strokes, labels: math ? [] : labelLayouts(R.s) };
 }
 /* Draws the entities of level z. */
-function drawEntities(R, { fills, strokes, labels, marked, at }, z) {
-  const sk = app.sk, ctx = R.ctx;
+function drawEntities(R, { fills, strokes, labels }, z) {
+  const sk = app.sk, ctx = R.ctx, math = mathOn(R);
   drawFills(R, fills, z);
   const join = ctx.lineJoin, limit = ctx.miterLimit;
   for (const { k, runs, patches } of strokes) {
@@ -5920,21 +5930,21 @@ function drawEntities(R, { fills, strokes, labels, marked, at }, z) {
     if (e.type !== 'point' || e.origin || sk.textOf(e.id) || zOf(e) !== z || !sk.entVisible(e.id)) continue;
     if (R.exp && ((e.owner && !e.style) || e.construction)) continue;
     // Plain ends and centers are handles to place relations, not part of the
-    // drawing: they are never exported and can be hidden. They still show
+    // drawing: they are never exported, and only show in the mathematical view,
     // under the pointer and when selected. Those with their own format stay.
     const handle = e.owner && !e.style, q = R.z || 1;
-    if (handle && !isSelE(e.id) && !app.hot.has(e.id) && (!app.showPoints || app.readonly || (marked.size && marked.has(at(e))))) continue;
+    if (handle && !math && !isSelE(e.id) && !app.hot.has(e.id)) continue;
     const owner = e.owner ? sk.get(e.owner) : null;
-    const st = e.style || {};
+    const st = (!math && e.style) || {};
     let col = lookColor(R, e, owner && st.color ? { style: st } : owner || e);
-    let r = pointR(e);
-    if (handle) { const lk = entLook(R, owner); r = Math.max(r, lk.alpha < 1 ? 0 : 0.7 * lk.width, 0.9 / q); } // never lost under a thick line
+    let r = math ? (e.owner ? 2.4 : 3.2) * mathPx() : pointR(e);
+    if (handle && !math) { const lk = entLook(R, owner); r = Math.max(r, lk.alpha < 1 ? 0 : 0.7 * lk.width, 0.9 / q); } // never lost under a thick line
     if (!R.exp) {
       if (isSelE(e.id)) { col = R.pal.select; r = Math.max(r + 1.5 / q, 3.4 / q); }
       else if (app.hot.has(e.id)) { col = R.pal.hover; r = Math.max(r + 1.3 / q, 3.2 / q); }
     }
     const p = sk.P(e.id), [x, y] = R.toS(p.x, p.y);
-    drawMarker(ctx, x, y, r, st.marker || 'dot', col, e.construction, pointW(e));
+    drawMarker(ctx, x, y, r, st.marker || 'dot', col, e.construction, math ? 1.4 * mathPx() : pointW(e));
   }
 }
 
@@ -6108,7 +6118,8 @@ function dimColor(R, c) {
 function drawDims(R) { for (const c of app.sk.cons.values()) if (c.dim && app.sk.conVisible(c)) drawDim(R, c, false); }
 function drawDim(R, c, preview) {
   if (preview && !R.z && realOn()) { atRealSize(R, (Q) => drawDim(Q, c, true)); return; }
-  dimLook = dimSizes(c);
+  dimLook = dimSizes(mathOn(R) ? {} : c);
+  if (mathOn(R)) dimLook.line = mathPx(); // as thin as the geometry, at any zoom
   const ctx = R.ctx, col = preview ? R.pal.hover : dimColor(R, c);
   let box = null;
   dimMarkNow = preview ? null : dimMark(c);
@@ -6496,7 +6507,7 @@ function pick(sx, sy, o = {}) {
       const tx = sk.textOf(e.id);
       if (tx && (notes || o.noText || noteLocked(tx))) continue;
       const p = sk.P(e.id), [px, py] = toS(p.x, p.y);
-      const d = hyp(px - sx, py - sy) - (e.owner ? 0 : 0.5) + (tx ? TEXT_YIELD : 0) - (realOn() && (e.style || !e.owner) ? fat(2 * pointR(e) * app.V.s * realK()) : 0);
+      const d = hyp(px - sx, py - sy) - (e.owner ? 0 : 0.5) + (tx ? TEXT_YIELD : 0) - (realOn() && !app.mathView && (e.style || !e.owner) ? fat(2 * pointR(e) * app.V.s * realK()) : 0);
       if (d < bd) { bd = d; best = { kind: 'e', id: e.id }; }
     }
     if (best) return seen(best);
@@ -7882,6 +7893,7 @@ function setTool(name) {
   hidePop();
   if (name !== 'select' && app.side) openSide(false);
   if (name === 'centerline' || (app.opts.construction && DRAW_TOOLS.includes(name))) revealConstruction();
+  if (app.mathView && !mathTool(name)) { setMathView(false); toast('Back to the graphical view: the mathematical one does not show ' + (name === 'sheet' ? 'the sheet.' : 'annotations.')); }
   if (name === 'dim' && !app.showDims) { setShowDims(true); toast('Dimensions are shown again so you can see the new one.'); }
   app.tool = name;
   app.inf = null; app.hud = null; app.hover = null;
@@ -8125,6 +8137,7 @@ function pasteClip(text, at, by) {
   for (const n of F.notes.values()) for (const k of K.NOTE_ANCHORS[n.type] || []) add(F.anchorPos(n[k]));
   for (const p of F.pictures.values()) add(p);
   if (!Number.isFinite(x0)) return false;
+  if (app.mathView && (F.pictures.size || [...F.notes.values()].some((n) => n.type !== 'text')) && ![...F.ents.values()].some((e) => !e.origin)) setMathView(false); // or nothing would show
   const c = at || { x: app.V.cx, y: app.V.cy };
   let dx = c.x - (x0 + x1) / 2, dy = c.y - (y0 + y1) / 2;
   if (by) { dx = by.x; dy = by.y; }
@@ -8670,6 +8683,13 @@ function paperRows(id, board) {
   rows.push(el('label', { text: 'Orientation' }), segmented(id + 'Orient', [['landscape', 'Landscape'], ['portrait', 'Portrait']], sh.orient, (v) => { if (v !== sh.orient) patchSheet((s) => { s.orient = v; fitSheet(s); }, true); }));
   return rows;
 }
+/* The page and its background. */
+function pmPaper(out, shape) {
+  const back = app.sk.background, known = PAPERS.find((p) => p.key === back), said = !back ? 'Automatic' : known ? known.name : back.toUpperCase();
+  if (!shape) out.push(sec('Sheet', el('div', { class: 'tb-fields' },
+    ...paperRows('pmPaper', true),
+    el('label', { text: 'Background' }), fmtRow(colorBtn(back, 'Background: ' + said, 'paper', setBackground), el('span', { class: 'said', text: said })))));
+}
 function pmSketch(out) {
   const an = app.an, bad = conflicts().length, size = overallSize();
   const name = { under: 'Under Defined', full: 'Fully Defined', over: 'Over Defined' }[an.status];
@@ -8683,13 +8703,10 @@ function pmSketch(out) {
   const shape = shapeTab();
   if (shape) pmShape(out, shape);
   if (app.doc.example) out.push(helpSec('Example sketch', el('p', { class: 'hint', text: 'This motor plate is an example. Drag the blue slot, double-click a dimension to change it (the two fillets are linked), hide the holes from the Browser, or start your own with New.' })));
-  const back = app.sk.background, known = PAPERS.find((p) => p.key === back), said = !back ? 'Automatic' : known ? known.name : back.toUpperCase();
-  if (!shape) out.push(sec('Sheet', el('div', { class: 'tb-fields' },
-    ...paperRows('pmPaper', true),
-    el('label', { text: 'Background' }), fmtRow(colorBtn(back, 'Background: ' + said, 'paper', setBackground), el('span', { class: 'said', text: said })))));
+  if (!app.mathView) pmPaper(out, shape);
   out.push(sec('Display',
     checkbox('pmShowNames', 'Show dimension names', app.showNames, (v) => { app.showNames = v; savePrefs(); requestRender(); }),
-    checkbox('pmStatus', 'Status colors (ignore line colors)', app.colorMode === 'status', (v) => { app.colorMode = v ? 'status' : 'style'; savePrefs(); requestRender(); }),
+    app.mathView ? null : checkbox('pmStatus', 'Status colors (ignore line colors)', app.colorMode === 'status', (v) => { app.colorMode = v ? 'status' : 'style'; savePrefs(); requestRender(); }),
     checkbox('pmOrigin', 'Show the origin and its axes', app.showOrigin, (v) => { app.showOrigin = v; savePrefs(); requestRender(); }),
     checkbox('pmHelp', 'Show tutorial texts', app.showHelp, setShowHelp),
     checkbox('pmScaleFirst', 'First dimension scales the whole sketch', app.opts.scaleFirst, (v) => { app.opts.scaleFirst = v; savePrefs(); })));
@@ -8701,7 +8718,7 @@ function pmSketch(out) {
     tip('Dimension.', 'Press ', kbd('D'), ', pick entities, click to place, type the value. Type ', kbd('=D1/2'), ' to drive it by an equation.'),
     tip('Link.', 'Select two dimensions and use Link Values: changing one changes both.'),
     tip('Format.', 'Select lines or points to set their color, line style and thickness.'),
-    tip('Points.', 'The button by the grid ones shows or hides the points at line ends, corners and centers. They help to place relations and are never printed.'),
+    tip('See what holds.', kbd('Space'), ', or the button by the grid ones, switches to the mathematical view: bare lines and points, blue while they can move, black once fully defined, red in conflict. Exports never change.'),
     tip('Organize.', kbd('Ctrl+G'), ' groups the selection. ', kbd('H'), ' hides the selected groups and shows them again; ', kbd('Shift+H'), ' shows everything.'),
     tip('Grid.', kbd('G'), ' snaps to the grid. ', kbd('N'), ' and ', kbd('Shift+N'), ' change its step; hold the snap button for the list.'),
     tip('Annotate.', 'Text adds a note. Hold the button next to it for forces, torques, supports, springs and more. They all stay attached to the geometry.'),
@@ -8816,8 +8833,9 @@ function pmSelection(out) {
   out.push(sec('Add a relation', relTiles(K.availableRelations(sk, ents))));
   const curves = ents.map((id) => sk.get(id)).filter((e) => e && !e.origin && !e.owner);
   const styled = formatTargets(ents), own = styled.filter((e) => e.type !== 'point');
-  pmStyle(out, styled);
-  if (own.length) pmLabelOf(out, own);
+  // The mathematical view shows no format, so there is none to choose.
+  if (!app.mathView) pmStyle(out, styled);
+  if (own.length && !app.mathView) pmLabelOf(out, own);
   if (ents.length === 1 && !sk.ents.sides.has(ents[0])) pmParams(out, sk.get(ents[0]));
   pmOrganize(out, curves.map((e) => keyE(e.id)).concat(dims.map(keyC)));
   const e0 = sk.get(ents[0]);
@@ -9403,7 +9421,7 @@ function showCtx(ev) {
       items && ctxRow('i-turn', 'Turn 90°', 'R', turnSelection),
       app.sel.length && ctxRow('i-hide', 'Hide', 'H', hideToggle),
     ], [
-      items && stackGrid(),
+      items && !app.mathView && stackGrid(),
     ], [
       items && ctxRow('i-copy', 'Copy', 'Ctrl+C', () => { const t = copySelection(false); if (t && navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {}); }),
       items && ctxRow('i-duplicate', 'Duplicate', 'Ctrl+D', duplicateSelection),
@@ -10201,7 +10219,7 @@ function savePrefs() {
   if (app.readonly) return;
   lsSet(LS_PREFS, JSON.stringify({
     opts: app.opts, showRel: app.showRel, showDims: app.showDims, snapGrid: app.snapGrid, gridSize: app.gridSize,
-    colorMode: app.colorMode, showNames: app.showNames, side: app.sidePref, showGrid: app.showGrid, showPoints: app.showPoints, showHelp: app.showHelp, showOrigin: app.showOrigin,
+    colorMode: app.colorMode, showNames: app.showNames, side: app.sidePref, showGrid: app.showGrid, showHelp: app.showHelp, showOrigin: app.showOrigin,
   }));
 }
 function loadPrefs() {
@@ -10217,7 +10235,6 @@ function loadPrefs() {
     if (p.colorMode === 'status' || p.colorMode === 'style') app.colorMode = p.colorMode;
     if (typeof p.showNames === 'boolean') app.showNames = p.showNames;
     if (typeof p.showGrid === 'boolean') app.showGrid = p.showGrid;
-    if (typeof p.showPoints === 'boolean') app.showPoints = p.showPoints;
     if (typeof p.showOrigin === 'boolean') app.showOrigin = p.showOrigin;
     if (typeof p.showHelp === 'boolean') app.showHelp = p.showHelp;
     if (typeof p.side === 'boolean') app.sidePref = p.side;
@@ -10265,6 +10282,7 @@ function wireCanvas() {
   cv.addEventListener('pointerdown', (e) => {
     cv.focus({ preventScroll: true });
     hideCtx(); hideMenus();
+    app.tap = 0;
     app.touch = e.pointerType === 'touch';
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
@@ -10336,13 +10354,18 @@ function wireCanvas() {
   }, true);
   cv.addEventListener('wheel', (e) => {
     e.preventDefault();
+    app.tap = 0;
     const ev = evFrom(e);
     const k = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0016));
     zoomAt(ev.sx, ev.sy, k);
   }, { passive: false });
   cv.addEventListener('pointerleave', () => { app.mouse.inside = false; if (!app.gesture) { app.hover = null; } requestRender(); });
 }
+/* Space held pans with a drag; a tap of it, with nothing else pressed in
+   between, switches between the graphical and the mathematical view. */
+const TAP = 400; // ms
 function onKeyDown(e) {
+  if (e.key !== ' ') app.tap = 0;
   const t = e.target, tag = (t && t.tagName) || '';
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable);
   const mod = e.ctrlKey || e.metaKey;
@@ -10354,7 +10377,7 @@ function onKeyDown(e) {
     if (k === 'r' && !mod && !e.shiftKey && !e.altKey) { e.preventDefault(); turnPlacing(); return; }
     // Keys that only change the view or the snapping leave the copy floating;
     // anything else (another paste or duplicate included) puts it down first.
-    const viewKey = ['control', 'meta', 'shift', 'alt', ' '].includes(k) || (!mod && !e.altKey && (k === 'g' || k === 'n' || k === 'f' || (e.shiftKey && (k === 'r' || k === 'd'))));
+    const viewKey = ['control', 'meta', 'shift', 'alt', ' '].includes(k) || (!mod && !e.altKey && (k === 'g' || k === 'n' || k === 'f' || (k === 'v' && !e.shiftKey) || (e.shiftKey && (k === 'r' || k === 'd'))));
     if (!viewKey) placeNow();
   }
   if (e.key === 'Control' || e.key === 'Meta') { if (!app.noInfer) { app.noInfer = true; requestRender(); } }
@@ -10373,7 +10396,7 @@ function onKeyDown(e) {
   }
   if (e.key === 'Escape') { e.preventDefault(); escapeKey(); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelection(); return; }
-  if (e.key === ' ') { app.space = true; e.preventDefault(); return; }
+  if (e.key === ' ') { if (!e.repeat) app.tap = app.gesture || app.pan ? 0 : performance.now(); app.space = true; e.preventDefault(); return; }
   if (e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 'h') { e.preventDefault(); if (e.shiftKey) showAllHidden(); else hideToggle(); return; }
@@ -10388,12 +10411,18 @@ function onKeyDown(e) {
   const map = { l: 'line', r: 'rect', c: 'circle', a: 'arc', p: 'point', d: 'dim', t: 'trim', e: 'fillet', m: 'mirror', o: 'offset' };
   if (map[k]) { setTool(map[k]); return; }
   if (k === 'f') { zoomFit(); return; }
+  if (k === 'v' && !e.shiftKey) { setMathView(!app.mathView); return; }
   if (k === 'g') { setSnap(!app.snapGrid); return; }
   if (k === 'x' || k === 'q') { toggleConstruction(); }
 }
 function onKeyUp(e) {
   if (e.key === 'Control' || e.key === 'Meta') { app.noInfer = false; requestRender(); }
-  if (e.key === ' ') app.space = false;
+  if (e.key === ' ' && app.space) {
+    app.space = false;
+    e.preventDefault(); // or the button that has the focus is pressed
+    if (app.tap && performance.now() - app.tap < TAP) setMathView(!app.mathView);
+    app.tap = 0;
+  }
 }
 function wireUI() {
   for (const b of document.querySelectorAll('[data-tool]')) b.addEventListener('click', () => {
@@ -10468,7 +10497,7 @@ function wireUI() {
   $('pmClose').addEventListener('click', () => openPanelOnNarrow(false, true));
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', () => { app.noInfer = false; app.space = false; });
+  window.addEventListener('blur', () => { app.noInfer = false; app.space = false; app.tap = 0; });
   window.addEventListener('resize', requestRender);
   if (window.ResizeObserver) new ResizeObserver(() => requestRender()).observe($('stage'));
   const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -10549,6 +10578,8 @@ function noteVisible(n) {
   const l = noteLayerOf(n);
   return !l || !l.hidden;
 }
+/* What is on screen: the mathematical view keeps only the texts. */
+const noteShown = (n) => noteVisible(n) && !(app.mathView && n.type !== 'text');
 function noteLocked(n) { const l = noteLayerOf(n); return !!(l && l.locked); }
 function noteHasText(n) { return !!n && n.type !== 'support'; }
 function noteColor(R, n) {
@@ -10881,7 +10912,7 @@ function drawTextPts(R) {
     const r = textRect(n), col = sel ? R.pal.select : R.pal.hover;
     ctx.save();
     ctx.lineWidth = 1; ctx.strokeStyle = col;
-    if (!n.frame) { ctx.setLineDash([3, 3]); ctx.strokeRect(r.x, r.y, r.w, r.h); ctx.setLineDash([]); }
+    if (!n.frame || app.mathView) { ctx.setLineDash([3, 3]); ctx.strokeRect(r.x, r.y, r.w, r.h); ctx.setLineDash([]); }
     for (const id of sides) {
       const on = isSelE(id);
       if (!on && !app.hot.has(id)) continue;
@@ -11218,12 +11249,15 @@ function drawDL(R, dl, col, tint) {
   }
   ctx.restore();
 }
+/* A text without its look: only its words, in the box that relations hold. */
+const bareText = (n) => Object.assign({}, n, { runs: null, bold: false, italic: false, underline: false, font: null, frame: false, leader: false });
 function drawNotes(R, z) {
+  const math = mathOn(R);
   for (const n of app.sk.notes.values()) {
-    if (zOf(n) !== z || !noteVisible(n)) continue;
-    const dl = noteDL(R, n);
+    if (zOf(n) !== z || !(math ? noteShown(n) : noteVisible(n))) continue;
+    const dl = noteDL(R, math ? bareText(n) : n);
     if (!dl) continue;
-    let col = noteColor(R, n), tint = false;
+    let col = math ? lookColor(R, app.sk.get(n.box && n.box.mid) || n) : noteColor(R, n), tint = false;
     if (!R.exp) {
       if (isSelN(n.id)) { col = R.pal.select; tint = true; } else if (app.hover && app.hover.kind === 'n' && app.hover.id === n.id) { col = R.pal.hover; tint = true; }
     }
@@ -11280,7 +11314,7 @@ function notesWorldBox(s) {
   const R = layoutRC({ cx: 0, cy: 0, s }, 1000, 1000);
   let b = null;
   for (const n of app.sk.notes.values()) {
-    if (!noteVisible(n)) continue;
+    if (!noteShown(n)) continue;
     const dl = noteDL(R, n);
     const bb = dl && dlBBox(dl);
     if (!bb) continue;
@@ -12157,7 +12191,7 @@ function pmNotes(out, ids) {
   for (const v of WIDTHS) gw.append(optBtn(linePreview([], v, false), sameW && widths[0] === v, sizeText(toMm(v)), () => patchNotes(notes, { w: v, widthMm: null })));
   const labelled = notes.filter((n) => n.type !== 'text' && n.type !== 'support' && (n.text || n.type === 'frame')), arrows = notes.filter((n) => ['force', 'moment', 'load', 'frame'].includes(n.type) || (n.type === 'text' && n.leader));
   const real = (id, label, list, key, px) => (list.length ? sizeField(id, label, list, (n) => n[key] || toMm(noteSizes(n)[px]), (v) => patchNotes(list, { [key]: v })) : []);
-  out.push(sec('Layer and format',
+  if (!app.mathView) out.push(sec('Layer and format',
     el('div', { class: 'fields' }, el('label', { for: 'pmNoteLayer', text: 'Layer' }), layerSelect('pmNoteLayer', sameLayer ? layers[0] : '', (v) => patchNotes(notes, { layer: v }))),
     el('div', { style: 'height:6px' }),
     swatchPicker(sameColor ? colors[0] : undefined, (v) => patchNotes(notes, { color: v }), 'layer'),
@@ -12654,7 +12688,7 @@ function layersSection() {
       e.stopPropagation();
       openMenuPop(more, [
         ['Rename', () => renameInline(name, l.name, (v) => patchLayer(l.id, { name: v.slice(0, 80) }))],
-        ['Select its notes', () => { if (app.tool !== 'select') setTool('select'); setSel([...app.sk.notes.values()].filter((n) => n.layer === l.id).map((n) => keyN(n.id))); }],
+        ['Select its notes', () => { if (app.tool !== 'select') setTool('select'); if (app.mathView && [...app.sk.notes.values()].some((n) => n.layer === l.id && n.type !== 'text')) setMathView(false); setSel([...app.sk.notes.values()].filter((n) => n.layer === l.id).map((n) => keyN(n.id))); }],
         ['Move selected notes here', () => moveSelectedNotes(l.id)],
         '-',
         ['Delete layer', () => deleteLayer(l.id), true],
@@ -13558,7 +13592,7 @@ function copyDragMove(g, ev) {
 function pmCopy(out) {
   const c = soleCopy();
   if (!c) return;
-  const { g, t } = c, on = t.allow.fill ? backEdges(t) : new Set(), rows = [];
+  const { g, t } = c, on = t.allow.fill && !app.mathView ? backEdges(t) : new Set(), rows = [];
   if (on.size) {
     const e = [...app.sk.ents.values()].find((q) => q.group === g.id && on.has(q.tk)), cur = (e && e.style && e.style.fill) || null;
     rows.push(fmtRow(el('span', { class: 'lab', text: 'Background' }), colorBtn(cur, 'Background: the color inside this copy', 'none', (v) => setCopyFill(g, t, v)), cur ? null : el('span', { class: 'lab', text: 'None' })));
@@ -13687,7 +13721,9 @@ async function openShapeEditor(id) {
   captureTab(host);
   persistTab(host);
   const common = new Map(rec ? rec.params.map((p) => [p.kind + p.key, p.shared]) : []);
-  const t = { id: newTabId(), shape: { id: rec ? rec.id : null, host: host.id, common, was, allow: { fill: !!(rec && rec.allow && rec.allow.fill), size: !!(rec && rec.allow && rec.allow.size) } } };
+  // A new shape lets its copies change both; one already saved keeps its choice.
+  const allow = rec ? { fill: !!(rec.allow && rec.allow.fill), size: !!(rec.allow && rec.allow.size) } : { fill: true, size: true };
+  const t = { id: newTabId(), shape: { id: rec ? rec.id : null, host: host.id, common, was, allow } };
   tabs.list.push(t);
   tabs.active = t.id;
   showShapeWindow(true);
@@ -13891,7 +13927,6 @@ const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) { /* ignore
 Object.assign(app.opts, { offsetD: 5, offsetBoth: false, offsetChain: true, offsetBase: false, scaleFirst: true });
 app.readonly = false;
 app.showGrid = true;
-app.showPoints = true;
 app.showOrigin = false;
 app.selLayer = 0;
 app.showHelp = true;
@@ -14492,7 +14527,7 @@ function openShortcuts() {
     ['L', 'Line'], ['Shift+L', 'Centerline'], ['R', 'Rectangle; with a selection, or a copy being placed, turn it 90°'], ['C', 'Circle'], ['A', 'Arc'], ['Shift+A', 'Arrow'], ['P', 'Point'],
     ['D', 'Smart Dimension'], ['E', 'Fillet'], ['T', 'Trim'], ['M', 'Mirror'], ['O', 'Offset'], ['Shift+T', 'Text note'], ['Ctrl+B / Ctrl+I / Ctrl+U', 'In a text: bold, italic, underline, on the selected letters'],
     ['X / Q', 'Toggle construction'], ['H / Shift+H', 'Hide or show the selection / show everything'], ['Ctrl+G', 'Group the selection'],
-    ['G', 'Snap to grid'], ['N / Shift+N', 'Larger / smaller grid step (or hold the snap button)'], ['F', 'Zoom to fit'], ['Ctrl', 'Hold while sketching to skip automatic relations'],
+    ['G', 'Snap to grid'], ['N / Shift+N', 'Larger / smaller grid step (or hold the snap button)'], ['F', 'Zoom to fit'], ['Space / V', 'Mathematical view, and back to the graphical one'], ['Ctrl', 'Hold while sketching to skip automatic relations'],
     ['Ctrl+Z / Ctrl+Y', 'Undo / redo'], ['Ctrl+S', canPickFiles() ? 'Save in a file (Shift for another file)' : 'Save (Shift for a copy)'], ['Ctrl+O', 'Open a drawing'], ['Ctrl+A', 'Select all'],
     ['Ctrl+C / Ctrl+X', 'Copy / cut the selection'], ['Ctrl+V', 'Paste: the copy follows the pointer until you click (Esc cancels), or paste a picture to trace'],
     ['Ctrl+D', 'Duplicate: the copy follows the pointer until you click (Ctrl+D again places it and makes the next one)'],
@@ -14589,7 +14624,24 @@ function wireSnapButton() {
   $('gridLbl').addEventListener('click', (e) => { e.stopPropagation(); if ($('pop').hidden) openGridMenu($('gridLbl')); else hidePop(); });
 }
 function setShowGrid(v) { app.showGrid = !!v; $('btnGrid').setAttribute('aria-pressed', String(app.showGrid)); savePrefs(); renderPM(); requestRender(); }
-function setShowPoints(v) { app.showPoints = !!v; $('btnPoints').setAttribute('aria-pressed', String(app.showPoints)); savePrefs(); requestRender(); }
+/* The tools whose work shows in the mathematical view. */
+const mathTool = (name) => name !== 'sheet' && name !== 'calibrate' && (!isNoteTool(name) || name === 'ntext');
+/* A way of looking, neither saved nor undone: a drawing always opens as it is. */
+function setMathView(v) {
+  v = !!v && !app.readonly;
+  if (v === app.mathView) return;
+  app.mathView = v;
+  if (v && !mathTool(app.tool)) setTool('select');
+  app.hover = null;
+  syncMathButton();
+  selChanged();
+  if (v) toast('Mathematical view: blue can still move, black is fully defined, red is in conflict. Press Space for the graphical view.');
+}
+function syncMathButton() {
+  const b = $('btnPoints');
+  b.setAttribute('aria-pressed', String(app.mathView));
+  b.title = app.mathView ? 'Back to the graphical view, with colors, thicknesses and annotations (Space)' : 'Mathematical view (Space): bare lines and points, in the color of their status: blue can still move, black is fully defined, red is in conflict. Exports do not change.';
+}
 
 /* ---------- real sizes of the drawing ---------- */
 const sizeText = (mm) => fmt(+(mm / unitK()).toPrecision(2), 5) + ' ' + unitName();
@@ -14603,7 +14655,7 @@ function sizeField(id, label, list, get, set) {
 }
 /* Real sizes of dimensions. */
 function pmDimSizes(out, dims) {
-  if (!dims.length) return;
+  if (!dims.length || app.mathView) return;
   const set = (patch) => {
     const before = snapshot();
     for (const d of dims) { const c = app.sk.cons.get(d.id), f = patch && K.sizesMm(Object.assign({}, c.fmt, patch)); if (f) c.fmt = f; else delete c.fmt; }
@@ -14665,8 +14717,8 @@ function applyTheme(t, save) {
 function wireExtras() {
   $('btnGrid').addEventListener('click', () => setShowGrid(!app.showGrid));
   $('btnGrid').setAttribute('aria-pressed', String(app.showGrid));
-  $('btnPoints').addEventListener('click', () => setShowPoints(!app.showPoints));
-  $('btnPoints').setAttribute('aria-pressed', String(app.showPoints));
+  $('btnPoints').addEventListener('click', () => setMathView(!app.mathView));
+  syncMathButton();
   setShowHelp(app.showHelp);
   $('btnFull').addEventListener('click', toggleFullscreen);
   document.addEventListener('fullscreenchange', syncFullscreen);
@@ -15541,6 +15593,7 @@ async function insertPictureFile(file, at) {
   sk.pictures.set(pid, { id: pid, asset: id, name, x: c.x, y: c.y, w, h, rot: 0, opacity: 0.5, locked: false, hidden: false, exp: false });
   commit(before);
   if (app.tool !== 'select') setTool('select');
+  setMathView(false);
   setSel(['p' + pid]);
   keepStorage();
   if (!a.kept) toast('Picture added, but this browser has no room to keep it: save the drawing in a file before you close the page.', 'err');
@@ -15599,6 +15652,7 @@ function turnHandle(TL, TR, BL) {
   return { x: (TL.x + TR.x) / 2 + dx / L * 26, y: (TL.y + TR.y) / 2 + dy / L * 26 };
 }
 function pickPicture(wx, wy) {
+  if (app.mathView) return null;
   const list = [...app.sk.pictures.values()].sort((a, b) => zOf(a) - zOf(b));
   for (let i = list.length - 1; i >= 0; i--) {
     const p = list[i];
@@ -15753,7 +15807,7 @@ function picturesSection() {
     const eye = miniBtn(p.hidden ? 'i-hide' : 'i-eye', p.hidden ? 'Show picture' : 'Hide picture', (e) => { e.stopPropagation(); patchPictures([p.id], (q) => { q.hidden = !q.hidden; }); }, p.hidden ? '' : 'on');
     const lock = miniBtn(p.locked ? 'i-lock' : 'i-unlock', p.locked ? 'Unlock picture' : 'Lock picture', (e) => { e.stopPropagation(); patchPictures([p.id], (q) => { q.locked = !q.locked; }); }, p.locked ? 'on' : '');
     row.append(eye, lock, el('span', { class: 'sb-name', text: p.name }), pictureOpacity(p));
-    row.addEventListener('click', () => { if (p.hidden) return; if (app.tool !== 'select') setTool('select'); setSel(['p' + p.id]); });
+    row.addEventListener('click', () => { if (p.hidden) return; if (app.tool !== 'select') setTool('select'); setMathView(false); setSel(['p' + p.id]); });
     if (isLost(p)) { row.classList.add('lost'); row.title = p.name + ': missing. Click to put it back.'; row.addEventListener('click', () => showPicture(p)); }
     list.append(row);
   }

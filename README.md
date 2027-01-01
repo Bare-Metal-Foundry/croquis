@@ -35,8 +35,9 @@ Croquis can have its own window and icon, and open without a connection. It upda
 
 - **Sketch**: lines, arrows, rectangles, polygons, circles, arcs and slots, with relations added as you draw. Millimetres or inches.
 - **Constrain**: relations, dimensions, equations (`=thickness*2 + 1`), global variables and linked values.
+- **Check**: a tap on `Space` (or `V`) switches to the mathematical view: bare lines and points without formats, fills or annotations, blue while they can still move, black once fully defined, red in conflict. Press it again for the drawing as it looks. Exports never change.
 - **Modify**: fillet, trim, mirror, offset, copy and paste, and quarter turns.
-- **Reuse**: a library of your own shapes. Draw a shape once, choose which texts can be edited on each copy and which are locked, then click it or drag it into any drawing. What you hide while drawing it, such as construction lines, stays hidden in the copies. You can also let each copy have its own background color and size. When you change a shape, each drawing offers to update its copies. The library is kept in the browser.
+- **Reuse**: a library of your own shapes. Draw a shape once, choose which texts can be edited on each copy and which are locked, then click it or drag it into any drawing. What you hide while drawing it, such as construction lines, stays hidden in the copies. Each copy can have its own background color and size, unless you turn that off in the shape. When you change a shape, each drawing offers to update its copies. The library is kept in the browser.
 - **Annotate**: text, forces, torques, distributed loads, supports, springs, dampers, frames and centers of mass. They stay attached to the geometry. Each word of a text can have its own font, size, color, bold, italic, underline and case. `F_1` and `m^2` make subscripts and superscripts, `F_{max}` a longer one; names such as `run_test` stay as they are.
 - **Format**: colors, thicknesses, opacity, fills, line ends (arrow, point or cross), point markers, and labels inside shapes. Sizes are real, so the drawing looks the same at any zoom and in every export.
 - **Organize**: groups, note layers, one-click hiding of relations, dimensions and construction geometry, and several drawings open in tabs. Right-click a shape, a text or a picture to bring it to the front or send it to the back.
@@ -98,8 +99,9 @@ This beam comes from [beam.json](docs/examples/beam.json). See the [other exampl
 | `R` | Rectangle, or turn the selection 90° | `M` | Mirror | `H` / `Shift+H` | Hide selection / show all |
 | `C` | Circle | `O` | Offset | `Shift+R` | Show or hide relations |
 | `A` | Arc | `X` or `Q` | Construction on or off | `Shift+D` | Show or hide dimensions |
-| `P` | Point | `Ctrl+D` | Duplicate | Wheel | Zoom |
-| `Shift+T` | Text note | `Ctrl+G` | Group | Right drag | Pan |
+| `P` | Point | `Ctrl+D` | Duplicate | `Space` or `V` | Mathematical / graphical view |
+| `Shift+T` | Text note | `Ctrl+G` | Group | Wheel | Zoom |
+| | | | | Right drag | Pan |
 
 Hold `Ctrl` while drawing to skip automatic relations. `Esc` cancels. The usual `Ctrl+C`, `X`, `V`, `Z`, `Y` and `S` work too, and `Ctrl+B`, `I` and `U` in a text. The full list is in the app, under **?**.
 
