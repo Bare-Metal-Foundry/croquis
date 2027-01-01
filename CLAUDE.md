@@ -84,6 +84,7 @@ Constrained 2D sketcher (SolidWorks-style relations and dimensions) that runs in
 - CLI: a new field of the description goes in `FIELDS` of `croquis.mjs` too, or it is reported as unknown.
 - Page formats: `Wide` (16:9) and `Custom` (its `w` and `h` in the sheet) are plain (`K.plainSheet`): no frame, no title block. `paperRows` makes the format, size and orientation rows of both the Sketch panel and the Sheet tool. The user did not want the scale, a frame switch or a grid style in the Sketch panel.
 - Background (`sk.background`, `#rrggbb`, absent when it follows the theme): of the whiteboard or of the paper, saved with the drawing and painted in SVG, PNG and PDF. TikZ leaves it out (`plain`), DXF has none.
+  - That of the theme (`--sheet`) is pure white or pure black (the user's request: no off-white nor off-black); the panels keep their greys. On black, what is around the paper is lighter than it, as nothing is darker (`drawSheet`).
   - The colors of the drawing follow it, not the theme of the app: `paletteOn(bg)` reads them from `.pal-light` or `.pal-dark`, `syncPalette` (in `refresh` and `render`) keeps `PAL` and `DARK` right. Drawing code takes `R.pal` and `R.dark`, never `DARK` or a fixed ink. What is shown on the panels, such as the text being edited, takes `UI_DARK`.
   - Without a background, every export must stay identical to what it was.
 - The PDF uses Helvetica, wider than the app's font: a text note is condensed to the width of its box (`fit` in `boxedText`, the `maxWidth` of `fillText`, `Tz` in `PdfCtx`).

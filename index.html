@@ -49,7 +49,7 @@
 :root, .pal-light {
   --chrome: #e7eaed;
   --panel: #f4f6f8;
-  --sheet: #fbfcfd;
+  --sheet: #ffffff;
   --field: #ffffff;
   --ink: #161a1f;
   --ink-soft: #5b6570;
@@ -84,10 +84,10 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --chrome: #111519; --panel: #171c21; --sheet: #0d1114; --field: #0f1317;
+    --chrome: #111519; --panel: #171c21; --sheet: #000000; --field: #0f1317;
     --ink: #e4e9ee; --ink-soft: #95a0ab; --rule: #29313a;
     --hover-bg: rgba(228, 233, 238, 0.07); --active-bg: #0e3940;
-    --grid-minor: rgba(160, 190, 220, 0.045); --grid-major: rgba(160, 190, 220, 0.10); --axis: rgba(160, 190, 220, 0.3);
+    --grid-minor: rgba(160, 190, 220, 0.06); --grid-major: rgba(160, 190, 220, 0.125); --axis: rgba(160, 190, 220, 0.3);
     --under: #7aa7ff; --over: #ff6d60; --driven: #8a95a0; --hover: #ffa94a; --select: #3cd0e4; --select-ink: #8be6f2;
     --rel-bg: #15301e; --rel-line: #3f8b57; --rel-ink: #93e2aa; --infer-bg: #4a3a0a; --infer-ink: #ffd76e;
     --guide: rgba(122, 167, 255, 0.6); --trim: rgba(255, 109, 96, 0.55);
@@ -98,10 +98,10 @@
   }
 }
 :root[data-theme="dark"], .pal-dark {
-  --chrome: #111519; --panel: #171c21; --sheet: #0d1114; --field: #0f1317;
+  --chrome: #111519; --panel: #171c21; --sheet: #000000; --field: #0f1317;
   --ink: #e4e9ee; --ink-soft: #95a0ab; --rule: #29313a;
   --hover-bg: rgba(228, 233, 238, 0.07); --active-bg: #0e3940;
-  --grid-minor: rgba(160, 190, 220, 0.045); --grid-major: rgba(160, 190, 220, 0.10); --axis: rgba(160, 190, 220, 0.3);
+  --grid-minor: rgba(160, 190, 220, 0.06); --grid-major: rgba(160, 190, 220, 0.125); --axis: rgba(160, 190, 220, 0.3);
   --under: #7aa7ff; --over: #ff6d60; --driven: #8a95a0; --hover: #ffa94a; --select: #3cd0e4; --select-ink: #8be6f2;
   --rel-bg: #15301e; --rel-line: #3f8b57; --rel-ink: #93e2aa; --infer-bg: #4a3a0a; --infer-ink: #ffd76e;
   --guide: rgba(122, 167, 255, 0.6); --trim: rgba(255, 109, 96, 0.55);
@@ -623,7 +623,7 @@ body.shape-edit .topbar .doc, body.shape-edit #btnSave, body.shape-edit #btnExpo
 .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--select); }
 .sw.auto { background: linear-gradient(135deg, var(--under) 0 50%, var(--ink) 50% 100%); }
 .sw.none { background: linear-gradient(135deg, var(--field) 44%, var(--ink-soft) 45% 55%, var(--field) 56%); }
-.sw.paper { background: linear-gradient(135deg, #fbfcfd 0 50%, #0d1114 50% 100%); }
+.sw.paper { background: linear-gradient(135deg, #ffffff 0 50%, #000000 50% 100%); }
 .sw.layer { background: repeating-linear-gradient(45deg, var(--ink-soft) 0 2px, var(--field) 2px 5px); }
 .pop-menu { display: grid; gap: 1px; }
 .pop-menu button { display: flex; width: 100%; align-items: center; gap: 8px; padding: 6px 9px; border: 0; border-radius: 5px; background: transparent; text-align: left; font-size: 13.5px; }
@@ -15659,7 +15659,8 @@ function drawSheet(R) {
     ctx.beginPath();
     ctx.rect(0, 0, R.W, R.H);
     ctx.moveTo(ax, ay); ctx.lineTo(ax, by); ctx.lineTo(bx, by); ctx.lineTo(bx, ay); ctx.closePath();
-    ctx.fillStyle = R.dark ? 'rgba(0, 0, 0, 0.32)' : 'rgba(28, 52, 84, 0.075)';
+    // Nothing is darker than black paper: what is around it is lighter.
+    ctx.fillStyle = !R.dark ? 'rgba(28, 52, 84, 0.075)' : luminance(R.pal.sheet) < 0.02 ? 'rgba(160, 190, 220, 0.12)' : 'rgba(0, 0, 0, 0.32)';
     ctx.fill('evenodd');
     ctx.strokeStyle = R.pal.rule; ctx.lineWidth = 1;
     ctx.strokeRect(Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay));
