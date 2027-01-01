@@ -374,9 +374,12 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .rel-row .x:hover { color: var(--over); background: var(--hover-bg); }
 .glyph-ico { width: 20px; height: 20px; flex: none; border-radius: 4px; background: var(--rel-bg); border: 1px solid var(--rel-line); color: var(--rel-ink); display: inline-flex; align-items: center; justify-content: center; }
 .glyph-ico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.rel-btns { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
-.rel-btn { display: flex; align-items: center; justify-content: center; min-width: 0; padding: 3px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); }
-.rel-btn:hover { border-color: var(--select); }
+.rel-btns { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+.rel-btn { display: flex; align-items: center; justify-content: center; min-width: 0; height: 26px; padding: 0; border: 1px dashed var(--rel-line); border-radius: 5px; background: transparent; color: var(--rel-ink); }
+.rel-btn:hover { border-style: solid; background: var(--rel-bg); }
+.rel-btn:disabled { border: 1px dashed var(--rule); background: transparent; color: var(--ink-soft); cursor: default; }
+.rel-btn:disabled .glyph-ico { opacity: 0.5; }
+.rel-btn .glyph-ico, .rel-tags .glyph-ico { width: 18px; height: 18px; border: 0; background: none; color: inherit; } /* the tile is the box */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font-weight: 500; }
 .btn:hover { border-color: var(--select); }
 .btn.primary { background: var(--select); border-color: var(--select); color: var(--sheet); }
@@ -656,12 +659,22 @@ body.shape-edit .topbar .doc, body.shape-edit #btnSave, body.shape-edit #btnExpo
   .pm-body .swatches .sw { width: 16px; height: 16px; }
   .pm-body .swatches .sw[aria-pressed="true"] { box-shadow: 0 0 0 1.5px var(--panel), 0 0 0 3px var(--select); }
 }
-.rel-tags { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }
-.rel-tags .rel-row { gap: 0; justify-content: space-between; padding: 1px 0 1px 2px; border: 1px solid var(--rule); }
-.rel-tags .rel-row.bad { border-color: var(--over); }
-.rel-tags .rel-row.bad .glyph-ico { color: var(--over); border-color: var(--over); }
-.rel-tags .glyph-ico { width: 18px; height: 18px; }
-.rel-tags .x svg { width: 14px; height: 14px; }
+.rel-tags { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }
+.rel-tags .rel-row { position: relative; justify-content: center; gap: 0; height: 26px; padding: 0; border: 1px solid var(--rel-line); background: var(--rel-bg); color: var(--rel-ink); }
+.rel-tags .rel-row:hover, .rel-tags .rel-row:focus-within { z-index: 1; }
+.rel-tags .rel-row.bad { border-color: var(--over); background: var(--over-tint); color: var(--over); }
+.rel-tags .x svg { width: 11px; height: 11px; stroke-width: 2; }
+@media (hover: hover) {
+  .rel-tags .x { position: absolute; top: -6px; right: -5px; padding: 1px; border: 1px solid var(--rule); border-radius: 50%; background: var(--panel); opacity: 0; }
+  .rel-tags .x:hover { border-color: var(--over); background: var(--panel); }
+  .rel-tags .rel-row:hover .x, .rel-tags .x:focus-visible { opacity: 1; }
+}
+@media (hover: none) { /* nothing to hover with: the cross stays, beside the icon */
+  .rel-tags { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .rel-tags .rel-row { justify-content: space-between; padding: 0 1px 0 2px; }
+  .rel-tags .x { padding: 5px 4px; color: inherit; }
+}
+.rel-tags .more { height: 26px; padding: 0; text-align: center; }
 .more { width: 100%; height: 24px; border: 0; background: transparent; text-align: left; font-size: 13px; color: var(--select-ink); }
 .note-line { font-size: 12.5px; color: var(--ink-soft); margin: 4px 0 0; }
 .field-text { width: 100%; min-width: 0; padding: 5px 8px; border: 1px solid var(--rule); border-radius: 5px; background: var(--field); font: 14px var(--font-ui); }
@@ -8720,11 +8733,12 @@ function pmActions() {
   return [curves.length ? btn('i-construct', all ? 'Construction geometry: click to make it solid (X)' : 'Make it construction geometry (X)', toggleConstruction, all) : null,
     hides ? btn('i-hide', 'Hide (H)', hideToggle) : null, btn('i-trash', 'Delete (Del)', deleteSelection)].filter(Boolean);
 }
-/* The relations of the selected geometry as small tags, icons alone: the name
-   and what each one ties show under the pointer. A long list starts folded. */
+/* The relations of the selected geometry as small tiles, icons alone: the name
+   and what each one ties show under the pointer, with the cross that deletes
+   it. A long list starts folded. */
 let relUnfold = '';
 function relTags(rels) {
-  const key = app.sel.join(), max = 18, shown = relUnfold === key || rels.length <= max ? rels : rels.slice(0, max - 1);
+  const key = app.sel.join(), max = 24, shown = relUnfold === key || rels.length <= max ? rels : rels.slice(0, max - 1);
   const list = el('ul', { class: 'rel-tags' }, shown.map((c) => {
     const li = relRow(c), rn = li.querySelector('.rn'), ico = li.querySelector('.glyph-ico');
     li.title = rn.title;
@@ -8736,6 +8750,29 @@ function relTags(rels) {
   }));
   if (shown !== rels) list.append(el('li', {}, el('button', { class: 'more', type: 'button', text: '+' + (rels.length - shown.length), title: 'Show all ' + rels.length + ' relations', 'aria-label': 'Show all ' + rels.length + ' relations', onclick: () => { relUnfold = key; renderPM(); } })));
   return list;
+}
+/* Every relation there is, each always at the same place, with what to select
+   for it. Those that do not apply to the selection are greyed. */
+const REL_TILES = [
+  ['horizontal', 'select lines, or two points or more'], ['vertical', 'select lines, or two points or more'],
+  ['parallel', 'select two lines or more'], ['perpendicular', 'select two lines'],
+  ['collinear', 'select two lines or more'], ['centered', 'select two parallel lines or more'],
+  ['equal', 'select two lines or more, or two circles or arcs or more'],
+  ['symmetric', 'select two points, two lines or two circles or arcs, and the line between them'],
+  ['coincident', 'select two points or more'], ['pointOnLine pointOnCircle', 'select a point and a line, a circle or an arc'],
+  ['midpoint', 'select a point and a line'], ['intersection', 'select a point and two lines'],
+  ['tangent', 'select a line and a circle or an arc, or two circles or arcs'],
+  ['concentric', 'select two circles or arcs or more, or one and a point'],
+  ['coradial', 'select two circles or arcs'], ['fix', 'the selection is fixed already'],
+];
+function relTiles(avail) {
+  return el('div', { class: 'rel-btns' }, REL_TILES.map(([keys, need]) => {
+    const all = keys.split(' '), a = avail.find((x) => all.includes(x.key)), name = relLabel(all[0]);
+    return el('button', {
+      class: 'rel-btn', type: 'button', disabled: !a, title: a ? name : name + ': ' + need, 'aria-label': name,
+      onclick: () => applyRelations(a),
+    }, glyphIco(K.REL_INFO[all[0]].glyph));
+  }));
 }
 function pmSelection(out) {
   const sk = app.sk, ents = selEnts(), cons = selCons(), notes = selNotes();
@@ -8760,10 +8797,7 @@ function pmSelection(out) {
   pmCopy(out);
   const rels = relationsFor(ents);
   if (rels.length) out.push(sec('Relations', relTags(rels)));
-  const avail = K.availableRelations(sk, ents);
-  out.push(sec('Add a relation', avail.length
-    ? el('div', { class: 'rel-btns' }, avail.map((a) => el('button', { class: 'rel-btn', type: 'button', title: relLabel(a.key), 'aria-label': relLabel(a.key), onclick: () => applyRelations(a) }, glyphIco((K.REL_INFO[a.key] || {}).glyph))))
-    : el('p', { class: 'hint', text: ents.length === 1 ? 'Select a second entity to see the relations you can add.' : 'No relation applies to this combination.' })));
+  out.push(sec('Add a relation', relTiles(K.availableRelations(sk, ents))));
   const curves = ents.map((id) => sk.get(id)).filter((e) => e && !e.origin && !e.owner);
   const styled = formatTargets(ents), own = styled.filter((e) => e.type !== 'point');
   pmStyle(out, styled);
