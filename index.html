@@ -664,6 +664,31 @@ body.shape-edit .topbar .doc, body.shape-edit #btnSave, body.shape-edit #btnExpo
 .tb-fields .bare { width: 60px; } /* three digits at most: the room goes to the slider */
 .bare .num, .two .num { padding: 3px 5px; font-size: 12.5px; }
 .fields.two { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px 6px; }
+/* A field with its unit inside, where several share a line. */
+.bare.unit-in { width: 47px; height: 26px; padding: 0 5px 0 6px; border: 1px solid var(--rule); border-radius: 5px; background: var(--field); }
+.bare.unit-in.long { flex: 0 1 70px; min-width: 50px; }
+.bare.unit-in.full { padding: 0 4px; }
+.bare.unit-in.full .num { font-size: 11px; }
+.bare.unit-in:focus-within { border-color: var(--select); }
+.bare.unit-in:has(.bad) { border-color: var(--over); }
+.bare.unit-in .num { flex: 1; width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: 12px; }
+.bare.unit-in .num::placeholder { font: 12px var(--font-ui); }
+.bare.unit-in .num:placeholder-shown + .unit, .bare.unit-in.full .unit { display: none; }
+.fmt-row .vr { flex: none; width: 1px; height: 18px; margin-left: auto; background: var(--rule); }
+/* The sample line: its two ends and its middle are buttons, under the drawing
+   of the line. It has the background and the colors of the drawing. */
+.sample { position: relative; display: flex; height: 34px; margin-top: 5px; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.sample button { flex: none; width: 40px; padding: 0; border: 0; background: transparent; color: var(--ink-soft); font-size: 13px; }
+.sample .mid { flex: 1; min-width: 0; }
+.sample .mid:not(:first-child) { border: solid var(--rule); border-width: 0 1px; }
+.sample button:hover { background: var(--hover-bg); }
+.sample button[aria-pressed="true"], .sample .mid[aria-expanded="true"] { background: var(--active-bg); }
+.sample button:focus-visible { outline-offset: -2px; border-radius: 6px; }
+.sample svg { position: absolute; pointer-events: none; overflow: visible; }
+.sample .run { top: 0; height: 100%; }
+.sample .tip { top: 50%; width: 1px; height: 1px; }
+.sample .tip.ghost { opacity: 0; }
+@media (hover: hover) { .sample button:hover + .tip.ghost { opacity: 0.4; } } /* what a click would put there */
 .two .unit { display: none; }
 .pm-body .field-text { field-sizing: content; max-height: 140px; }
 .pm-body .rich { overflow-y: auto; line-height: 1.3; }
@@ -719,6 +744,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
 /* The palette is on one line; it wraps only where the window is too narrow. */
 .pop:has(> .swatches) { width: max-content; max-width: calc(100vw - 16px); }
 .pop > .swatches { display: flex; flex-wrap: wrap; }
+.pop.line-pop { width: 270px; }
+.pop .fmt-row { margin-top: 0; }
 @media (pointer: fine) { .pop > .swatches .sw { width: 20px; height: 20px; } }
 .pop h4 { margin: 0; font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); }
 .note-ed { position: absolute; z-index: 22; min-width: 150px; min-height: 30px; padding: 4px 7px; border: 1.5px solid var(--select); border-radius: 5px; background: var(--field); color: var(--ink); font: 500 14px/1.3 var(--font-ui); width: max-content; overflow: auto; box-shadow: 0 8px 20px var(--shadow); outline: none; }
@@ -8637,6 +8664,7 @@ function renderPM() {
   pmText = null;
   app.pmFields = [];
   app.pmEntity = null;
+  lineMenu = null;
   const frag = [];
   let title = TOOL_META[app.tool][0], icon = TOOL_META[app.tool][1], tail = ''; // tail: what a long title must not push out
   if (app.tool !== 'select') pmTool(frag);
@@ -8651,6 +8679,7 @@ function renderPM() {
   body.replaceChildren(...frag);
   body.scrollTop = top;
   if (held && pmText && pmText.key === held.key) pmText.restore(held);
+  keepLineMenu();
 }
 function pmTool(out) {
   const name = app.tool;
@@ -9194,19 +9223,17 @@ function typedOpacity(pc) {
   if (v !== Math.round(pc)) toast('The opacity goes from 5 to 100 %.');
   return v / 100;
 }
-/* A slider from 5 to 100 % and its value: set(v) changes the drawing while it
-   moves, in one step of undo. With `exact`, the value is a field to type in,
-   and the slider goes by 1 % so that it can stand on any value typed. */
-function opacitySlider(id, title, values, set, exact) {
-  const pc = Math.round(values[0] * 100), range = el('input', { id, type: 'range', min: '5', max: '100', step: exact ? '1' : '5', title, 'aria-label': title });
+/* A slider from 5 to 100 % and a field for its value: set(v) changes the
+   drawing while it moves, in one step of undo. */
+function opacitySlider(id, title, value, set) {
+  const pc = Math.round(value * 100), range = el('input', { id, type: 'range', min: '5', max: '100', step: '1', title, 'aria-label': title });
   range.value = String(pc);
-  const lab = exact ? bare(numField(id + 'V', title, pc, '%', false, (v) => { const b = snapshot(); set(typedOpacity(v)); commit(b); }))
-    : el('span', { class: 'unit', text: values.every((v) => v === values[0]) ? pc + ' %' : 'several' });
+  const field = bare(numField(id + 'V', title, pc, '%', false, (v) => { const b = snapshot(); set(typedOpacity(v)); commit(b); }));
   let before = null;
   range.addEventListener('input', () => {
     if (!before) before = snapshot();
     set(+range.value / 100);
-    if (exact) lab.querySelector('input').value = range.value; else lab.textContent = range.value + ' %';
+    field.querySelector('input').value = range.value;
     requestRender();
   });
   range.addEventListener('change', () => {
@@ -9216,7 +9243,23 @@ function opacitySlider(id, title, values, set, exact) {
     // The panel is new: the arrow keys go on with the new slider.
     if (held && $(id)) $(id).focus();
   });
-  return [range, lab];
+  return [range, field];
+}
+/* A field without its label, with its unit inside: several fit on a line. A
+   long value takes the place of the unit, which the title gives. */
+function unitIn(field, long) {
+  const f = bare(field), inp = f.querySelector('input');
+  f.style.gap = '3px';
+  f.classList.add('unit-in');
+  if (long) f.classList.add('long');
+  if (inp.value.length > 4) { f.classList.add('full'); inp.title += ' (' + f.querySelector('.unit').textContent + ')'; }
+  return f;
+}
+/* The opacities of several items, as a percentage to type. */
+function opacityField(id, title, values, set) {
+  const f = unitIn(numField(id, title, Math.round(values[0] * 100), '%', false, (v) => set(typedOpacity(v))));
+  if (!values.every((v) => v === values[0])) { const inp = f.querySelector('input'); inp.value = ''; inp.placeholder = 'several'; }
+  return f;
 }
 const HEAD_OUTLINE = { triangle: [[8, -5], [0, 10]], diamond: [[5.5, -3.8], [5.5, 3.8], [-5.5, 3.8]], soliddiamond: [[5.5, -3.8], [5.5, 3.8], [-5.5, 3.8]] };
 function arrowPreview(kind, head = 'arrow') {
@@ -9241,71 +9284,137 @@ function valignPreview(kind) {
   s.append(svgEl('path', { d: 'M1 .8h14M1 13.2h14', stroke: 'currentColor', 'stroke-width': '1', opacity: '.55' }), svgEl('path', { d: 'M4 ' + y + 'h8M4 ' + (y + 3) + 'h8', stroke: 'currentColor', 'stroke-width': '1.6' }));
   return s;
 }
+/* ---------- the sample line ----------
+   The selected curves, as one line that shows their format and changes it: a
+   click on an end marks it or not, a click in the middle opens the menu with
+   the style, the thickness and the shape of the ends. */
+const allSame = (list, get) => { const v = list.map(get); return v.every((x) => x === v[0]) ? v[0] : undefined; };
+const SAMPLE_PAD = 14; // from the line to the edges of the sample, in px
+let lineMenu = null; // opens the menu, from the panel as it is now
+const sampleOpened = (on) => { const b = document.querySelector('.sample .mid'); if (b) b.setAttribute('aria-expanded', String(on)); };
+const lineMenuOpen = () => !$('pop').hidden && $('pop').classList.contains('line-pop');
+/* The panel is made again after each change: so is the menu, if it is open. */
+function keepLineMenu() {
+  if (!lineMenuOpen()) return;
+  if (!lineMenu) { hidePop(); return; }
+  const on = $('pop').contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
+  lineMenu();
+  const same = on && [...$('pop').querySelectorAll('[aria-label]')].find((n) => n.getAttribute('aria-label') === on);
+  if (same) same.focus({ preventScroll: true });
+}
+const headedOf = (curves) => curves.filter((e) => e.type !== 'circle' && e.style && e.style.arrow);
+const marked = (e, side) => { const a = e.style && e.style.arrow; return a === side || a === 'both'; };
+/* Marks that end (start or end) of the curves, or stops marking it. */
+function markEnds(curves, side, on) {
+  const before = snapshot(), other = side === 'start' ? 'end' : 'start';
+  for (const e of curves) {
+    const st = Object.assign({}, e.style), rest = marked(e, other);
+    if (on || rest) st.arrow = on && rest ? 'both' : on ? side : other;
+    else for (const k of ['arrow', 'arrowMm', 'head']) delete st[k];
+    if (Object.keys(st).length) e.style = st; else delete e.style;
+  }
+  commit(before);
+}
+/* One end of the sample: dir is 1 on the right, -1 on the left. Returns its
+   drawing, and how far from the tip the line stops. */
+function sampleTip(look, style, dir, w, cls) {
+  const kind = headOf({ style }), out = noHeads();
+  const len = Math.min(Math.max(headSize({ style }), w * HEAD_SHAPE[kind][2]), 24);
+  const cut = putHead(out, kind, [0, 0], dir, 0, len, w, look.alpha < 1);
+  const path = (p, closed) => p.reduce((d, v, i) => d + (i % 2 ? ' ' : i ? 'L' : 'M') + v.toFixed(2), '') + (closed ? 'z' : '');
+  const s = svgEl('svg', { class: 'tip ' + cls, 'aria-hidden': 'true', style: (dir > 0 ? 'right:' + (SAMPLE_PAD - 1) : 'left:' + SAMPLE_PAD) + 'px' });
+  const g = svgEl('g', { opacity: look.alpha });
+  for (const p of out.pts) g.append(svgEl('path', { d: path(p, true), fill: look.color }));
+  for (const [x, y, r] of out.dots) g.append(svgEl('circle', { cx: x, cy: y, r, fill: look.color }));
+  const strokes = out.lines.map((l) => path(l.p, l.closed)).concat(out.bars.map((p) => path(p))).join('');
+  if (strokes) g.append(svgEl('path', { d: strokes, fill: 'none', stroke: look.color, 'stroke-width': w, 'stroke-miterlimit': MITER }));
+  s.append(g);
+  return { s, cut };
+}
+function lineSample(curves, R) {
+  const sk = app.sk, looks = curves.map((e) => entLook(R, e)), look = Object.assign({}, looks[0]);
+  const dash = allSame(curves, dashOf), same = dash !== undefined && allSame(looks, (k) => near2(k.width)) !== undefined;
+  if (allSame(curves, (e) => (e.style && e.style.color) || null) === undefined) look.color = PAL['ink-soft'];
+  if (allSame(looks, (k) => k.alpha) === undefined) look.alpha = 1;
+  const w = clamp(look.width, 0.6, 14), ends = curves.filter((e) => e.type !== 'circle');
+  // A line of the color of the background would not show.
+  const dark = isDark(PAL.sheet), lost = Math.abs(luminance(look.color) - luminance(PAL.sheet)) < 0.05;
+  const box = el('div', { class: 'sample ' + (dark !== lost ? 'pal-dark' : 'pal-light'), role: 'group', 'aria-label': 'Line', style: 'background:' + (lost ? (dark ? '#dde2e7' : '#37424d') : PAL.sheet) });
+  const what = same ? DASHES[dash].name + ', ' + sizeText(toMm(look.width)) : 'several styles';
+  const mid = el('button', { class: 'mid', type: 'button', title: 'Line: ' + what + '. Click to change the style, the thickness or the shape of the ends', 'aria-label': 'Line: ' + what, 'aria-haspopup': 'dialog', 'aria-expanded': 'false', text: same ? '' : 'Several styles' });
+  const cuts = [0, 0];
+  if (ends.length) {
+    // The sample reads as the drawing does: curves that all go to the left start on the right.
+    const back = ends.every((e) => { const a = sk.P(e.p1), b = sk.P(e.p2); return a.x - b.x > 0.02 * hyp(b.x - a.x, b.y - a.y); });
+    const src = Object.assign({}, (headedOf(ends)[0] || {}).style);
+    const zone = (i) => {
+      const side = (i === 1) !== back ? 'end' : 'start', n = ends.filter((e) => marked(e, side)).length, all = n === ends.length, name = 'Mark the ' + side;
+      const tip = sampleTip(look, src, i ? 1 : -1, w, n ? '' : 'ghost');
+      if (n) cuts[i] = tip.cut;
+      return [el('button', { type: 'button', title: all ? name + ': click to remove the mark' : n ? name + ': only some are' : name, 'aria-label': name, 'aria-pressed': all ? 'true' : n ? 'mixed' : 'false', onclick: () => markEnds(ends, side, !all) }), tip.s];
+    };
+    box.append(...zone(0), mid, ...zone(1));
+    if (back) look.back = true;
+  } else box.append(mid);
+  if (same) {
+    const run = svgEl('svg', { class: 'run', 'aria-hidden': 'true', style: 'left:' + (SAMPLE_PAD + cuts[0]) + 'px;width:calc(100% - ' + (2 * SAMPLE_PAD + cuts[0] + cuts[1]) + 'px)' });
+    run.append(svgEl('line', { x1: look.back ? '100%' : 0, x2: look.back ? 0 : '100%', y1: '50%', y2: '50%', stroke: look.color, 'stroke-width': w, 'stroke-linecap': look.cap, 'stroke-dasharray': look.dash.join(' ') || 'none', opacity: look.alpha }));
+    box.append(run);
+  }
+  lineMenu = () => openLineMenu(box, curves, R, dash);
+  mid.addEventListener('click', (e) => { if (lineMenuOpen()) hidePop(); else { e.stopPropagation(); lineMenu(); } });
+  // A click on an end while the menu is open must not close it.
+  box.addEventListener('click', (e) => { if (lineMenuOpen()) e.stopPropagation(); });
+  return box;
+}
+const dashOf = (e) => (e.style && e.style.dash) || (e.construction ? 'construct' : 'solid'), near2 = (v) => Math.round(v * 100) / 100;
+/* The presets of thickness are in symbol pixels: their names give the real size. */
+function widthPresets(list, now) {
+  const lineK = app.sk.real && app.sk.real.line, usual = (v) => (v === 1.6 && !lineK ? null : v);
+  return el('div', { class: 'optgrid six', role: 'group', 'aria-label': 'Thickness' }, WIDTHS.map((v) => optBtn(linePreview([], v, false), now === v, sizeText(toMm(v)), () => applyStyle(list, { width: usual(v), widthMm: null }))));
+}
+function openLineMenu(box, curves, R, dash) {
+  const styles = el('div', { class: 'optgrid seven', role: 'group', 'aria-label': 'Line style' }, ['solid', 'dash', 'hidden', 'dot', 'dashdot', 'center', 'phantom'].map((k) =>
+    optBtn(k === 'dot' ? linePreview([0.1, 7.2], 3.4, true) : linePreview(DASHES[k].pat, 1.6), dash === k, DASHES[k].name, () => applyStyle(curves, { dash: k }))));
+  const rows = [styles, widthPresets(curves, allSame(curves, (e) => near2(entLook(R, e).width)))], headed = headedOf(curves);
+  if (headed.length) {
+    const hd = allSame(headed, headOf);
+    rows.push(el('div', { class: 'optgrid seven', role: 'group', 'aria-label': 'Shape of the line ends' }, Object.entries(HEAD_NAMES).map(([k, lab]) => optBtn(arrowPreview('end', k), hd === k, lab, () => applyStyle(headed, { head: k === 'arrow' ? null : k })))));
+    const name = { arrow: 'Arrow length', open: 'Arrow length', triangle: 'Triangle length', diamond: 'Diamond length', soliddiamond: 'Diamond length', dot: 'Point diameter', cross: 'Cross width' }[hd] || 'Size of the line ends';
+    rows.push(fmtRow(el('span', { class: 'lab', text: name }), bare(sizeField('pmRealArrowE', name, headed, (e) => e.style.arrowMm || toMm(headSize(e)), (v) => applyStyle(headed, { arrowMm: v })))));
+  }
+  // A choice makes the menu again: its button is then out of the page, and would count as a click outside.
+  openPop(box, [el('div', { class: 'line-menu', style: 'display:contents', onclick: (e) => e.stopPropagation() }, el('h4', { text: 'Line' }), ...rows)], 'Line');
+  $('pop').classList.add('line-pop');
+  sampleOpened(true);
+}
 function pmStyle(out, items) {
   if (!items.length) return;
-  const curves = items.filter((e) => e.type !== 'point'), pts = items.filter((e) => e.type === 'point');
-  const common = (list, get) => { const v = list.map(get); return v.every((x) => x === v[0]) ? v[0] : undefined; };
-  const near = (v) => Math.round(v * 100) / 100, lineK = app.sk.real && app.sk.real.line, RR = makeRC(app.ctx);
-  // The presets are in symbol pixels: their names give the real size.
-  const pxName = (v) => sizeText(toMm(v)), usual = (v) => (v === 1.6 && !lineK ? null : v);
-  const kids = [swatchPicker(common(items, (e) => (e.style && e.style.color) || null), (v) => applyStyle(items, { color: v }), 'auto')];
+  const curves = items.filter((e) => e.type !== 'point'), pts = items.filter((e) => e.type === 'point'), RR = makeRC(app.ctx);
+  const color = allSame(items, (e) => (e.style && e.style.color) || null), setColor = (v) => applyStyle(items, { color: v });
+  const kids = [];
   if (curves.length) {
-    const dash = common(curves, (e) => (e.style && e.style.dash) || (e.construction ? 'construct' : 'solid'));
-    const g = el('div', { class: 'optgrid seven', role: 'group', 'aria-label': 'Line style' });
-    for (const k of ['solid', 'dash', 'hidden', 'dot', 'dashdot', 'center', 'phantom']) g.append(optBtn(k === 'dot' ? linePreview([0.1, 7.2], 3.4, true) : linePreview(DASHES[k].pat, 1.6), dash === k, DASHES[k].name, () => applyStyle(curves, { dash: k })));
-    kids.push(fmtRow(g));
-    const w = common(curves, (e) => near(entLook(RR, e).width));
-    const gw = el('div', { class: 'optgrid six' });
-    for (const v of WIDTHS) gw.append(optBtn(linePreview([], v, false), w === v, pxName(v), () => applyStyle(curves, { width: usual(v), widthMm: null })));
-    kids.push(fmtRow(gw, bare(sizeField('pmRealW', 'Thickness', curves, (e) => (e.style && e.style.widthMm) || toMm(entLook(RR, e).width), (v) => applyStyle(curves, { widthMm: v, width: null })))));
-    const ends = curves.filter((e) => e.type !== 'circle');
-    if (ends.length) {
-      const ar = common(ends, (e) => (e.style && e.style.arrow) || 'none'), arrowed = ends.filter((e) => e.style && e.style.arrow), hd = common(arrowed, headOf);
-      const ga = el('div', { class: 'optgrid', id: 'segArrow', role: 'group', 'aria-label': 'Line ends' });
-      for (const [v, lab] of [['none', 'Plain ends'], ['start', 'Mark the start'], ['end', 'Mark the end'], ['both', 'Mark both ends']]) {
-        const b = optBtn(arrowPreview(v, hd), ar === v, lab, () => applyStyle(ends, v === 'none' ? { arrow: null, arrowMm: null, head: null } : { arrow: v }));
-        b.dataset.v = v;
-        ga.append(b);
-      }
-      kids.push(fmtRow(ga));
-      if (arrowed.length) {
-        const gh = el('div', { class: 'optgrid seven', id: 'segHead', role: 'group', 'aria-label': 'Shape of the line ends' });
-        for (const [k, lab] of Object.entries(HEAD_NAMES)) {
-          const b = optBtn(arrowPreview('end', k), hd === k, lab, () => applyStyle(arrowed, { head: k === 'arrow' ? null : k }));
-          b.dataset.v = k;
-          gh.append(b);
-        }
-        kids.push(fmtRow(gh, bare(sizeField('pmRealArrowE', { arrow: 'Arrow length', open: 'Arrow length', triangle: 'Triangle length', diamond: 'Diamond length', soliddiamond: 'Diamond length', dot: 'Point diameter', cross: 'Cross width' }[hd] || 'Size of the line ends', arrowed, (e) => e.style.arrowMm || toMm(headSize(e)), (v) => applyStyle(arrowed, { arrowMm: v })))));
-      }
-    }
-  }
+    const row = fmtRow(colorBtn(color, 'Color: ' + (color === undefined ? 'several' : colorName(color)), 'auto', setColor),
+      unitIn(sizeField('pmRealW', 'Thickness', curves, (e) => (e.style && e.style.widthMm) || toMm(entLook(RR, e).width), (v) => applyStyle(curves, { widthMm: v, width: null })), true),
+      opacityField('pmOpacity', 'Opacity of the line', curves.map((e) => (e.style && e.style.opacity) || 1), (v) => applyStyle(curves, { opacity: v < 1 ? v : null })));
+    kids.push(lineSample(curves, RR), row);
+    pmFill(kids, row, curves.filter((e) => !shapeOf(keyE(e.id))));
+  } else kids.push(swatchPicker(color, setColor, 'auto'));
   if (pts.length) {
-    const mk = common(pts, (e) => (e.style && e.style.marker) || 'dot');
+    const mk = allSame(pts, (e) => (e.style && e.style.marker) || 'dot');
     const gm = el('div', { class: 'optgrid six' });
     for (const k of Object.keys(MARKERS)) gm.append(optBtn(markerPreview(k), mk === k, MARKERS[k], () => applyStyle(pts, { marker: k === 'dot' ? null : k })));
     gm.setAttribute('aria-label', 'Point marker');
     kids.push(fmtRow(gm));
     const stroked = (e) => e.construction || LINE_MARKERS.includes(e.style && e.style.marker);
     if (pts.some(stroked)) {
-      const pw = common(pts, (e) => near(pointW(e) || 1.6));
-      const gp = el('div', { class: 'optgrid six' });
-      for (const v of WIDTHS) gp.append(optBtn(linePreview([], v, false), pw === v, pxName(v), () => applyStyle(pts, { width: usual(v), widthMm: null })));
+      const gp = widthPresets(pts, allSame(pts, (e) => near2(pointW(e) || 1.6)));
       kids.push(fmtRow(gp, bare(sizeField('pmRealPW', 'Stroke thickness', pts, (e) => (e.style && e.style.widthMm) || toMm(pointW(e) || 1.6), (v) => applyStyle(pts, { widthMm: v, width: null })))));
     } else kids.push(el('p', { class: 'note-line', text: 'Circle, Cross and X also have a thickness.' }));
-    const sz = common(pts, (e) => (e.owner && !(e.style && (e.style.marker || e.style.size || e.style.sizeMm)) ? 0 : near(pointR(e))));
+    const sz = allSame(pts, (e) => (e.owner && !(e.style && (e.style.marker || e.style.size || e.style.sizeMm)) ? 0 : near2(pointR(e))));
     const gs = el('div', { class: 'optgrid' });
     for (const [v, lab] of POINT_SIZES) gs.append(optBtn(document.createTextNode(lab), sz === v, 'Size ' + lab, () => applyStyle(pts, { size: v, sizeMm: null })));
     kids.push(fmtRow(gs, bare(sizeField('pmRealP', 'Diameter', pts, (e) => (e.style && e.style.sizeMm) || toMm(2 * pointR(e)), (v) => applyStyle(pts, { sizeMm: v, size: null })))));
-  }
-  if (curves.length) {
-    kids.push(fmtRow(el('span', { class: 'lab', text: 'Opacity' }), ...opacitySlider('pmOpacity', 'Opacity of the line', curves.map((e) => (e.style && e.style.opacity) || 1), (v) => {
-      for (const e of curves) {
-        const st = Object.assign({}, e.style);
-        if (v < 1) st.opacity = v; else delete st.opacity;
-        if (Object.keys(st).length) e.style = st; else delete e.style;
-      }
-    })));
-    pmFill(kids, curves.filter((e) => !shapeOf(keyE(e.id))));
   }
   const reset = !items.some((e) => e.style) ? null : el('button', { class: 'reset', type: 'button', text: 'Reset', title: 'Back to the usual format', onclick: () => applyStyle(fillTargets(items), { color: null, dash: null, width: null, widthMm: null, marker: null, size: null, sizeMm: null, opacity: null, fill: null, fillOp: null, arrow: null, arrowMm: null, head: null }) });
   if (app.colorMode === 'status') kids.push(el('p', { class: 'note-line', text: 'Status colors are on under Display, so lines show their definition status instead of these colors.' }));
@@ -12307,6 +12416,8 @@ const LAYER_COLORS = ['magenta', 'green', 'orange', 'teal', 'violet', 'cyan', 'r
 function openPop(anchor, children, label, menu) {
   const pop = $('pop');
   pop.classList.toggle('menu', !!menu);
+  pop.classList.remove('line-pop');
+  sampleOpened(false);
   pop.replaceChildren(...children);
   pop.setAttribute('aria-label', label || '');
   pop.hidden = false;
@@ -12319,7 +12430,7 @@ function openPop(anchor, children, label, menu) {
   const first = pop.querySelector('button, input');
   if (first) first.focus({ preventScroll: true });
 }
-function hidePop() { const p = $('pop'); if (p && !p.hidden) p.hidden = true; }
+function hidePop() { const p = $('pop'); if (p && !p.hidden) { p.hidden = true; sampleOpened(false); } }
 function openColorPop(anchor, current, mode, onPick, title) {
   openPop(anchor, [el('h4', { text: title }), swatchPicker(current, (v) => { hidePop(); onPick(v); }, mode)], title);
 }
@@ -15786,7 +15897,8 @@ function fillable(curves) {
   }
   return curves.filter((e) => e.type === 'circle' || on.has(e.id));
 }
-function pmFill(kids, selected) {
+/* Adds the fill of these curves at the end of that line. */
+function pmFill(kids, row, selected) {
   const sk = app.sk, curves = fillable(selected);
   if (!curves.length) return;
   const fills = curves.map((e) => (e.style && e.style.fill) || null);
@@ -15794,13 +15906,11 @@ function pmFill(kids, selected) {
   const ops = curves.filter((e) => e.style && e.style.fill).map((e) => (e.style.fillOp === undefined ? FILL_OPACITY : e.style.fillOp));
   const op = ops.length ? ops[0] : FILL_OPACITY;
   const pickFill = colorBtn(cur, 'Fill: fills a circle, or a closed outline from any one of its edges', 'none', (v) => applyStyle(fillTargets(curves), v ? { fill: v, fillOp: op } : { fill: null, fillOp: null }));
-  const row = fmtRow(el('span', { class: 'lab', text: 'Fill' }), pickFill);
-  kids.push(row);
-  if (fills.some(Boolean)) {
-    row.append(...opacitySlider('pmFillOp', 'Opacity of the fill', ops, (v) => { for (const e of fillTargets(curves)) if (e.style && e.style.fill) e.style.fillOp = v; }));
-    const { shown } = filledLoops(sk);
-    if (curves.some((e) => e.style && e.style.fill && !shown.has(e.id))) kids.push(el('p', { class: 'note-line', text: 'Part of this fill is not shown: lines and arcs only fill once they form a closed outline.' }));
-  } else row.append(el('span', { class: 'lab', text: 'None' }));
+  row.append(el('span', { class: 'vr' }), el('span', { class: 'lab', text: 'Fill' }), pickFill);
+  if (!fills.some(Boolean)) { row.append(el('span', { class: 'lab', text: 'None' })); return; }
+  row.append(opacityField('pmFillOp', 'Opacity of the fill', ops, (v) => applyStyle(fillTargets(curves).filter((e) => e.style && e.style.fill), { fillOp: v })));
+  const { shown } = filledLoops(sk);
+  if (curves.some((e) => e.style && e.style.fill && !shown.has(e.id))) kids.push(el('p', { class: 'note-line', text: 'Part of this fill is not shown: lines and arcs only fill once they form a closed outline.' }));
 }
 
 /* ---------- stacking order ----------
@@ -16308,7 +16418,7 @@ function pmPictures(out, ids) {
     if (isLost(p)) out.push(missingPicture(p));
     const set = (fn) => patchPictures([p.id], fn);
     const name = inputField('pmPicName', p.name, { text: true, label: 'Picture name', onCommit: (v) => set((q) => { q.name = (v || 'Picture').slice(0, 80); }) });
-    const op = fmtRow(...opacitySlider('pmPicOp', 'Opacity', [p.opacity], (v) => { p.opacity = v; }, true));
+    const op = fmtRow(...opacitySlider('pmPicOp', 'Opacity', p.opacity, (v) => { p.opacity = v; }));
     out.push(sec('Picture', el('div', { class: 'tb-fields' }, el('label', { for: 'pmPicName', text: 'Name' }), name, el('label', { for: 'pmPicOp', text: 'Opacity' }), op),
       el('div', { style: 'height:6px' }),
       checkbox('pmPicLock', 'Lock (cannot be picked on the sheet)', p.locked, (v) => set((q) => { q.locked = v; })),
