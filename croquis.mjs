@@ -613,7 +613,7 @@ Description (JSON; lengths in "units", angles in degrees)
     optional on any entity: "style": {"color":"blue"|"#rrggbb","dash":"dash|hidden|dot|dashdot|center|phantom",
                                       "width":1.6, "opacity":0.5 (of the line), "fill":"blue", "fillOpacity":0.3}
                  on a point also: "marker":"dot|circle|square|diamond|cross|x", "size":2.9
-                 on a line or arc also: "arrow":"start|end|both" (which ends are marked), "head":"arrow|dot|cross"
+                 on a line or arc also: "arrow":"start|end|both" (which ends are marked), "head":"arrow|open|triangle|diamond|soliddiamond|dot|cross"
                                           (with what; size "arrowMm" in mm)
                  real sizes in mm: "widthMm":0.35 instead of "width", "sizeMm":2 (diameter) instead of "size"
     optional on any closed shape: "label": "Text" | {"text":"…","size":14,"textMm":3,"color":"blue","align":"left|center|right",

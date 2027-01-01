@@ -78,6 +78,7 @@
   --over-tint: #fae3e1;
   --full-tint: #e2e6ea;
   --shadow: rgba(16, 24, 32, 0.16);
+  --seg-track: #dde2e7; --seg-tab: #ffffff; --seg-edge: #aeb7bf;
   --font-ui: "Barlow Semi Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
   --font-num: "B612 Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
@@ -92,6 +93,7 @@
     --guide: rgba(122, 167, 255, 0.6); --trim: rgba(255, 109, 96, 0.55);
     --box-win: rgba(60, 208, 228, 0.12); --box-cross: rgba(80, 200, 110, 0.12);
     --under-tint: #142343; --over-tint: #3b1714; --full-tint: #20262c; --shadow: rgba(0, 0, 0, 0.5);
+    --seg-track: #0d1114; --seg-tab: #37424d; --seg-edge: #5d6b79;
     color-scheme: dark;
   }
 }
@@ -105,6 +107,7 @@
   --guide: rgba(122, 167, 255, 0.6); --trim: rgba(255, 109, 96, 0.55);
   --box-win: rgba(60, 208, 228, 0.12); --box-cross: rgba(80, 200, 110, 0.12);
   --under-tint: #142343; --over-tint: #3b1714; --full-tint: #20262c; --shadow: rgba(0, 0, 0, 0.5);
+  --seg-track: #0d1114; --seg-tab: #37424d; --seg-edge: #5d6b79;
   color-scheme: dark;
 }
 
@@ -352,6 +355,11 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .seg button { flex: 1; padding: 6px 4px; border: 0; background: transparent; font-weight: 500; font-size: 13px; }
 .seg button + button { border-left: 1px solid var(--rule); }
 .seg button[aria-pressed="true"] { background: var(--active-bg); color: var(--select-ink); }
+/* One choice of two, repeated on several rows: the one in force is a raised tab. */
+.seg.raised { padding: 2px; border: 0; border-radius: 7px; overflow: visible; background: var(--seg-track); }
+.seg.raised button { border: 1px solid transparent; border-radius: 5px; color: var(--ink-soft); font-weight: 400; }
+.seg.raised button:hover { color: var(--ink); }
+.seg.raised button[aria-pressed="true"] { border-color: var(--seg-edge); background: var(--seg-tab); color: var(--ink); font-weight: 600; }
 .chk { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 14px; cursor: pointer; }
 .chk input { width: 16px; height: 16px; accent-color: var(--select); margin: 0; }
 .fields { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: center; }
@@ -384,6 +392,9 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .btn:hover { border-color: var(--select); }
 .btn.primary { background: var(--select); border-color: var(--select); color: var(--sheet); }
 .btn.primary:hover { filter: brightness(1.06); }
+.btn.go, .btn.lose { border-color: transparent; color: #fff; }
+.btn.go { background: #1a7f45; } .btn.lose { background: #c62b22; }
+.btn.go:hover, .btn.lose:hover { border-color: transparent; filter: brightness(1.1); }
 .btn.danger:hover { border-color: var(--over); color: var(--over); }
 .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .picklist { display: grid; gap: 3px; min-height: 34px; padding: 5px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font-size: 13px; cursor: pointer; }
@@ -495,17 +506,28 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .shape-lib { position: absolute; z-index: 18; top: 10px; right: 10px; width: 264px; max-width: calc(100% - 20px); max-height: calc(100% - 20px); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; box-shadow: 0 10px 26px var(--shadow); }
 .shape-lib[hidden] { display: none; }
 .shape-lib > .hint { padding: 8px 12px 10px; font-size: 12.5px; border-top: 1px solid var(--rule); }
-.shape-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px; overflow-y: auto; overscroll-behavior: contain; }
+.sh-find { margin: 10px 10px 0; padding: 6px 9px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font: inherit; font-size: 13px; }
+.shape-list { padding: 6px 10px 10px; overflow-y: auto; overscroll-behavior: contain; }
+.sh-head { display: flex; align-items: center; gap: 5px; width: 100%; padding: 6px 0; border: 0; background: none; font-size: 13px; font-weight: 600; text-align: left; }
+.sh-head .i { transition: transform 0.12s; transform: rotate(-90deg); }
+.sh-head[aria-expanded="true"] .i { transform: none; }
+.sh-mine { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-bottom: 6px; }
+.sh-stock { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding-bottom: 6px; }
+.sh-small { min-width: 0; padding: 2px; border: 1px solid transparent; border-radius: 6px; background: var(--sheet); font-size: 11px; }
+.sh-small:hover, .sh-small:focus-visible { border-color: var(--select); }
+/* Their height is fixed: if it followed their width, a scroll bar would make them shorter and stay there for nothing. */
+.stage .sh-small canvas { position: static; display: block; width: 100%; height: 38px; object-fit: contain; cursor: pointer; }
 .shape-new, .sh-place { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 108px; padding: 4px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font-weight: 500; font-size: 13px; }
 .shape-new { border-style: dashed; color: var(--select-ink); }
 .shape-new:hover, .sh-place:hover { border-color: var(--select); }
 .sh-tile { position: relative; min-width: 0; }
-.stage .sh-place canvas { position: static; width: 100%; height: auto; aspect-ratio: 11 / 8; border-radius: 4px; cursor: pointer; }
+.stage .sh-place canvas { position: static; width: 100%; height: 78px; object-fit: contain; border-radius: 4px; cursor: pointer; }
 .sh-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sh-name input { width: 100%; padding: 1px 4px; border: 1px solid var(--select); border-radius: 4px; background: var(--field); font: inherit; }
-.sh-more { position: absolute; top: 3px; right: 3px; background: var(--panel); opacity: 0; }
-.sh-tile:hover .sh-more, .sh-more:focus-visible { opacity: 1; }
-@media (hover: none) { .sh-more { opacity: 1; } }
+.sh-acts { position: absolute; top: 3px; right: 3px; display: flex; gap: 2px; opacity: 0; }
+.sh-acts .mini { background: var(--panel); border-color: var(--rule); }
+.sh-tile:hover .sh-acts, .sh-acts:focus-within { opacity: 1; }
+@media (hover: none) { .sh-acts { opacity: 1; } }
 .sh-old { width: 100%; margin-top: 3px; padding: 3px; border: 0; border-radius: 5px; background: var(--active-bg); color: var(--select-ink); font-size: 12px; font-weight: 500; }
 .sh-old:hover { text-decoration: underline; }
 .shape-back[hidden], .shape-win[hidden] { display: none; }
@@ -683,6 +705,11 @@ body.shape-edit .topbar .doc, body.shape-edit #btnSave, body.shape-edit #btnExpo
 .field-text { width: 100%; min-width: 0; padding: 5px 8px; border: 1px solid var(--rule); border-radius: 5px; background: var(--field); font: 14px var(--font-ui); }
 .field-text:focus { border-color: var(--select); outline: none; }
 textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
+.copy-texts { display: grid; gap: 5px; }
+.copy-texts textarea.field-text { min-height: 30px; resize: none; overflow-y: auto; }
+.pm-head h2:has(.cut) { display: flex; gap: 5px; }
+.pm-head .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fmt-row .lab.push { margin-left: auto; }
 .select { width: 100%; min-width: 0; padding: 5px 6px; border: 1px solid var(--rule); border-radius: 5px; background: var(--field); font: 14px var(--font-ui); }
 .link-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 6px; border-radius: 999px; background: var(--active-bg); color: var(--select-ink); font-weight: 600; font-size: 13px; }
 .link-badge svg { width: 15px; height: 15px; }
@@ -994,8 +1021,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       <div class="ctx" id="ctx" role="menu" hidden></div>
       <aside class="shape-lib" id="shapeLib" aria-label="Shape library" hidden>
         <div class="pm-head"><h2>Shapes</h2><button class="ab icon-only" id="shapeLibX" type="button" title="Close" aria-label="Close the library"><svg class="i sm"><use href="#i-x"/></svg></button></div>
+        <input class="sh-find" id="shapeFind" type="search" placeholder="Search shapes" aria-label="Search shapes" autocomplete="off" spellcheck="false">
         <div class="shape-list" id="shapeList"></div>
-        <p class="hint" id="shapeHint"></p>
       </aside>
       <div class="toast" id="toast" role="status" hidden></div>
     </section>
@@ -1568,7 +1595,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         }
         constraints.push(o);
       }
-      const groups = [...this.groups.values()].map((g) => Object.assign({ id: g.id, name: g.name, color: g.color || null, hidden: !!g.hidden }, g.tpl ? { tpl: g.tpl } : {}, g.group ? { group: g.group } : {}, g.tpl && g.size ? { size: g.size.slice() } : {}, g.tpl && g.fill ? { fill: g.fill } : {}));
+      const groups = [...this.groups.values()].map((g) => Object.assign({ id: g.id, name: g.name, color: g.color || null, hidden: !!g.hidden }, g.tpl ? { tpl: g.tpl } : {}, g.group ? { group: g.group } : {}, g.tpl && g.size ? { size: g.size.slice() } : {}, g.tpl && g.fill ? { fill: g.fill } : {}, g.tpl && g.fillOp ? { fillOp: g.fillOp } : {}, g.tpl && g.no ? { no: g.no } : {}));
       const layers = [...this.layers.values()].map((l) => ({ id: l.id, name: l.name, color: l.color || null, hidden: !!l.hidden, locked: !!l.locked }));
       const notes = [...this.notes.values()].map((n) => {
         const o = JSON.parse(JSON.stringify(n));
@@ -1611,11 +1638,14 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
           G.tpl = g.tpl | 0;
           if (Array.isArray(g.size) && g.size.length === 2 && g.size.every((v) => v > 0 && Number.isFinite(v))) G.size = g.size.map(Number);
           if (cleanColor(g.fill)) G.fill = g.fill;
+          if (+g.fillOp > 0) G.fillOp = clamp(+g.fillOp, 0.05, 1);
+          if ((g.no | 0) > 0) G.no = g.no | 0;
           if (g.group | 0) G.group = g.group | 0;
         }
       }
       for (const o of arr(j.templates)) { const t = cleanTemplate(o); if (t) sk.templates.set(t.id, t); }
       for (const g of sk.groups.values()) if (g.tpl && !sk.templates.has(g.tpl)) delete g.tpl;
+      numberCopies(sk);
       // Only a copy can be in a group, and not in another copy.
       for (const g of sk.groups.values()) if (g.group) { const o = sk.groups.get(g.group); if (!g.tpl || !o || o.tpl) delete g.group; }
       const grp = (v) => (sk.groups.has(v | 0) ? v | 0 : 0);
@@ -1685,7 +1715,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         names.add(lc(v.name));
         sk.vars.set(lc(v.name), Object.assign({ name: v.name, expr: String(v.expr == null ? '0' : v.expr).slice(0, 400) }, v.link ? { link: true } : {}));
       }
-      for (const c of sk.cons.values()) if (c.dim && !c.name) c.name = sk.nextDimName();
+      for (const c of sk.cons.values()) if (c.dim && !c.name && !c.off) c.name = sk.nextDimName();
       for (const l of arr(j.layers)) {
         const id = l && l.id | 0;
         if (!id) continue;
@@ -1810,7 +1840,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     for (const k of REAL_KEYS) if (posMm(o[k])) r[k] = posMm(o[k]);
     return r.on || Object.keys(r).length > 1 ? r : null;
   }
-  const ARROW_KEYS = ['start', 'end', 'both'], HEAD_KEYS = ['arrow', 'dot', 'cross'];
+  const ARROW_KEYS = ['start', 'end', 'both'], HEAD_KEYS = ['arrow', 'open', 'triangle', 'diamond', 'soliddiamond', 'dot', 'cross'];
   /* The look of a whole text: bold, italic, underline and font (without one,
      that of the app). */
   const TEXT_FONTS = ['sans', 'serif', 'mono'], TEXT_FLAGS = ['bold', 'italic', 'underline'];
@@ -1904,6 +1934,14 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   /* What a shape of the library lets its copies change: their background color
      (fill), their size. */
   const cleanAllow = (a) => ({ fill: !!(a && a.fill), size: !!(a && a.size) });
+  /* The copies of a shape are numbered in the drawing (no), whatever its
+     version. A number stays with its copy; a new copy takes the first one free. */
+  function numberCopies(sk) {
+    const copies = [...sk.groups.values()].filter((g) => sk.templates.has(g.tpl)), used = new Map();
+    const of = (g) => { const t = sk.templates.get(g.tpl), k = t.lib || t.id; if (!used.has(k)) used.set(k, new Set()); return used.get(k); };
+    for (const g of copies) if (g.no && !of(g).has(g.no)) of(g).add(g.no); else delete g.no;
+    for (const g of copies) if (!g.no) { let n = 1; while (of(g).has(n)) n++; g.no = n; of(g).add(n); }
+  }
   function cleanTemplate(o) {
     if (!o || typeof o !== 'object' || !(o.id | 0) || !o.frag || typeof o.frag !== 'object') return null;
     const f = JSON.parse(JSON.stringify(o.frag)), arr = (v) => (Array.isArray(v) ? v : []);
@@ -4780,7 +4818,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     curveOf, onArc, closestOnCurve, intersectCurves, curveParam, circumcenter,
     trimPlan, trimEntity, cornerAt, filletPreview, filletCorner, mirrorEntities,
     offsetChains, closedRegions, fillLayers, endNodes, loopThrough, chainPts, cleanLabel, cleanLook, cleanRuns, TEXT_FONTS, VALIGN_KEYS, ARROW_KEYS, planOffset, applyOffset, offRaw,
-    SHEET_SIZES, SHEET_FIELDS, defaultSheet, sheetPaper, plainSheet, sheetK, cleanSheet, cleanPicture, cleanTemplate,
+    SHEET_SIZES, SHEET_FIELDS, defaultSheet, sheetPaper, plainSheet, sheetK, cleanSheet, cleanPicture, cleanTemplate, numberCopies,
     buildExample,
 
     // equations, linked values and variables
@@ -5518,38 +5556,67 @@ function mirrorRole(id) {
   return app.ts.ents && app.ts.ents.includes(id) ? 1 : 0;
 }
 /* What a line or arc has at its ends (style.arrow: start, end or both), in the
-   shape style.head: an arrowhead, a point (dot) or a cross. Null when nothing.
-   - pts: the triangles of arrowheads; dots: [x, y, radius]; bars: the strokes
-     of crosses.
+   shape style.head: an arrowhead, one of the ends of UML (open arrow, hollow
+   triangle, diamonds), a point (dot) or a cross. Null when nothing.
+   - pts: what is solid, as polygons; dots: [x, y, radius]; bars: the strokes
+     of crosses; lines: the other outlines, { p: [x, y…], closed }.
    - cut: how far from each end its line stops, so that a thick one does not
-     show past the tip of an arrowhead. A translucent one stops at the base of
-     the arrowhead, or at the edge of the point, or it would show through. */
-const HEAD_NAMES = { arrow: 'Arrow', dot: 'Point', cross: 'Cross' };
+     show past the tip of an arrowhead, nor any inside a hollow one. A
+     translucent one stops at the base of the arrowhead, or at the edge of the
+     point, or it would show through. */
+const HEAD_NAMES = { arrow: 'Arrow', open: 'Open arrow', triangle: 'Hollow triangle', diamond: 'Hollow diamond', soliddiamond: 'Solid diamond', dot: 'Point', cross: 'Cross' };
+/* Of each: its size next to that of an arrowhead, its half width for a length
+   of 1, and the least size for a line 1 thick. */
+const HEAD_SHAPE = {
+  arrow: [1, 0.34, 3], open: [1.1, 0.42, 4], triangle: [1.3, 0.48, 5], diamond: [1.7, 0.3, 6], soliddiamond: [1.7, 0.3, 5], dot: [0.7, 0.5, 2.4], cross: [0.7, 0.5, 4],
+};
 const headOf = (e) => (e.style && e.style.head) || 'arrow';
-/* Length of an arrowhead, diameter of a point or width of a cross. */
-const headSize = (e) => (e.style.arrowMm ? toPx(e.style.arrowMm) : symPx('arrow') * (headOf(e) === 'arrow' ? 1 : 0.7));
+/* Length of an arrowhead, a triangle or a diamond, diameter of a point or width of a cross. */
+const headSize = (e) => (e.style.arrowMm ? toPx(e.style.arrowMm) : symPx('arrow') * HEAD_SHAPE[headOf(e)][0]);
+/* Adds to `out` the end of that kind at T, in the direction (ux, uy), on a line
+   w thick. Returns how far from T the line stops. */
+function putHead(out, kind, T, ux, uy, len, w, faint) {
+  const h = len / 2, half = len * HEAD_SHAPE[kind][1], at = (t, v) => [T[0] - ux * t - uy * v, T[1] - uy * t + ux * v];
+  // Strokes meet in a sharp corner, which must not go past the end of the line.
+  const tip = (l) => w / 2 * hyp(l, half) / half;
+  switch (kind) {
+    case 'arrow': out.pts.push(headPts(T[0], T[1], ux, uy, len, half)); return faint ? len : len * 0.8;
+    case 'soliddiamond': out.pts.push([at(0, 0), at(h, half), at(len, 0), at(h, -half)].flat()); return faint ? len : h;
+    case 'open': { const i = tip(len); out.lines.push({ p: [at(len, half), at(i, 0), at(len, -half)].flat(), closed: false }); return i; }
+    case 'triangle': out.lines.push({ p: [at(tip(len), 0), at(len, half), at(len, -half)].flat(), closed: true }); return len;
+    case 'diamond': { const i = tip(h); out.lines.push({ p: [at(i, 0), at(h, half), at(len - i, 0), at(h, -half)].flat(), closed: true }); return len - i; }
+    case 'dot': out.dots.push([T[0], T[1], h]); return faint ? Math.sqrt(Math.max(len * len - w * w, 0)) / 2 : 0;
+    default: for (const k of [1, -1]) { const x = h * (ux - k * uy), y = h * (uy + k * ux); out.bars.push([T[0] - x, T[1] - y, T[0] + x, T[1] + y]); } return 0;
+  }
+}
+const noHeads = () => ({ pts: [], dots: [], bars: [], lines: [], cut: [0, 0] });
+/* The strokes of line ends, and what is solid in them. */
+function traceHeads(ctx, heads) {
+  for (const h of heads) {
+    for (const b of h.bars) { ctx.moveTo(b[0], b[1]); ctx.lineTo(b[2], b[3]); }
+    for (const { p, closed } of h.lines) { for (let i = 0; i < p.length; i += 2) if (i) ctx.lineTo(p[i], p[i + 1]); else ctx.moveTo(p[i], p[i + 1]); if (closed) ctx.closePath(); }
+  }
+}
+function fillHeads(ctx, heads) {
+  for (const h of heads) {
+    for (const P of h.pts) { ctx.beginPath(); ctx.moveTo(P[0], P[1]); for (let i = 2; i < P.length; i += 2) ctx.lineTo(P[i], P[i + 1]); ctx.closePath(); ctx.fill(); }
+    for (const P of h.dots) { ctx.beginPath(); ctx.arc(P[0], P[1], P[2], 0, TAU); ctx.fill(); }
+  }
+}
 function arrowHeads(R, e, w) {
   const st = e.style;
   if (!st || !st.arrow || (e.type !== 'line' && e.type !== 'arc')) return null;
   const sk = app.sk, start = st.arrow !== 'end', end = st.arrow !== 'start', kind = headOf(e);
   const a = sk.P(e.p1), b = sk.P(e.p2), A = R.toS(a.x, a.y), B = R.toS(b.x, b.y), g = e.type === 'arc' ? sk.arcGeom(e) : null, L = curveLen(R, e);
   if (!(L > 1e-6)) return null;
-  const len = Math.min(Math.max(headSize(e), w * { arrow: 3, dot: 2.4, cross: 4 }[kind]), L * (start && end ? 0.45 : 0.9));
+  const len = Math.min(Math.max(headSize(e), w * HEAD_SHAPE[kind][2]), L * (start && end ? 0.45 : 0.9));
   const C = g && R.toS(g.c.x, g.c.y), r = g && g.r * R.s;
   // The point at a length t along, from the start.
   const at = (t) => { if (!g) return [A[0] + (B[0] - A[0]) * t / L, A[1] + (B[1] - A[1]) * t / L]; const q = g.a1 + t / r; return [C[0] + r * Math.cos(q), C[1] - r * Math.sin(q)]; };
-  const out = { pts: [], dots: [], bars: [], cut: [0, 0] };
-  let cut = 0;
-  if (kind === 'arrow') cut = st.opacity ? len : len * 0.8;
-  else if (kind === 'dot' && st.opacity) cut = Math.sqrt(Math.max(len * len - w * w, 0)) / 2;
-  const put = (T, F) => {
-    const d = hyp(T[0] - F[0], T[1] - F[1]) || 1, ux = (T[0] - F[0]) / d, uy = (T[1] - F[1]) / d, h = len / 2;
-    if (kind === 'arrow') out.pts.push(headPts(T[0], T[1], ux, uy, len, len * 0.34));
-    else if (kind === 'dot') out.dots.push([T[0], T[1], h]);
-    else for (const k of [1, -1]) { const x = h * (ux - k * uy), y = h * (uy + k * ux); out.bars.push([T[0] - x, T[1] - y, T[0] + x, T[1] + y]); }
-  };
-  if (start) { put(at(0), at(len)); out.cut[0] = cut; }
-  if (end) { put(at(L), at(L - len)); out.cut[1] = cut; }
+  const out = noHeads();
+  const put = (T, F) => { const d = hyp(T[0] - F[0], T[1] - F[1]) || 1; return putHead(out, kind, T, (T[0] - F[0]) / d, (T[1] - F[1]) / d, len, w, !!st.opacity); };
+  if (start) out.cut[0] = put(at(0), at(len));
+  if (end) out.cut[1] = put(at(L), at(L - len));
   return out;
 }
 /* ---------- corners ----------
@@ -5904,22 +5971,20 @@ function drawEntities(R, { fills, strokes, labels }, z) {
   for (const { k, runs, patches } of strokes) {
     if (zOf(k.e) !== z) continue;
     const heads = runs.flatMap((r) => r.items).map((it) => it.k.heads).filter(Boolean);
-    const cross = () => { for (const h of heads) for (const b of h.bars) { ctx.moveTo(b[0], b[1]); ctx.lineTo(b[2], b[3]); } };
+    const drawn = heads.some((h) => h.bars.length || h.lines.length), sharp = heads.some((h) => h.lines.length);
     ctx.globalAlpha = k.alpha;
     ctx.beginPath();
     for (const { items, closed } of runs) items.forEach((it, i) => tracePath(R, it.k.e, { on: i > 0, rev: it.rev, close: closed && i === items.length - 1, cut: it.k.heads && it.k.heads.cut }));
-    if (!k.dash.length) cross();
+    if (!k.dash.length) traceHeads(ctx, heads);
     ctx.setLineDash(k.dash);
     ctx.lineCap = k.cap;
-    if (runs.some((r) => r.closed || r.items.length > 1)) { ctx.lineJoin = 'miter'; ctx.miterLimit = MITER; }
+    if (sharp || runs.some((r) => r.closed || r.items.length > 1)) { ctx.lineJoin = 'miter'; ctx.miterLimit = MITER; }
     ctx.lineWidth = k.w; ctx.strokeStyle = k.col; ctx.stroke();
+    if (!sharp) { ctx.lineJoin = join; ctx.miterLimit = limit; }
+    if (k.dash.length && drawn) { ctx.beginPath(); traceHeads(ctx, heads); ctx.setLineDash([]); ctx.lineCap = 'butt'; ctx.stroke(); }
     ctx.lineJoin = join; ctx.miterLimit = limit;
-    if (k.dash.length && heads.some((h) => h.bars.length)) { ctx.beginPath(); cross(); ctx.setLineDash([]); ctx.lineCap = 'butt'; ctx.stroke(); }
     ctx.fillStyle = k.col;
-    for (const h of heads) {
-      for (const P of h.pts) { ctx.beginPath(); ctx.moveTo(P[0], P[1]); ctx.lineTo(P[2], P[3]); ctx.lineTo(P[4], P[5]); ctx.closePath(); ctx.fill(); }
-      for (const P of h.dots) { ctx.beginPath(); ctx.arc(P[0], P[1], P[2], 0, TAU); ctx.fill(); }
-    }
+    fillHeads(ctx, heads);
     for (const p of patches) fillCorner(ctx, p);
   }
   ctx.globalAlpha = 1;
@@ -6386,15 +6451,16 @@ function pvLine(R, a, b, dash) {
   const ctx = R.ctx, [ax, ay] = R.toS(a.x, a.y), [bx, by] = R.toS(b.x, b.y);
   ctx.save(); pvStyle(R, dash); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.restore();
 }
-/* The arrowhead of an arrow being drawn, at the size it will have. */
-function pvHead(R, a, b) {
+/* The end of an arrow being drawn, or of a line that gets another one (head),
+   at the size it will have. */
+function pvHead(R, a, b, head = 'arrow') {
   atRealSize(R, (Q) => {
-    const ctx = Q.ctx, [ax, ay] = Q.toS(a.x, a.y), [bx, by] = Q.toS(b.x, b.y), L = hyp(bx - ax, by - ay);
+    const ctx = Q.ctx, [ax, ay] = Q.toS(a.x, a.y), [bx, by] = Q.toS(b.x, b.y), L = hyp(bx - ax, by - ay), out = noHeads();
     if (!(L > 1e-6)) return;
-    const len = Math.min(symPx('arrow'), L * 0.9);
-    ctx.save(); ctx.fillStyle = R.pal.under; ctx.beginPath();
-    const P = headPts(bx, by, (bx - ax) / L, (by - ay) / L, len, len * 0.34);
-    ctx.moveTo(P[0], P[1]); ctx.lineTo(P[2], P[3]); ctx.lineTo(P[4], P[5]); ctx.closePath(); ctx.fill(); ctx.restore();
+    putHead(out, head, [bx, by], (bx - ax) / L, (by - ay) / L, Math.min(symPx('arrow') * HEAD_SHAPE[head][0], L * 0.9), symPx('line'), false);
+    ctx.save(); ctx.strokeStyle = ctx.fillStyle = R.pal.under; ctx.lineWidth = symPx('line'); ctx.lineJoin = 'miter'; ctx.miterLimit = MITER; ctx.setLineDash([]);
+    ctx.beginPath(); traceHeads(ctx, [out]); ctx.stroke(); fillHeads(ctx, [out]);
+    ctx.restore();
   });
 }
 function pvPoly(R, pts, closed, dash) {
@@ -6696,8 +6762,12 @@ const farEnough = (a, b, px = 4) => hyp(a.x - b.x, a.y - b.y) * app.V.s > px;
 /* ---------- Line / Arrow / Centerline ----------
    An arrow is a line with an arrowhead at its end. In a chain, the head moves
    to the last segment, so a bent arrow has only one. */
+/* The format of the lines drawn: an arrow, or the line taken from the library
+   (app.lineOf: one of UML, with its dashes and its end), which the Line tool
+   keeps until another tool is chosen. */
+const lineLook = (name) => (name === 'arrow' ? { arrow: 'end' } : name === 'line' && app.lineOf ? app.lineOf.style : null);
 function lineTool(name) {
-  const construction = name === 'centerline', arrow = name === 'arrow';
+  const construction = name === 'centerline';
   const T = {
     name,
     init: () => ({ a: null, prev: 0, down: null, drag: false, first: false, cur: null }),
@@ -6728,7 +6798,8 @@ function lineTool(name) {
       const end = lineEnd(ev, ts);
       const made = commitLine(ts, end);
       if (!made) { if (first) app.ts = T.init(); requestRender(); return; }
-      if (drag || (end.snap && end.snap.kind === 'point')) { app.ts = T.init(); app.inf = null; app.hud = null; }
+      // A line between two shapes ends where it meets the second one.
+      if (drag || (end.snap && (end.snap.kind === 'point' || (name === 'line' && app.lineOf)))) { app.ts = T.init(); app.inf = null; app.hud = null; }
       else {
         const L = app.sk.get(made);
         ts.prev = made;
@@ -6739,7 +6810,7 @@ function lineTool(name) {
     dbl() { T.cancel(); },
     cancel() { app.ts = T.init(); app.inf = null; app.hud = null; requestRender(); },
     busy: () => !!(app.ts && app.ts.a),
-    preview(R) { const ts = app.ts; if (ts && ts.a && ts.cur) { pvLine(R, ts.a, ts.cur, construction || app.opts.construction ? [9, 3, 2, 3] : null); if (arrow) pvHead(R, ts.a, ts.cur); } },
+    preview(R) { const ts = app.ts; if (ts && ts.a && ts.cur) { pvLine(R, ts.a, ts.cur, construction || app.opts.construction ? [9, 3, 2, 3] : (lineLook(name) || {}).dash ? [8, 4] : null); const lk = lineLook(name); if (lk && lk.arrow) pvHead(R, ts.a, ts.cur, lk.head); } },
   };
   function lineEnd(ev, ts) {
     const ex = new Set();
@@ -6768,10 +6839,11 @@ function lineTool(name) {
     const before = snapshot(), sk = app.sk;
     const id = sk.addLine(a.x, a.y, end.x, end.y, { construction: construction || app.opts.construction });
     const L = sk.get(id);
-    if (arrow) {
+    const look = lineLook(name);
+    if (look) {
       const P = ts.prev ? sk.get(ts.prev) : null;
-      if (P && P.style && P.style.arrow === 'end') { delete P.style.arrow; if (!Object.keys(P.style).length) delete P.style; }
-      L.style = { arrow: 'end' };
+      if (P && P.style && P.style.arrow === 'end') { delete P.style.arrow; delete P.style.head; if (!Object.keys(P.style).length) delete P.style; }
+      if (Object.keys(look).length) L.style = Object.assign({}, look);
     }
     snapRel(L.p1, a.snap);
     snapRel(L.p2, end.snap);
@@ -7747,6 +7819,7 @@ const SelectTool = {
     if (hit && hit.kind === 'c' && hit.dim) openModify(hit.id);
     else if (tn) editNoteText(tn.id);
     else if (hit && hit.kind === 'n') editNoteText(hit.id);
+    else if (!hit || hit.kind === 'e') writeInCopy(ev, hit);
   },
   cancel() {},
   busy: () => false,
@@ -7866,22 +7939,24 @@ function hideDialog() {
   app.dlgClose = null;
   if (f) f();
 }
-function confirmBox(title, text, okLabel, cancelLabel = 'Cancel') {
+/* A question answered by one button of `choices`, each [label, class, answer].
+   The last one has the focus; closing the dialog answers false. */
+function choiceBox(title, text, choices) {
   return new Promise((resolve) => {
     let done = false;
     const finish = (v) => { if (done) return; done = true; app.dlgClose = null; $('dlg').hidden = true; resolve(v); };
-    const ok = el('button', { class: 'btn primary', type: 'button', text: okLabel, onclick: () => finish(true) });
-    const cancel = el('button', { class: 'btn', type: 'button', text: cancelLabel, onclick: () => finish(false) });
-    showDialog({ title, body: [el('p', { text })], foot: [cancel, ok], small: true, onClose: () => finish(false) });
-    setTimeout(() => ok.focus(), 0);
+    const foot = choices.map(([label, cls, v]) => el('button', { class: 'btn' + (cls ? ' ' + cls : ''), type: 'button', text: label, onclick: () => finish(v) }));
+    showDialog({ title, body: [el('p', { text })], foot, small: true, onClose: () => finish(false) });
+    setTimeout(() => foot[foot.length - 1].focus(), 0);
   });
 }
+const confirmBox = (title, text, okLabel, cancelLabel = 'Cancel') => choiceBox(title, text, [[cancelLabel, '', false], [okLabel, 'primary', true]]);
 function confirmDiscard() {
   return confirmBox('Discard unsaved changes?', '“' + (app.doc.name || 'Untitled sketch') + '” has changes that are not saved yet.', 'Discard changes', 'Keep editing');
 }
 
 /* ---------- tool switching ---------- */
-function setTool(name) {
+function setTool(name, lineOf = null) {
   if (!TOOLS[name]) return;
   if (app.placing) placeNow();
   const prev = TOOLS[app.tool];
@@ -7895,7 +7970,7 @@ function setTool(name) {
   if (name === 'centerline' || (app.opts.construction && DRAW_TOOLS.includes(name))) revealConstruction();
   if (app.mathView && !mathTool(name)) { setMathView(false); toast('Back to the graphical view: the mathematical one does not show ' + (name === 'sheet' ? 'the sheet.' : 'annotations.')); }
   if (name === 'dim' && !app.showDims) { setShowDims(true); toast('Dimensions are shown again so you can see the new one.'); }
-  app.tool = name;
+  app.tool = name; app.lineOf = lineOf;
   app.inf = null; app.hud = null; app.hover = null;
   app.ts = TOOLS[name].init ? TOOLS[name].init() : {};
   if (name !== 'select') app.sel = [];
@@ -8153,7 +8228,8 @@ function pasteClip(text, at, by) {
   const tplMap = new Map(), tplVars = new Map();
   for (const t of F.templates.values()) {
     let mine = sk.templates.get(t.id);
-    if (t.lib) mine = [...sk.templates.values()].find((o) => o.lib === t.lib && o.rev === t.rev);
+    // A built-in shape is drawn at the scale of the drawing, which may have changed since.
+    if (t.lib) mine = [...sk.templates.values()].find((o) => o.lib === t.lib && o.rev === t.rev && (!isStock(t.lib) || JSON.stringify(o.frag) === JSON.stringify(t.frag)));
     else if (!(same && mine && mine.name === t.name)) mine = [...sk.templates.values()].find((o) => !o.lib && o.name.toLowerCase() === t.name.toLowerCase());
     if (mine) {
       tplMap.set(t.id, mine.id);
@@ -8186,7 +8262,7 @@ function pasteClip(text, at, by) {
     if (!gid) return 0;
     if (!groups.has(gid)) {
       const g = F.groups.get(gid), mine = sk.groups.get(gid);
-      if (g && g.tpl && tplMap.has(g.tpl)) { const ng = sk.addGroup(g.name, g.color); Object.assign(sk.groups.get(ng), { tpl: tplMap.get(g.tpl) }, g.size ? { size: g.size.slice() } : null, g.fill ? { fill: g.fill } : null, g.group ? { group: groupOf(g.group) } : null); groups.set(gid, ng); }
+      if (g && g.tpl && tplMap.has(g.tpl)) { const ng = sk.addGroup(g.name, g.color); Object.assign(sk.groups.get(ng), { tpl: tplMap.get(g.tpl) }, g.size ? { size: g.size.slice() } : null, g.fill ? { fill: g.fill } : null, g.fillOp ? { fillOp: g.fillOp } : null, g.group ? { group: groupOf(g.group) } : null); K.numberCopies(sk); groups.set(gid, ng); }
       else groups.set(gid, !g ? 0 : mine && mine.name === g.name && !mine.tpl ? gid : sk.addGroup(g.name, g.color));
     }
     return groups.get(gid);
@@ -8250,7 +8326,7 @@ function pasteClip(text, at, by) {
     if (c.tk && inInst(sk.itemOf(refs[0]).group)) n.tk = c.tk;
     if (c.off && n.tk) n.off = true;
     if (!c.dim) continue;
-    n.name = sk.nextDimName();
+    if (c.name || !n.off) n.name = sk.nextDimName(); // those out of sight in a built-in shape have none
     if (c.name) names.set(c.name.toLowerCase(), n.name);
     if (c.hidden || (c.off && !n.off)) n.hidden = true;
     const g = groupOf(c.group);
@@ -8519,7 +8595,7 @@ const TOOL_META = {
 };
 function hintFor(name) {
   switch (name) {
-    case 'line': return 'Click to start, then click for each segment. Double-click or press Esc to end the chain. Press and drag draws one line.';
+    case 'line': return app.lineOf ? app.lineOf.hint + ' Click in between to bend the line. Press Esc to end.' : 'Click to start, then click for each segment. Double-click or press Esc to end the chain. Press and drag draws one line.';
     case 'arrow': return 'Click to start, then click where the arrow points. Click again to bend it: the head moves to the last segment. Double-click or press Esc to end. Press and drag draws one arrow.';
     case 'centerline': return 'Draws construction lines. Use them as mirror axes and symmetry lines.';
     case 'rect': return { corner: 'Click a corner, then the opposite corner, or press and drag.', center: 'Click the center, then a corner. Construction diagonals keep it centered.', '3pt': 'Click two corners to set one side, then click to set the width.' }[app.opts.rect];
@@ -8557,12 +8633,12 @@ function renderPM() {
   app.pmFields = [];
   app.pmEntity = null;
   const frag = [];
-  let title = TOOL_META[app.tool][0], icon = TOOL_META[app.tool][1];
+  let title = TOOL_META[app.tool][0], icon = TOOL_META[app.tool][1], tail = ''; // tail: what a long title must not push out
   if (app.tool !== 'select') pmTool(frag);
   else if (!app.sel.length) pmSketch(frag);
-  else { const t = pmSelection(frag); title = t.title; icon = t.icon; if (shapeTab()) pmCopyChoice(frag); }
+  else { const t = pmSelection(frag); title = t.title; icon = t.icon; tail = t.tail || ''; if (shapeTab()) pmCopyChoice(frag); }
   if (shapeTab() && app.tool === 'select' && !app.sel.length) { title = 'Shape'; icon = 'i-template'; }
-  $('pmTitle').textContent = title;
+  if (tail) $('pmTitle').replaceChildren(el('span', { class: 'cut', text: title, title }), ' ', el('span', { text: tail })); else $('pmTitle').textContent = title;
   $('pmIcon').firstElementChild.setAttribute('href', '#' + icon);
   $('pmTools').replaceChildren(...(app.tool === 'select' ? pmActions() : []));
   const key = app.tool + ' ' + app.sel.join(), top = pmAbout.doc === app.doc && pmAbout.key === key ? body.scrollTop : 0;
@@ -8727,14 +8803,14 @@ function pmSketch(out) {
     tip('Move.', 'Drag anything blue. Black geometry is fully defined. With several items selected, dragging one moves them all.'),
     tip('Copy.', kbd('Ctrl+C'), ' copies the selection with its relations and dimensions; ', kbd('Ctrl+V'), ' pastes it and ', kbd('Ctrl+D'), ' duplicates it. The copy follows the mouse until you click; ', kbd('Esc'), ' cancels it.'),
     tip('Turn.', kbd('R'), ' turns the selection 90°, or a copy while you place it. With nothing selected, ', kbd('R'), ' draws a rectangle.'),
-    tip('Shapes.', 'The Shapes button, at the bottom of the toolbar, keeps the shapes you draw once and place in any drawing. Each copy can have its own texts (J1, J2…).'),
+    tip('Shapes.', 'The Shapes button, at the bottom of the toolbar, has ready-made shapes (standard, UML, flowchart) and keeps yours. Double-click a copy to write in it.'),
     tip('View.', 'Wheel zooms, middle or right drag pans, ', kbd('F'), ' fits the sketch. ', kbd('Shift+R'), ' and ', kbd('Shift+D'), ' hide relations and dimensions.'))));
 }
 function relationsFor(ids) {
   const sk = app.sk, set = new Set(ids);
   for (const id of ids) for (const p of sk.ownedPoints(id)) set.add(p);
   const rows = [];
-  for (const c of sk.cons.values()) if (!c.dim && c.refs.some((r) => set.has(r))) rows.push(c);
+  for (const c of sk.cons.values()) if (!c.dim && !c.off && c.refs.some((r) => set.has(r))) rows.push(c); // off: hidden in the shape of a copy
   rows.sort((a, b) => (a.implicit ? 1 : 0) - (b.implicit ? 1 : 0));
   return rows;
 }
@@ -8807,11 +8883,21 @@ function relTiles(avail) {
     }, glyphIco(K.REL_INFO[all[0]].glyph));
   }));
 }
+/* A copy of a shape: its relations are those of the shape, so only the ones that attach it to the drawing are listed. */
+function pmCopyOnly(out, copy) {
+  const ents = selEnts(), rels = relationsFor(ents).filter((c) => !c.tk);
+  pmCopy(out, copy);
+  if (rels.length) out.push(sec('Attached by', relTags(rels)));
+  if (!app.mathView) pmStyle(out, formatTargets(ents));
+  pmOrganize(out, app.sel);
+  return copyName(copy);
+}
 function pmSelection(out) {
   const sk = app.sk, ents = selEnts(), cons = selCons(), notes = selNotes();
   const dims = cons.filter((id) => sk.cons.get(id).dim);
   const total = ents.length + cons.length + notes.length;
-  const pics = selPictures();
+  const pics = selPictures(), copy = soleCopy();
+  if (copy) return pmCopyOnly(out, copy);
   if (pics.length && !total) return pmPictures(out, pics);
   if (notes.length && !ents.length && !cons.length) return pmNotes(out, notes);
   if (!ents.length && !notes.length && dims.length === 1 && cons.length === 1) {
@@ -8827,7 +8913,6 @@ function pmSelection(out) {
     out.push(sec(dims.length ? 'Relations and dimensions' : 'Relations', el('ul', { class: 'rel-list' }, cons.map((id) => relRow(sk.cons.get(id))))));
     return { title: cons.length === 1 ? relLabel(sk.cons.get(cons[0]).type) : total + ' items', icon: 'i-relation' };
   }
-  pmCopy(out);
   const rels = relationsFor(ents);
   if (rels.length) out.push(sec('Relations', relTags(rels)));
   out.push(sec('Add a relation', relTiles(K.availableRelations(sk, ents))));
@@ -9128,10 +9213,13 @@ function opacitySlider(id, title, values, set, exact) {
   });
   return [range, lab];
 }
+const HEAD_OUTLINE = { triangle: [[8, -5], [0, 10]], diamond: [[5.5, -3.8], [5.5, 3.8], [-5.5, 3.8]], soliddiamond: [[5.5, -3.8], [5.5, 3.8], [-5.5, 3.8]] };
 function arrowPreview(kind, head = 'arrow') {
   const s = svgEl('svg', { viewBox: '0 0 30 14', 'aria-hidden': 'true' });
   s.append(svgEl('path', { d: 'M4 7h22', stroke: 'currentColor', 'stroke-width': '1.6' }));
   const put = (x, d) => s.append(head === 'dot' ? svgEl('circle', { cx: x, cy: 7, r: 3.4, fill: 'currentColor' })
+    : head === 'open' ? svgEl('path', { d: 'M' + (x + 6 * d) + ' 2.5L' + (x - d) + ' 7l' + 7 * d + ' 4.5', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.6' })
+    : HEAD_OUTLINE[head] ? svgEl('path', { d: 'M' + (x - d) + ' 7' + HEAD_OUTLINE[head].map(([u, v]) => 'l' + u * d + ' ' + v).join('') + 'z', fill: head === 'soliddiamond' ? 'currentColor' : 'var(--field)', stroke: 'currentColor', 'stroke-width': '1.4' })
     : head === 'cross' ? svgEl('path', { d: 'M' + (x - 3.5) + ' 3.5l7 7m0-7l-7 7', stroke: 'currentColor', 'stroke-width': '1.6' })
       : svgEl('path', { d: 'M' + (x - 2 * d) + ' 7l' + 8 * d + '-4v8z', fill: 'currentColor' }));
   if (kind === 'start' || kind === 'both') put(4, 1);
@@ -9176,13 +9264,13 @@ function pmStyle(out, items) {
       }
       kids.push(fmtRow(ga));
       if (arrowed.length) {
-        const gh = el('div', { class: 'optgrid three', id: 'segHead', role: 'group', 'aria-label': 'Shape of the line ends' });
+        const gh = el('div', { class: 'optgrid seven', id: 'segHead', role: 'group', 'aria-label': 'Shape of the line ends' });
         for (const [k, lab] of Object.entries(HEAD_NAMES)) {
           const b = optBtn(arrowPreview('end', k), hd === k, lab, () => applyStyle(arrowed, { head: k === 'arrow' ? null : k }));
           b.dataset.v = k;
           gh.append(b);
         }
-        kids.push(fmtRow(gh, bare(sizeField('pmRealArrowE', { arrow: 'Arrow length', dot: 'Point diameter', cross: 'Cross width' }[hd] || 'Size of the line ends', arrowed, (e) => e.style.arrowMm || toMm(headSize(e)), (v) => applyStyle(arrowed, { arrowMm: v })))));
+        kids.push(fmtRow(gh, bare(sizeField('pmRealArrowE', { arrow: 'Arrow length', open: 'Arrow length', triangle: 'Triangle length', diamond: 'Diamond length', soliddiamond: 'Diamond length', dot: 'Point diameter', cross: 'Cross width' }[hd] || 'Size of the line ends', arrowed, (e) => e.style.arrowMm || toMm(headSize(e)), (v) => applyStyle(arrowed, { arrowMm: v })))));
       }
     }
   }
@@ -9705,7 +9793,7 @@ function loadSketch(sk, meta, view) {
   K.solve(sk);
   app.sk = sk;
   app.doc = { id: meta.id || null, name: meta.name || 'Untitled sketch', where: meta.where || null, file: meta.file || null, dirty: !!meta.dirty, example: !!meta.example };
-  if ([...sk.cons.values()].filter((c) => !c.dim).length > MANY_RELATIONS) app.doc.manyRel = true;
+  if ([...sk.cons.values()].filter((c) => !c.dim && !c.off).length > MANY_RELATIONS) app.doc.manyRel = true;
   app.undo = []; app.redo = []; app.sel = []; app.hover = null; app.hoverCon = null;
   app.selGroups = []; app.hoverGroup = 0; app.hideMemo = null;
   closeNoteEditor(false);
@@ -10057,9 +10145,10 @@ function buildDXF() {
     if (e.construction || !sk.entVisible(e.id)) continue;
     const heads = arrowHeads(R, e, entLook(R, e).width);
     if (!heads) continue;
-    for (const P of heads.pts) solid(props(e), W(P[0], P[1]), W(P[2], P[3]), W(P[4], P[5]));
+    for (const P of heads.pts) for (let i = 2; i + 3 < P.length; i += 2) solid(props(e), W(P[0], P[1]), W(P[i], P[i + 1]), W(P[i + 2], P[i + 3]));
     for (const [x, y, r] of heads.dots) for (let i = 0, q = (j) => W(x + r * Math.cos(j * TAU / 24), y + r * Math.sin(j * TAU / 24)); i < 24; i++) solid(props(e), W(x, y), q(i), q(i + 1));
-    for (const b of heads.bars) { const p = W(b[0], b[1]), q = W(b[2], b[3]); E.push('0', 'LINE', ...props(Object.assign({}, e, { style: Object.assign({}, e.style, { dash: null }) })), '10', n(p[0]), '20', n(p[1]), '30', '0.0', '11', n(q[0]), '21', n(q[1]), '31', '0.0'); }
+    const strokes = heads.bars.concat(heads.lines.flatMap(({ p, closed }) => p.flatMap((_, i) => (i % 2 || (!closed && i + 2 >= p.length) ? [] : [[p[i], p[i + 1], p[(i + 2) % p.length], p[(i + 3) % p.length]]]))));
+    for (const b of strokes) { const p = W(b[0], b[1]), q = W(b[2], b[3]); E.push('0', 'LINE', ...props(Object.assign({}, e, { style: Object.assign({}, e.style, { dash: null }) })), '10', n(p[0]), '20', n(p[1]), '30', '0.0', '11', n(q[0]), '21', n(q[1]), '31', '0.0'); }
   }
   for (const { e, label, size, rows } of labelLayouts(s)) for (const r of rows) text(props(e).slice(0, 2), [r.x, r.y - size * (r.k || 1) * (0.8 + (LABEL_LH - 1) / 2)], size * (r.k || 1) * 0.72, label.align || 'center', r.t);
   for (const nt of sk.notes.values()) {
@@ -10219,7 +10308,7 @@ function savePrefs() {
   if (app.readonly) return;
   lsSet(LS_PREFS, JSON.stringify({
     opts: app.opts, showRel: app.showRel, showDims: app.showDims, snapGrid: app.snapGrid, gridSize: app.gridSize,
-    colorMode: app.colorMode, showNames: app.showNames, side: app.sidePref, showGrid: app.showGrid, showHelp: app.showHelp, showOrigin: app.showOrigin,
+    colorMode: app.colorMode, showNames: app.showNames, side: app.sidePref, showGrid: app.showGrid, showHelp: app.showHelp, showOrigin: app.showOrigin, shapeSecs,
   }));
 }
 function loadPrefs() {
@@ -10238,6 +10327,7 @@ function loadPrefs() {
     if (typeof p.showOrigin === 'boolean') app.showOrigin = p.showOrigin;
     if (typeof p.showHelp === 'boolean') app.showHelp = p.showHelp;
     if (typeof p.side === 'boolean') app.sidePref = p.side;
+    if (p.shapeSecs) for (const k of Object.keys(shapeSecs)) if (typeof p.shapeSecs[k] === 'boolean') shapeSecs[k] = p.shapeSecs[k];
   } catch (e) { /* defaults */ }
 }
 function openExample() {
@@ -10427,7 +10517,7 @@ function onKeyUp(e) {
 function wireUI() {
   for (const b of document.querySelectorAll('[data-tool]')) b.addEventListener('click', () => {
     // There is no Select button: a click on the tool in use goes back to it.
-    setTool(b.dataset.tool === app.tool ? 'select' : b.dataset.tool);
+    setTool(b.dataset.tool === app.tool && !app.lineOf ? 'select' : b.dataset.tool);
     openPanelOnNarrow(false);
     if (window.matchMedia('(max-width: 760px)').matches && app.side) openSide(false);
   });
@@ -12767,7 +12857,7 @@ function openEquations() {
     vt.append(vb);
     parts.push(el('div', { class: 'eq-sec' }, el('h3', { text: 'Global variables' }), el('div', { class: 'eq-wrap' }, vt)));
     // dimensions
-    const dims = [...sk.cons.values()].filter((c) => c.dim);
+    const dims = [...sk.cons.values()].filter((c) => c.dim && c.name);
     dims.sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
     const dt = el('table', { class: 'eq-table' }, el('thead', {}, el('tr', {}, ...['Name', 'Kind', 'Value or equation', 'Result'].map((h) => el('th', { text: h })))));
     const db = el('tbody');
@@ -13047,11 +13137,11 @@ function detachInstance(gid) {
   const t = sk.templates.get(g.tpl), vars = new Set(t ? t.params.filter((p) => p.v).map((p) => p.v.toLowerCase()) : []);
   for (const c of sk.cons.values()) if (c.group === gid && c.expr && vars.has(c.expr.trim().toLowerCase())) c.expr = null;
   // What the shape kept out of sight is hidden like anything else from now on.
-  const plain = (o, hide) => { delete o.tk; if (o.off && hide) o.hidden = true; delete o.off; };
+  const plain = (o, hide) => { delete o.tk; if (o.off && hide) o.hidden = true; delete o.off; if (o.dim && !o.name) o.name = sk.nextDimName(); };
   for (const e of sk.ents.values()) if (e.group === gid) plain(e, true);
   for (const c of sk.cons.values()) if (c.tk && c.refs.some((r) => { const e = sk.itemOf(r); return e && e.group === gid; })) plain(c, c.dim);
   for (const n of sk.notes.values()) if (n.group === gid) delete n.tk;
-  delete g.tpl; delete g.size; delete g.fill;
+  delete g.tpl; delete g.size; delete g.fill; delete g.fillOp; delete g.no;
   if (!g.group) return;
   for (const all of [sk.ents, sk.cons, sk.notes]) for (const o of all.values()) if (o.group === gid) o.group = g.group;
   sk.groups.delete(gid);
@@ -13166,6 +13256,7 @@ function copyRows(gid) {
   return [
     n && ctxRow('i-template', 'Update ' + copiesText(n) + ' to the new shape', '', () => updateCopies(rec.id)),
     rec && ctxRow('i-edit', 'Edit the shape…', '', () => openShapeEditor(rec.id)),
+    isStock(t.lib) && ctxRow('i-edit', 'Make your own version…', '', () => openShapeEditor(t.lib)),
     ctxRow('i-unlink', t.lib ? 'Detach from the library' : 'Detach from its template', '', () => detachInstanceUI(gid)),
   ];
 }
@@ -13190,6 +13281,44 @@ function placeShape(rec) {
   }), app.mouse.inside ? { x: app.mouse.x, y: app.mouse.y } : null);
 }
 
+/* ---------- writing in a copy ----------
+   A double-click in a copy writes in the outline under the pointer, whether it
+   has a text yet or not; on a copy with no such outline (an actor), it opens
+   the text that goes with it. */
+function writeInCopy(ev, hit) {
+  const sk = app.sk, own = hit ? instOf(hit.kind + hit.id) : 0;
+  if (app.mathView || (hit && !own)) return;
+  let best = null, least = Infinity, size = null;
+  for (const g of sk.groups.values()) {
+    const t = g.tpl && sk.templates.get(g.tpl), b = t && t.lib && (!own || g.id === own) && shownBox(sk, g.id);
+    if (!b || (!own && (ev.x < b.x0 || ev.x > b.x1 || ev.y < b.y0 || ev.y > b.y1))) continue;
+    const edges = [...sk.ents.values()].filter((e) => e.group === g.id && e.type !== 'point' && !e.construction && sk.entVisible(e.id)), net = K.endNodes(sk, segsOf(edges));
+    for (const e of edges) {
+      const poly = labelShape(sk, e, net), lab = !!(e.style && e.style.label);
+      if (!poly || !(inPoly(poly.flatMap((p) => [p.x, p.y]), ev.x, ev.y) || (hit && sk.topOf(hit.id) === e.id))) continue;
+      const area = Math.abs(poly.reduce((s, p, i) => { const q = poly[(i + 1) % poly.length]; return s + p.x * q.y - q.x * p.y; }, 0) / 2);
+      if (area < least * (1 - 1e-6) || (lab && !(best.style && best.style.label) && area < least * (1 + 1e-6))) { best = e; least = area; size = polyBox(poly); }
+    }
+  }
+  if (!best) {
+    const texts = own ? [...sk.notes.values()].filter((n) => n.group === own && n.type === 'text') : [];
+    if (texts.length === 1) editNoteText(texts[0].id);
+    return;
+  }
+  const lock = lockedIn(keyE(best.id)), l = (best.style && best.style.label) || { text: '', mm: newTextMM() }, gid = best.group;
+  if (lock) { toast(lockedMsg(lock, 'text')); return; }
+  setSel(instMembers(gid));
+  const w = Math.max(150, (size.x1 - size.x0) * 0.8 * app.V.s), h = editorPx(l.mm) * 1.3 * l.text.split('\n').length, [x, y] = toS((size.x0 + size.x1) / 2, l.valign === 'top' ? size.y1 : l.valign === 'bottom' ? size.y0 : (size.y0 + size.y1) / 2);
+  const left = l.align === 'left' ? toS(size.x0, 0)[0] : l.align === 'right' ? toS(size.x1, 0)[0] - w : x - w / 2;
+  openTextEditor(left, l.valign === 'top' ? y : y - h / (l.valign === 'bottom' ? 1 : 2) - 4, Object.assign({}, l, { align: l.align || 'center', wrap: w / app.V.s }), true, (patch) => {
+    const e = app.sk.get(best.id);
+    if (!e) return;
+    applyStyle([e], { label: K.cleanLabel(Object.assign({}, l, patch)) });
+    if (app.sk.groups.has(gid)) setSel(instMembers(gid));
+  });
+}
+const polyBox = (poly) => ({ x0: Math.min(...poly.map((p) => p.x)), y0: Math.min(...poly.map((p) => p.y)), x1: Math.max(...poly.map((p) => p.x)), y1: Math.max(...poly.map((p) => p.y)) });
+
 /* ---------- updating the copies of a shape that has changed ----------
    Each copy is drawn again from the new shape, where the old one was: what is
    still in the shape keeps its id, so the relations, dimensions and notes of
@@ -13206,7 +13335,7 @@ function updateCopies(id) {
   for (const ot of olds) for (const g of instancesOf(ot.id)) { const p = planCopy(g, ot, t); if (p) plans.push(p); }
   const J = sk.toJSON();
   for (const p of plans) redrawCopy(J, p, t);
-  for (const g of J.groups) if (plans.some((p) => p.g.id === g.id)) { g.tpl = t.id; if (!t.allow.size) delete g.size; if (!t.allow.fill) delete g.fill; if (g.name === plans.find((p) => p.g.id === g.id).ot.name) g.name = t.name; }
+  for (const g of J.groups) if (plans.some((p) => p.g.id === g.id)) { g.tpl = t.id; if (!t.allow.size) delete g.size; if (!t.allow.fill) { delete g.fill; delete g.fillOp; } if (g.name === plans.find((p) => p.g.id === g.id).ot.name) g.name = t.name; }
   const used = new Set(J.groups.map((g) => g.tpl));
   J.templates = J.templates.filter((o) => o.id === t.id || !olds.some((q) => q.id === o.id) || used.has(o.id));
   app.sk = K.Sketch.fromJSON(J);
@@ -13394,13 +13523,17 @@ function paintCopy(gid) {
     if (e.group !== gid || !on.has(e.tk)) continue;
     const st = Object.assign({}, e.style), was = own.get(e.tk) || {}, v = g.fill || was.fill;
     delete st.fill; delete st.fillOp;
-    if (v && v !== 'none') { st.fill = v; if (was.fillOp !== undefined) st.fillOp = was.fillOp; }
+    const op = g.fillOp || was.fillOp;
+    if (v && v !== 'none') { st.fill = v; if (op !== undefined) st.fillOp = op; }
     if (Object.keys(st).length) e.style = st; else delete e.style;
   }
 }
-function setCopyFill(g, t, v) {
+const fillOpOf = (e) => (e && e.style && e.style.fillOp !== undefined ? e.style.fillOp : FILL_OPACITY);
+/* fill: a color or null for none; fillOp: its opacity. What the shape has itself is not kept in the copy. */
+function setCopyFill(g, t, { fill, fillOp }) {
   const before = snapshot(), on = backEdges(t), was = t.frag.entities.find((o) => on.has(o.id)), own = (was && was.style && was.style.fill) || 'none';
-  if ((v || 'none') === own) delete g.fill; else g.fill = v || 'none';
+  if (fill !== undefined) { if ((fill || 'none') === own) delete g.fill; else g.fill = fill || 'none'; }
+  if (fillOp !== undefined) { if (fillOp === fillOpOf(was)) delete g.fillOp; else g.fillOp = fillOp; }
   paintCopy(g.id);
   commit(before);
 }
@@ -13431,7 +13564,9 @@ function stretchShape(S0, fx, fy, held, base = [1, 1]) {
   let wide = Math.min;
   const radius = (u, v) => wide(base[0] * u, base[1] * v) / wide(base[0], base[1]);
   for (wide of [Math.min, Math.max]) {
-    let u = fx || 1, v = fy || 1, last = Infinity;
+    let u = fx || 1, v = fy || 1, last = Infinity, was = null;
+    // The next try: in proportion at first, then along the line through the last two.
+    const next = (k, r, f, k0, r0) => { const m = (r - r0) / (k - k0), t = k + (f - r) / m; return m > 0.05 && m < 20 && t > 0 ? t : k * f / r; };
     for (let i = 0; i < 8; i++) {
       const T = stretchOnce(J, u, v, radius(u, v), held);
       if (!T) break;
@@ -13439,8 +13574,10 @@ function stretchShape(S0, fx, fy, held, base = [1, 1]) {
       if (!best || q.err < best.err * 0.99) best = q;
       if (q.err < 1e-7 || q.err > last * 0.9) break;
       last = q.err;
-      if (fx) u *= fx / q.r[0];
-      if (fy) v *= fy / q.r[1];
+      const now = { u, v, r: q.r };
+      if (fx) u = was ? next(u, q.r[0], fx, was.u, was.r[0]) : u * fx / q.r[0];
+      if (fy) v = was ? next(v, q.r[1], fy, was.v, was.r[1]) : v * fy / q.r[1];
+      was = now;
     }
     if (best && best.err < 1e-3) break;
   }
@@ -13459,6 +13596,11 @@ function stretchShape(S0, fx, fy, held, base = [1, 1]) {
   }
   K.syncTexts(T);
   return T;
+}
+/* The center of the circle through three points, or null when they are in line. */
+function middleOf(a, b, c) {
+  const ux = b.x - a.x, uy = b.y - a.y, vx = c.x - a.x, vy = c.y - a.y, d = 2 * (ux * vy - uy * vx), u = ux * ux + uy * uy, v = vx * vx + vy * vy;
+  return Math.abs(d) > 1e-9 * (u + v) ? { x: a.x + (u * vy - v * uy) / d, y: a.y + (v * ux - u * vx) / d } : null;
 }
 function stretchOnce(J, u, v, k, held) {
   const S = K.Sketch.fromJSON(JSON.parse(J)), all = [...S.cons.entries()], dims = [...S.cons.values()].filter((c) => c.dim && !c.driven);
@@ -13479,6 +13621,13 @@ function stretchOnce(J, u, v, k, held) {
   for (const n of S.notes.values()) {
     if (n.box) { const m = S.get(n.box.mid); S.X[m.x] *= u; S.X[m.y] *= v; }
     for (const a of S.noteAnchors(n).map((q) => n[q])) if (a && a.k === 'free') { a.x *= u; a.y *= v; }
+  }
+  // An arc with a point on it goes through its three points again, or the solver would move them.
+  for (const c of all.map((q) => q[1])) {
+    const e = c.type === 'pointOnCircle' && S.get(c.refs[1]);
+    if (!e || e.type !== 'arc') continue;
+    const o = middleOf(S.P(e.p1), S.P(c.refs[0]), S.P(e.p2)), m = S.get(e.c);
+    if (o) { S.X[m.x] = o.x; S.X[m.y] = o.y; }
   }
   for (const c of [...free, ...follow]) S.cons.delete(c.id);
   if (!K.solve(S).ok) return null;
@@ -13539,7 +13688,7 @@ function endStretch(st, before) {
   const g = app.sk.groups.get(st.gid), [rx, ry] = st.odd ? [st.r[1], st.r[0]] : st.r, name = app.sk.templates.get(g.tpl).name;
   if (Math.abs(rx - 1) < 1e-6 && Math.abs(ry - 1) < 1e-6) {
     restoreSnap(before); refresh();
-    toast(st.some ? 'The locked dimensions of “' + name + '” hold its size. Make them editable in the shape to let its copies be resized.' : 'The size of this copy is held by what it is attached to.');
+    toast(isStock(app.sk.templates.get(g.tpl).lib) ? '“' + name + '” keeps this size.' : st.some ? 'The locked dimensions of “' + name + '” hold its size. Make them editable in the shape to let its copies be resized.' : 'The size of this copy is held by what it is attached to.');
     return;
   }
   const size = [rx, ry].map((r, i) => +((st.size ? st.size[i] : 1) * r).toPrecision(12));
@@ -13589,13 +13738,12 @@ function copyDragMove(g, ev) {
   schedulePMValues();
 }
 /* In the panel, with a copy selected: what its shape lets it change. */
-function pmCopy(out) {
-  const c = soleCopy();
-  if (!c) return;
-  const { g, t } = c, on = t.allow.fill && !app.mathView ? backEdges(t) : new Set(), rows = [];
+function pmCopy(out, { g, t }) {
+  const on = t.allow.fill && !app.mathView ? backEdges(t) : new Set(), rows = [];
   if (on.size) {
     const e = [...app.sk.ents.values()].find((q) => q.group === g.id && on.has(q.tk)), cur = (e && e.style && e.style.fill) || null;
-    rows.push(fmtRow(el('span', { class: 'lab', text: 'Background' }), colorBtn(cur, 'Background: the color inside this copy', 'none', (v) => setCopyFill(g, t, v)), cur ? null : el('span', { class: 'lab', text: 'None' })));
+    rows.push(fmtRow(el('span', { class: 'lab', text: 'Background' }), colorBtn(cur, 'Background: the color inside this copy', 'none', (v) => setCopyFill(g, t, { fill: v })),
+      ...(cur ? [el('span', { class: 'lab push', text: 'Opacity' }), bare(numField('pmCopyOp', 'Opacity of the background', Math.round(fillOpOf(e) * 100), '%', false, (v) => setCopyFill(g, t, { fillOp: typedOpacity(v) })))] : [el('span', { class: 'lab', text: 'None' })])));
   }
   const b = t.allow.size && shownBox(app.sk, g.id);
   if (b) {
@@ -13604,6 +13752,64 @@ function pmCopy(out) {
     rows.push(el('div', { class: 'fields two' }, ...field('pmCopyW', 'Width', w, (f) => set(f, null)), ...field('pmCopyH', 'Height', h, (f) => set(null, f))));
   }
   if (rows.length) out.push(sec('This copy', ...rows));
+  const texts = copyTexts(g, t);
+  if (texts.length) out.push(sec(texts.length > 1 ? 'Texts' : 'Text', el('div', { class: 'copy-texts' }, texts.map((q, i) => wordsField('pmCopyText' + i, q)))));
+}
+/* The name of a copy: that of its shape, and its number in the drawing. */
+const copyName = ({ g, t }) => ({ title: (shapeLib.get(t.lib) || t).name, tail: '#' + g.no, icon: 'i-template' });
+/* The texts that can be set on a copy: those its shape leaves editable, and
+   what was written in it besides. { text, hint, set(text) } */
+function copyTexts(g, t) {
+  const sk = app.sk, out = [], first = (s) => scriptText(s).split('\n')[0], edges = [...sk.ents.values()].filter((e) => e.group === g.id && e.type !== 'point' && keyAlive(keyE(e.id)));
+  const label = (e, was) => {
+    const l = (e.style && e.style.label) || was || { text: '', mm: newTextMM() };
+    out.push({ text: e.style && e.style.label ? l.text : '', hint: was ? first(was.text) : 'Text inside the shape', set: (v) => applyStyle([app.sk.get(e.id)], { label: K.cleanLabel(Object.assign({}, l, retyped(l, v))) }) });
+  };
+  for (const p of t.params) if (p.kind === 'text' && !p.shared) {
+    const n = [...sk.notes.values()].find((o) => o.group === g.id && o.tk === p.key), was = t.frag.notes.find((o) => o.id === p.key);
+    if (n && keyAlive(keyN(n.id))) out.push({ text: n.text || '', hint: was ? first(was.text || '') : '', set: (v) => (n.type === 'text' ? setNoteText([n], (o) => retyped(o, v)) : patchNotes([n], { text: v })) });
+  }
+  if (app.mathView) return out; // it does not show the labels
+  const keys = new Map(t.params.filter((p) => p.kind === 'label').map((p) => [p.key, p]));
+  for (const p of keys.values()) { const e = !p.shared && edges.find((o) => o.tk === p.key), was = t.frag.entities.find((o) => o.id === p.key); if (e) label(e, was && was.style && was.style.label); }
+  for (const e of edges) if (!keys.has(e.tk) && e.style && e.style.label) label(e);
+  // A ready-made shape without any text can have one.
+  if (!out.length && isStock(t.lib) && !t.params.some((p) => p.kind !== 'dim')) { const on = backEdges(t), e = edges.find((o) => on.has(o.tk)); if (e) label(e); }
+  return out;
+}
+/* Other words in a text: the letters that stay keep their look. */
+function retyped(o, text) {
+  const T = lookChars(o), old = T.chars.map((q) => q.c).join(''), most = Math.min(old.length, text.length);
+  let a = 0, z = 0;
+  while (a < most && old[a] === text[a]) a++;
+  while (z < most - a && old[old.length - 1 - z] === text[text.length - 1 - z]) z++;
+  putChars(T, a, old.length - z, text.slice(a, text.length - z));
+  return fromChars(T);
+}
+/* A field for the words alone. Setting them draws the panel again, so the one the user goes to next gets the focus back. */
+function wordsField(id, q) {
+  const inp = el('textarea', { id, class: 'field-text', rows: '1', spellcheck: 'false', placeholder: q.hint, 'aria-label': q.hint || 'Text', title: 'Enter to set it, Shift+Enter for a new line. Double-click the text on the drawing to change its look.' });
+  inp.value = q.text;
+  let last = inp.value;
+  const apply = (next) => {
+    if (inp.value === last) return;
+    last = inp.value;
+    q.set(inp.value.replace(/\s+$/, ''));
+    const to = next && $(next);
+    if (to) { to.focus(); if (to.select) to.select(); }
+  };
+  // A press on the drawing must find the text already set.
+  const away = (e) => { if (!$('pmBody').contains(e.target)) apply(); };
+  inp.addEventListener('focus', () => document.addEventListener('pointerdown', away, true));
+  inp.addEventListener('blur', () => document.removeEventListener('pointerdown', away, true));
+  inp.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.isComposing) return;
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); apply(id); }
+    else if (e.key === 'Escape') { inp.value = last; inp.blur(); }
+  });
+  inp.addEventListener('focusout', (e) => { const to = e.relatedTarget && $('pmBody').contains(e.relatedTarget) ? e.relatedTarget.id : ''; if (inp.value !== last) setTimeout(() => apply(to), 0); });
+  return inp;
 }
 
 /* ---------- the library on screen ---------- */
@@ -13613,10 +13819,10 @@ function drawShapeThumb(cv, rec) {
   const sheet = getComputedStyle(document.documentElement).getPropertyValue('--sheet').trim();
   if (/^#[0-9a-f]{6}$/i.test(sheet)) S.background = sheet;
   withSketch(S, () => {
-    const b = S.bbox(), W = cv.width, H = cv.height, m = 14, ctx = cv.getContext('2d');
+    const b = S.bbox(), W = cv.width, H = cv.height, m = rec.stock ? 10 : 14, ctx = cv.getContext('2d');
     if (!b) return;
     // Lines thick enough to be seen at this size.
-    S.real = Object.assign({}, S.real, { on: true, own: true, k: Math.max(realK(), 1.3 * Math.max((b.x1 - b.x0) / W, (b.y1 - b.y0) / H)) });
+    S.real = Object.assign({}, S.real, { on: true, own: true, k: Math.max(realK(), (rec.stock ? 1.9 : 1.3) * Math.max((b.x1 - b.x0) / W, (b.y1 - b.y0) / H)) });
     const vw = exportView(1 / realK()), draw = (c) => drawStack(makeRC(c, { exp: true, V: vw.V, W: vw.W, H: vw.H }), { dims: false }), probe = new SvgCtx();
     probe.measurer = textMeasurer();
     probe.exact = true;
@@ -13638,40 +13844,45 @@ function openShapes(open) {
 let shapesShown = '';
 const shapesState = () => shapeLib.all().map((r) => r.id + ' ' + r.name + ' ' + r.rev + ' ' + oldCopies(r)).join();
 function syncShapes() { if (!$('shapeLib').hidden && shapesState() !== shapesShown) renderShapes(); }
+/* The sections: those open are remembered, and the tiles of the others are not
+   drawn. With words to find, only what they find shows. */
+const shapeSecs = { my: true, std: true, uml: false, flow: false };
 function renderShapes() {
   const box = $('shapeLib'), body = $('shapeList');
   if (box.hidden) return;
-  const list = shapeLib.all(), top = body.scrollTop;
+  const top = body.scrollTop, words = $('shapeFind').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const found = (...t) => { const all = ' ' + t.join(' ').toLowerCase().replace(/[-/«(]/g, ' '); return words.every((w) => all.includes(w.length < 3 ? ' ' + w : w)); }; // “if” is not in “lifeline”
+  const section = (key, name, n, tiles) => {
+    if (words.length && !n) return null;
+    const open = words.length > 0 || shapeSecs[key], grid = el('div', { class: key === 'my' ? 'sh-mine' : 'sh-stock' });
+    if (open) grid.append(...tiles());
+    const head = el('button', { class: 'sh-head', type: 'button', 'aria-expanded': String(open), onclick: () => { if (words.length) return; shapeSecs[key] = !shapeSecs[key]; savePrefs(); renderShapes(); const b = $('shapeList').querySelector('[data-sec="' + key + '"]'); if (b) b.focus(); } }, svgUse('i-chev', 'i sm'), name);
+    head.dataset.sec = key;
+    return el('section', { 'aria-label': name }, head, open ? grid : null);
+  };
   shapesShown = shapesState();
-  const add = el('button', { class: 'shape-new', type: 'button', onclick: () => openShapeEditor() }, svgUse('i-plus', 'i'), 'New shape');
-  body.replaceChildren(add, ...list.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).map(shapeTile));
-  $('shapeHint').textContent = list.length ? 'Click a shape or drag it onto the drawing. The library is kept in this browser.' : 'Draw a shape once, then place it as often as you like, in every drawing.';
+  const mine = shapeLib.all().filter((r) => found(r.name)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const all = [section('my', 'My shapes', mine.length, () => (words.length ? [] : [el('button', { class: 'shape-new', type: 'button', title: 'Draw a shape once, then place it as often as you like, in every drawing', onclick: () => openShapeEditor() }, svgUse('i-plus', 'i'), 'New shape')]).concat(mine.map(shapeTile)))];
+  for (const S of STOCK) {
+    const shapes = S.shapes.filter((d) => found(d[1], d[2])), lines = (S.lines || []).filter((d) => found(d[1], d[2], 'line'));
+    all.push(section(S.key, S.name, shapes.length + lines.length, () => shapes.map((d) => stockTile(S.key + '_' + d[0], d[1])).concat(lines.map(stockLineTile))));
+  }
+  const shown = all.filter(Boolean);
+  body.replaceChildren(...(shown.length ? shown : [el('p', { class: 'hint', text: 'No shape with this name.' })]));
   body.scrollTop = top;
 }
-function shapeTile(rec) {
-  const cv = el('canvas', { width: '220', height: '160' }), name = el('span', { class: 'sh-name', text: rec.name }), old = oldCopies(rec);
-  const place = el('button', { class: 'sh-place', type: 'button', title: 'Place “' + rec.name + '” in the drawing' }, cv, name);
-  requestAnimationFrame(() => { try { drawShapeThumb(cv, rec); } catch (e) { /* the name is enough */ } });
-  const rename = () => renameInline(name, rec.name, (v) => { const r = shapeLib.get(rec.id); if (r && !shapeLib.put(Object.assign({}, r, { name: v.slice(0, 80) }))) toast(NO_ROOM, 'err'); renderShapes(); });
-  const more = miniBtn('i-more', 'Edit, rename or delete', (e) => {
-    e.stopPropagation();
-    openMenuPop(more, [
-      ['Edit the shape', () => openShapeEditor(rec.id)],
-      ['Rename', rename],
-      '-',
-      ['Delete from the library', () => dropShape(rec), true],
-    ]);
-  }, 'sh-more');
-  // A click takes a copy; so does dragging the shape onto the drawing, where the release puts it down.
+/* Pressing a tile: a click takes a copy of its shape; so does dragging it onto
+   the drawing, where the release puts it down. */
+function tilePress(place, take) {
   let press = null, dragged = false;
-  place.addEventListener('click', () => { if (!dragged) placeShape(rec); dragged = false; });
+  place.addEventListener('click', () => { if (!dragged) take(); dragged = false; });
   place.addEventListener('pointerdown', (e) => { dragged = false; press = e.button === 0 && e.pointerType !== 'touch' ? { x: e.clientX, y: e.clientY } : null; if (press) place.setPointerCapture(e.pointerId); });
   place.addEventListener('pointermove', (e) => {
     if (!press) return;
     if (!dragged) {
       if (hyp(e.clientX - press.x, e.clientY - press.y) < 6) return;
       dragged = true;
-      placeShape(rec);
+      take();
     }
     if (app.placing) movePlacing(evFrom(e));
   });
@@ -13683,8 +13894,48 @@ function shapeTile(rec) {
   };
   place.addEventListener('pointerup', drop);
   place.addEventListener('pointercancel', drop);
-  return el('div', { class: 'sh-tile' }, place, more,
+}
+function shapeTile(rec) {
+  const cv = el('canvas', { width: '220', height: '160' }), name = el('span', { class: 'sh-name', text: rec.name }), old = oldCopies(rec);
+  const place = el('button', { class: 'sh-place', type: 'button', title: 'Place “' + rec.name + '” in the drawing' }, cv, name);
+  requestAnimationFrame(() => { try { drawShapeThumb(cv, rec); } catch (e) { /* the name is enough */ } });
+  const rename = () => renameInline(name, rec.name, (v) => { const r = shapeLib.get(rec.id); if (r && !shapeLib.put(Object.assign({}, r, { name: v.slice(0, 80) }))) toast(NO_ROOM, 'err'); renderShapes(); });
+  const edit = miniBtn('i-edit', 'Edit “' + rec.name + '”', (e) => { e.stopPropagation(); openShapeEditor(rec.id); });
+  const more = miniBtn('i-more', 'Rename or delete', (e) => {
+    e.stopPropagation();
+    openMenuPop(more, [
+      ['Rename', rename],
+      '-',
+      ['Delete from the library', () => dropShape(rec), true],
+    ]);
+  });
+  tilePress(place, () => placeShape(rec));
+  return el('div', { class: 'sh-tile' }, place, el('div', { class: 'sh-acts' }, edit, more),
     old ? el('button', { class: 'sh-old', type: 'button', text: 'Update ' + copiesText(old), title: 'This drawing has ' + copiesText(old) + ' of an older version of this shape', onclick: () => updateCopies(rec.id) }) : null);
+}
+/* A built-in shape: a small tile, with its name on hover. */
+function stockTile(id, name) {
+  const cv = el('canvas', { width: '120', height: '88' });
+  const b = el('button', { class: 'sh-small', type: 'button', title: name + '\nClick or drag it onto the drawing; double-click a copy to write in it', 'aria-label': name }, cv);
+  requestAnimationFrame(() => { try { drawShapeThumb(cv, stockShape(id)); } catch (e) { b.textContent = name; } });
+  tilePress(b, () => {
+    const rec = stockShape(id, stockUnit(), stockText());
+    if (placeShape(rec) && !rec.params.some((p) => p.kind !== 'dim')) toast('Click to place it, Esc to cancel. Then double-click it to write in it.');
+  });
+  b.addEventListener('contextmenu', (e) => { e.preventDefault(); openMenuPop(b, [['Make your own version…', () => openShapeEditor(id)]]); });
+  return b;
+}
+/* A line with a meaning: it is drawn with the Line tool, from a shape to another. */
+function stockLineTile([id, name, , style, hint]) {
+  const cv = el('canvas', { width: '120', height: '88' });
+  const b = el('button', { class: 'sh-small', type: 'button', title: name + '\n' + hint, 'aria-label': name + '. ' + hint }, cv);
+  requestAnimationFrame(() => {
+    const sk = new K.Sketch();
+    sk.get(sk.addLine(0, 0, 40, 0)).style = Object.assign({}, style);
+    try { drawShapeThumb(cv, { frag: sk.toJSON(), stock: true, sketch: { real: { on: true, k: 0.25, own: true } } }); } catch (e) { b.textContent = name; }
+  });
+  b.addEventListener('click', () => { setTool('line', { id, name, style, hint }); app.cv.focus({ preventScroll: true }); toast(name + ': ' + hint.charAt(0).toLowerCase() + hint.slice(1)); });
+  return b;
 }
 async function dropShape(rec) {
   if (!await confirmBox('Delete “' + rec.name + '” from the library?', 'Its copies stay in your drawings, as they are now.', 'Delete')) return;
@@ -13698,8 +13949,9 @@ const NO_ROOM = 'This browser is not letting Croquis save the library (private w
    tool, the panel and undo work in it as usual. */
 async function openShapeEditor(id) {
   if (shapeTab() && !await leaveShape()) return;
-  const rec = id ? shapeLib.get(id) : null;
-  if (id && !rec) return;
+  // A built-in shape is the start of a new one of the user.
+  const from = isStock(id) ? stockShape(id, stockUnit(), stockText()) : null, rec = id && !from ? shapeLib.get(id) : null, had = rec || from;
+  if (id && !had) return;
   setTool('select');
   openShapes(false);
   clearSel();
@@ -13709,18 +13961,18 @@ async function openShapeEditor(id) {
   back.width = app.cv.width; back.height = app.cv.height;
   back.getContext('2d').drawImage(app.cv, 0, 0);
   // A new shape is drawn at the scale of the drawing, with lines and texts of the same size.
-  const sk = rec ? K.Sketch.fromJSON(rec.sketch) : new K.Sketch(), view = { cx: 0, cy: 0, s: app.V.s };
+  const sk = rec ? K.Sketch.fromJSON(rec.sketch) : from ? stockSketch(from) : new K.Sketch(), view = { cx: 0, cy: 0, s: app.V.s };
   if (!rec) { sk.units = app.sk.units; sk.real = { on: true, k: realK(), own: true }; }
   // What is shown in this window is a choice for the copies: it is kept with
   // the shape, and the drawing gets its own back when the window closes.
   if (typeof sk.showRel !== 'boolean') sk.showRel = relShown();
   const was = { showRel: app.showRel, showDims: app.showDims };
-  if (rec) app.showDims = rec.dims !== false;
+  if (had) app.showDims = rec ? rec.dims !== false : false;
   setPressed('btnDims', app.showDims);
   const host = activeTab();
   captureTab(host);
   persistTab(host);
-  const common = new Map(rec ? rec.params.map((p) => [p.kind + p.key, p.shared]) : []);
+  const common = new Map(had ? had.params.map((p) => [p.kind + p.key, p.shared]) : []);
   // A new shape lets its copies change both; one already saved keeps its choice.
   const allow = rec ? { fill: !!(rec.allow && rec.allow.fill), size: !!(rec.allow && rec.allow.size) } : { fill: true, size: true };
   const t = { id: newTabId(), shape: { id: rec ? rec.id : null, host: host.id, common, was, allow } };
@@ -13729,8 +13981,8 @@ async function openShapeEditor(id) {
   showShapeWindow(true);
   let n = 1;
   while (shapeLib.all().some((r) => r.name.toLowerCase() === 'shape ' + n)) n++;
-  const name = rec ? rec.name : 'Shape ' + n;
-  loadSketch(sk, { name }, rec ? null : view);
+  const name = had ? had.name : 'Shape ' + n;
+  loadSketch(sk, { name }, had ? null : view);
   captureTab(t);
   $('shapeTitle').textContent = rec ? 'Edit shape' : 'New shape';
   $('shapeName').value = name;
@@ -13765,8 +14017,12 @@ async function leaveShape() {
   const t = shapeTab();
   if (!t) return true;
   closeNoteEditor(true);
-  if (app.doc.dirty && (app.sk.ents.size > 1 || app.sk.notes.size)
-    && !await confirmBox('Close without saving the shape?', 'What you have drawn in this window will be lost.', 'Close without saving', 'Keep drawing')) return false;
+  if (app.doc.dirty && (app.sk.ents.size > 1 || app.sk.notes.size)) {
+    const answer = await choiceBox('Save the shape before closing?', t.shape.id ? 'Your changes are not in the library yet.' : 'It is not in the library yet.',
+      [['Keep drawing', '', false], ['Close without saving', 'lose', 'close'], ['Save shape', 'go', 'save']]);
+    if (!answer) return false;
+    if (answer === 'save' && shapeTab() === t) { saveShape(); return shapeTab() !== t; } // it stays open when it cannot be saved
+  }
   if (shapeTab() === t) closeShapeWindow();
   return true;
 }
@@ -13865,34 +14121,41 @@ function saveShape() {
 }
 /* The choice for a text or a dimension: set on each copy, or the same in all. */
 function choiceSwitch(t, q) {
-  return segmented('segCopy-' + q.kind + q.key, [[false, 'Editable'], [true, 'Locked']], isCommon(t, q.kind, q.key), (v) => {
+  const seg = segmented('segCopy-' + q.kind + q.key, [[false, 'Editable'], [true, 'Locked']], isCommon(t, q.kind, q.key), (v) => {
     t.shape.common.set(q.kind + q.key, v);
     app.doc.dirty = true;
     renderPM();
   });
+  seg.classList.add('raised');
+  seg.children[0].title = 'Set on each copy';
+  seg.children[1].title = 'The same in every copy, changed only in the shape';
+  return seg;
 }
-const CHOICE_HINT = 'Editable: set on each copy. Locked: the same in every copy, changed only here.';
 /* With nothing selected: the texts and dimensions, each with its choice. */
 function pmShape(out, t) {
   const all = copyChoices(), list = (items) => el('ul', { class: 'copy-list' }, items.map((q) => el('li', {},
     el('button', { type: 'button', class: 'cn', text: q.text, title: 'Select “' + q.text + '”', onclick: () => setSel([q.sel]) }), choiceSwitch(t, q))));
   const texts = all.filter((q) => q.kind !== 'dim'), dims = all.filter((q) => q.kind === 'dim');
-  out.push(sec('Texts in each copy', texts.length ? list(texts) : null, el('p', { class: 'hint', text: texts.length ? CHOICE_HINT : 'The texts you add are listed here, to choose which ones can be edited on each copy.' })));
+  out.push(sec('Texts in each copy', texts.length ? list(texts) : null, texts.length ? null : el('p', { class: 'hint', text: 'The texts you add are listed here, to choose which ones can be edited on each copy.' })));
   if (dims.length) out.push(sec('Dimensions in each copy', list(dims)));
   const allow = (id, k, label, title) => { const c = checkbox(id, label, t.shape.allow[k], (v) => { t.shape.allow[k] = v; app.doc.dirty = true; renderPM(); }); c.title = title; return c; };
-  out.push(sec('Each copy can', allow('pmAllowFill', 'fill', 'Change its background color', 'The color inside the closed outline of the shape'), allow('pmAllowSize', 'size', 'Be resized', 'With handles around the copy, or by typing its width and height'),
-    t.shape.allow.size && dims.some((q) => isCommon(t, 'dim', q.key)) ? el('p', { class: 'hint', text: 'Locked dimensions keep their value when a copy is resized.' }) : null));
+  out.push(sec('Each copy can', allow('pmAllowFill', 'fill', 'Change its background color', 'The color inside the closed outline of the shape'), allow('pmAllowSize', 'size', 'Be resized', 'With handles around the copy, or by typing its width and height. Locked dimensions keep their value.')));
 }
 /* With a text, a labelled edge or a dimension selected: its own choice. */
 function pmCopyChoice(out) {
   const t = shapeTab();
   if (app.sel.length !== 1) return;
   const q = copyChoices().find((c) => c.sel === app.sel[0]);
-  if (q) out.splice(1, 0, sec('In each copy', choiceSwitch(t, q), el('p', { class: 'hint', style: 'margin-top:6px', text: CHOICE_HINT })));
+  if (q) out.splice(1, 0, sec('In each copy', choiceSwitch(t, q)));
 }
 function wireShapes() {
   $('btnShapes').addEventListener('click', () => openShapes($('shapeLib').hidden));
   $('shapeLibX').addEventListener('click', () => openShapes(false));
+  $('shapeFind').addEventListener('input', () => { $('shapeList').scrollTop = 0; renderShapes(); });
+  $('shapeFind').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); if (e.target.value) { e.target.value = ''; renderShapes(); } else { openShapes(false); app.cv.focus({ preventScroll: true }); } }
+    if (!(e.ctrlKey || e.metaKey)) e.stopPropagation();
+  });
   $('shapeSave').addEventListener('click', saveShape);
   $('shapeCancel').addEventListener('click', leaveShape);
   $('shapeX').addEventListener('click', leaveShape);
@@ -13904,6 +14167,328 @@ function wireShapes() {
   window.addEventListener('beforeunload', (e) => { if (shapeTab() && app.doc.dirty) e.preventDefault(); });
   window.addEventListener('storage', (e) => { if (e.key === LS_SHAPES) renderShapes(); });
 }
+
+/* ---- Croquis UI, part 12: the shapes that come with Croquis ---- */
+
+/* ---------- drawing them ----------
+   The shapes of the Standard, UML and Flowchart sections of the library are
+   drawn here, by code, with the relations that hold them together. Nothing of
+   them is in the browser's storage, and a drawing keeps the ones it uses, as it
+   does for the shapes of the user.
+   They are drawn in units u, most of them 40 wide and 20 high, y up, around
+   (0, 0). What a shape says of its points is where they are: stockPen ties those
+   at the same height or one above the other, and gives the other distances
+   hidden dimensions, so that a copy moves as one piece. A copy that is resized
+   changes them all but the ones held: a fold, a slant or a title keeps its size. */
+function stockPen(u, mm) {
+  const sk = new K.Sketch(), at = new Map(), lines = [], held = [], loose = { x: new Set(), y: new Set() }, shared = new Set();
+  const key = (v) => String(Math.round(v * 1e6) / 1e6), same = (p, q) => sk.addCon('coincident', [p, q]);
+  // The first point at each place stands for the others.
+  const meet = (x, y, id) => { const k = key(x) + ' ' + key(y), o = at.get(k); if (o) same(o.id, id); else at.set(k, { x, y, id }); return id; };
+  const pen = {
+    sk,
+    line(x1, y1, x2, y2, style) {
+      const id = sk.addLine(x1 * u, y1 * u, x2 * u, y2 * u), e = sk.get(id);
+      meet(x1, y1, e.p1); meet(x2, y2, e.p2);
+      lines.push([id, x1, y1, x2, y2]);
+      if (style) e.style = style;
+      return id;
+    },
+    /* Lines through the points [x, y, x, y…], back to the first one unless open. */
+    path(p, open) { const out = []; for (let i = 0; i + (open ? 2 : 0) < p.length; i += 2) out.push(pen.line(p[i], p[i + 1], p[(i + 2) % p.length], p[(i + 3) % p.length])); return out; },
+    rect: (x0, y0, x1, y1) => pen.path([x0, y0, x1, y0, x1, y1, x0, y1]),
+    /* An arc, counter-clockwise, through a third point (ax, ay) between its ends. */
+    bow(x1, y1, x2, y2, ax, ay) {
+      const c = middleOf({ x: x1, y: y1 }, { x: ax, y: ay }, { x: x2, y: y2 }), id = pen._arc(c.x, c.y, x1, y1, x2, y2);
+      sk.addCon('pointOnCircle', [pen.spot(ax, ay), id]);
+      return id;
+    },
+    /* The same in n pieces, which keep its shape when it is stretched. */
+    lobe(x1, y1, x2, y2, ax, ay, n) {
+      const { x: cx, y: cy } = middleOf({ x: x1, y: y1 }, { x: ax, y: ay }, { x: x2, y: y2 }), r = hyp(x1 - cx, y1 - cy), t = Math.atan2(y1 - cy, x1 - cx);
+      const sweep = ((Math.atan2(y2 - cy, x2 - cx) - t) % TAU + TAU) % TAU, at = (i) => (i === 0 ? [x1, y1] : i === 2 * n ? [x2, y2] : [cx + r * Math.cos(t + sweep * i / 2 / n), cy + r * Math.sin(t + sweep * i / 2 / n)]);
+      for (let i = 0; i < 2 * n; i += 2) pen.bow(...at(i), ...at(i + 2), ...at(i + 1));
+    },
+    /* An arc, counter-clockwise, that leaves square to the line between its
+       center and the end above, below or beside it: a round corner, a half circle. */
+    round(x1, y1, x2, y2, cx, cy) { const id = pen._arc(cx, cy, x1, y1, x2, y2), c = sk.get(id).c, p = [...at.values()].find((q) => key(q.x) === key(cx) && q.id !== c); sk.addCon('vertical', [p.id, c]); return id; },
+    _arc(cx, cy, x1, y1, x2, y2) { const id = sk.addArc(cx * u, cy * u, x1 * u, y1 * u, x2 * u, y2 * u), e = sk.get(id); meet(x1, y1, e.p1); meet(x2, y2, e.p2); return id; },
+    circle(x, y, r, style) {
+      const id = sk.addCircle(x * u, y * u, r * u), e = sk.get(id);
+      meet(x, y, e.c);
+      sk.addCon('radius', [id], { value: r * u });
+      if (style) e.style = style;
+      return id;
+    },
+    /* A point out of sight. on: the circle it is on, which then says where it is along `free`. */
+    spot(x, y, on, free) {
+      const id = sk.addPoint(x * u, y * u, { construction: true });
+      meet(x, y, id);
+      if (on) { sk.addCon('pointOnCircle', [id, on]); loose[free].add(key(free === 'x' ? x : y)); }
+      return id;
+    },
+    /* Distances that a copy keeps when it is resized: pairs of x, or of y. */
+    hold(axis, ...pairs) { for (const [a, b] of pairs) held.push([axis, a, b]); },
+    /* Something else says where this x or this y is. */
+    free(axis, v) { loose[axis].add(key(v)); },
+    /* A table of cells: every line between two corners of a cell is one edge, so
+       each cell can have its own text. cell(i, j) is an edge of that cell alone. */
+    grid(xs, ys) {
+      const h = ys.map((y) => xs.slice(1).map((x, i) => pen.line(xs[i], y, x, y))), v = xs.map((x) => ys.slice(1).map((y, j) => pen.line(x, ys[j], x, y)));
+      const nx = xs.length - 2, ny = ys.length - 2;
+      return (i, j) => (i === 0 ? v[0][j] : i === nx ? v[nx + 1][j] : j === 0 ? h[0][i] : j === ny ? h[ny + 1][i] : h[j][i]);
+    },
+    /* A text inside the outline that an edge is on. */
+    label(id, text, o) { const e = sk.get(id); e.style = Object.assign({}, e.style, { label: K.cleanLabel(Object.assign({ mm }, typeof text === 'string' ? { text } : { text: text.map((r) => r.t).join(''), runs: text }, o)) }); },
+    /* A text of its own, under (x, y) and centered on it, or beside it. */
+    text(x, y, text, beside) {
+      const p = [...at.values()].find((q) => key(q.x) === key(x) && key(q.y) === key(y)) || { id: pen.spot(x, y) };
+      pen.note = { p: p.id, beside, id: sk.addNote('text', { a: { k: 'pt', id: p.id }, off: { x: 0, y: 0 }, text, mm, color: 'ink', leader: false, align: beside ? 'left' : 'center' }) };
+    },
+    done() {
+      const dims = (type, a, b, lock) => { const d = type === 'hdistance' ? 'x' : 'y', id = sk.addCon(type, [a.id, b.id], { value: Math.abs(a[d] - b[d]) * u, data: { s: Math.sign(b[d] - a[d]) } }); if (lock) shared.add(id); };
+      for (const [axis, level, dist] of [['x', 'vertical', 'hdistance'], ['y', 'horizontal', 'vdistance']]) {
+        // Points at the same x (or y): lines tie some of them, two points the rest.
+        const all = new Map();
+        for (const q of at.values()) { const k = key(q[axis]); if (!all.has(k)) all.set(k, []); all.get(k).push(q); }
+        for (const [k, l] of all) {
+          const set = new Map(l.map((q) => [key(q.x) + ' ' + key(q.y), q])), root = (q) => { while (q['r' + axis]) q = q['r' + axis]; return q; };
+          const join = (a, b) => { a = root(a); b = root(b); if (a === b) return false; b['r' + axis] = a; return true; };
+          for (const [id, x1, y1, x2, y2] of lines) {
+            const a = set.get(key(x1) + ' ' + key(y1)), b = set.get(key(x2) + ' ' + key(y2));
+            if (a && b && key(a[axis]) === k && join(a, b)) sk.addCon(level, [id]);
+          }
+          for (const q of l) if (join(l[0], q)) sk.addCon(level, [l[0].id, q.id]);
+        }
+        // What is held makes one piece; each piece but the first has its distance to it.
+        const first = new Map([...all].map(([k, l]) => [k, l[0]])), ks = [...first.keys()].sort((a, b) => a - b), piece = new Map(ks.map((k) => [k, k])), rootK = (k) => { while (piece.get(k) !== k) k = piece.get(k); return k; };
+        for (const [ax, a, b] of held) {
+          if (ax !== axis) continue;
+          const p = rootK(key(a)), q = rootK(key(b));
+          dims(dist, first.get(key(a)), first.get(key(b)), true);
+          if (+p < +q) piece.set(q, p); else piece.set(p, q);
+        }
+        const tied = new Set([...loose[axis]].map(rootK)), base = ks.find((k) => !tied.has(rootK(k)));
+        for (const k of ks) if (rootK(k) === k && k !== rootK(base) && !tied.has(k)) dims(dist, first.get(base), first.get(k));
+      }
+      const n = pen.note && sk.notes.get(pen.note.id);
+      if (n) {
+        withSketch(sk, () => {
+          fitTexts();
+          const q = sk.P(pen.note.p), m = n.box, gap = mm * 0.35;
+          K.moveText(sk, n, 'mid', q.x + (pen.note.beside ? m.w / 2 + gap : 0), q.y - (pen.note.beside ? 0 : m.h / 2 + gap));
+        });
+        // Longer words keep it where it is: centered under, or beside.
+        const to = pen.note.beside ? n.box.tl : n.box.mid, a = sk.P(pen.note.p), b = sk.P(to);
+        if (pen.note.beside) { shared.add(sk.addCon('hdistance', [pen.note.p, to], { value: b.x - a.x, data: { s: 1 } })); sk.addCon('horizontal', [pen.note.p, n.box.mid]); }
+        else { sk.addCon('vertical', [pen.note.p, to]); shared.add(sk.addCon('vdistance', [pen.note.p, to], { value: a.y - b.y, data: { s: -1 } })); }
+      }
+      return { sk, shared };
+    },
+  };
+  return pen;
+}
+/* An oval: arcs through points of an ellipse, enough of them to look smooth,
+   and to stay so when it is stretched. */
+function stockOval(p, a, b) {
+  const n = 12, at = (i) => { const t = (i - 0.5) * Math.PI / n; return [+(a * Math.cos(t)).toFixed(6), +(b * Math.sin(t)).toFixed(6)]; };
+  let last = 0;
+  for (let i = 0; i < 2 * n; i += 2) last = p.bow(...at(i - 0.5), ...at((i + 1.5) % (2 * n)), ...at(i + 0.5));
+  return last;
+}
+/* A rectangle with round corners. */
+function stockRound(p, a, b, r) {
+  const e = p.line(-a + r, -b, a - r, -b);
+  p.round(a - r, -b, a, -b + r, a - r, -b + r); p.line(a, -b + r, a, b - r);
+  p.round(a, b - r, a - r, b, a - r, b - r); p.line(a - r, b, -a + r, b);
+  p.round(-a + r, b, -a, b - r, -a + r, b - r); p.line(-a, b - r, -a, -b + r);
+  p.round(-a, -b + r, -a + r, -b, -a + r, -b + r);
+  p.hold('x', [-a, -a + r], [a - r, a]); p.hold('y', [-b, -b + r], [b - r, b]);
+  return e;
+}
+const stockRegular = (p, n, r, from, r2) => p.path(Array.from({ length: r2 ? 2 * n : n }, (_, i) => { const t = (from + i * 360 / (r2 ? 2 * n : n)) * DEG, k = r2 && i % 2 ? r2 : r; return [+(k * Math.cos(t)).toFixed(6), +(k * Math.sin(t)).toFixed(6)]; }).flat());
+const stockHexagon = (p) => { p.path([-15, -10, 15, -10, 20, 0, 15, 10, -15, 10, -20, 0]); p.hold('x', [-20, -15], [15, 20]); };
+const stockSlanted = (p) => { p.path([-20, -10, 15, -10, 20, 10, -15, 10]); p.hold('x', [-20, -15], [15, 20]); };
+const INK_FILL = { fill: 'ink', fillOp: 1 };
+
+/* ---------- the three sections ----------
+   Each shape: its id, its name, other words that find it, and how it is drawn.
+   Their ids are in the drawings that use them: never change one. */
+const STOCK = [
+  { key: 'std', name: 'Standard', shapes: [
+    ['rect', 'Rectangle', 'box', (p) => { p.rect(-20, -10, 20, 10); }],
+    ['round', 'Rounded rectangle', 'box', (p) => { stockRound(p, 20, 10, 4); }],
+    ['square', 'Square', 'box', (p) => { const l = p.rect(-10, -10, 10, 10); p.free('y', 10); p.sk.addCon('equal', [l[0], l[1]]); }],
+    ['circle', 'Circle', 'round disc', (p) => { p.circle(0, 0, 10); }],
+    ['oval', 'Oval', 'ellipse', (p) => { stockOval(p, 20, 10); }],
+    ['diamond', 'Diamond', 'rhombus decision', (p) => { p.path([0, -15, 15, 0, 0, 15, -15, 0]); }],
+    ['triangle', 'Triangle', '', (p) => { p.path([-20, -15, 20, -15, 0, 15]); }],
+    ['parallelogram', 'Parallelogram', 'data slanted', stockSlanted],
+    ['trapezoid', 'Trapezoid', '', (p) => { p.path([-20, -10, 20, -10, 15, 10, -15, 10]); p.hold('x', [-20, -15], [15, 20]); }],
+    ['hexagon', 'Hexagon', 'preparation', stockHexagon],
+    ['pentagon', 'Pentagon', '', (p) => { stockRegular(p, 5, 11, -126); }],
+    ['octagon', 'Octagon', 'stop', (p) => { stockRegular(p, 8, 10.8239220029, -112.5); }],
+    ['star', 'Star', '', (p) => { stockRegular(p, 5, 12, -90 + 36, 4.583592); }],
+    ['cross', 'Cross', 'plus', (p) => { p.path([-3.5, -10, 3.5, -10, 3.5, -3.5, 10, -3.5, 10, 3.5, 3.5, 3.5, 3.5, 10, -3.5, 10, -3.5, 3.5, -10, 3.5, -10, -3.5, -3.5, -3.5]); }],
+    ['cloud', 'Cloud', 'network internet', (p) => {
+      p.line(-12, -10, 12, -10);
+      p.lobe(12, -10, 16, -1.5, 19, -7.2, 3); p.lobe(16, -1.5, 10, 6, 17.5, 5, 3); p.lobe(10, 6, -5, 7.5, 3.5, 12.5, 3); p.lobe(-5, 7.5, -15, 1.5, -13.5, 8, 3); p.lobe(-15, 1.5, -12, -10, -21, -5.5, 3);
+    }],
+    ['step', 'Step', 'chevron process arrow', (p) => { p.path([-20, -10, 15, -10, 20, 0, 15, 10, -20, 10, -15, 0]); p.hold('x', [-20, -15], [15, 20]); }],
+    ['card', 'Card', 'cut corner', (p) => { p.path([-20, -10, 20, -10, 20, 10, -15, 10, -20, 5]); p.hold('x', [-20, -15]); p.hold('y', [5, 10]); }],
+    ['bubble', 'Speech bubble', 'callout comment chat', (p) => { const l = p.path([-4, -7.5, 20, -7.5, 20, 12.5, -20, 12.5, -20, -7.5, -12, -7.5, -14, -12.5]); p.hold('x', [-20, -14], [-20, -12], [-20, -4]); p.hold('y', [-12.5, -7.5]); return l; }],
+    ['arrow', 'Block arrow', 'right', (p) => { p.path([-20, -5, 8, -5, 8, -10, 20, 0, 8, 10, 8, 5, -20, 5]); p.hold('x', [8, 20]); }],
+    ['arrows', 'Double arrow', 'both', (p) => { p.path([-10, -5, 10, -5, 10, -10, 20, 0, 10, 10, 10, 5, -10, 5, -10, 10, -20, 0, -10, -10]); p.hold('x', [-20, -10], [10, 20]); }],
+    ['container', 'Container', 'group swimlane lane pool', (p) => { const c = p.grid([-30, 30], [-20, 13, 20]); p.hold('y', [13, 20]); p.label(c(0, 1), 'Title', { bold: true }); }],
+  ] },
+  { key: 'uml', name: 'UML', shapes: [
+    ['class', 'Class', 'static attributes methods', (p) => {
+      const c = p.grid([-20, 20], [-15, -3.5, 8, 15]), left = { align: 'left', valign: 'top' };
+      p.hold('y', [8, 15]);
+      p.label(c(0, 2), 'Class', { bold: true }); p.label(c(0, 1), '+ field: type', left); p.label(c(0, 0), '+ method(): type', left);
+    }],
+    ['interface', 'Interface', 'class', (p) => { p.label(p.rect(-20, -10, 20, 10)[0], [{ t: '«interface»\n' }, { t: 'Name', bold: true }]); }, '«I»'],
+    ['object', 'Object', 'instance', (p) => {
+      const c = p.grid([-20, 20], [-10, 3, 10]);
+      p.hold('y', [3, 10]);
+      p.label(c(0, 1), 'object: Class', { underline: true }); p.label(c(0, 0), 'field = value', { align: 'left', valign: 'top' });
+    }],
+    ['package', 'Package', 'folder', (p) => {
+      const l = p.path([-20, -12.5, 20, -12.5, 20, 7.5, -6, 7.5, -20, 7.5]);
+      p.line(-20, 7.5, -20, 12.5); p.line(-20, 12.5, -6, 12.5); p.line(-6, 12.5, -6, 7.5);
+      p.hold('x', [-20, -6]); p.hold('y', [7.5, 12.5]);
+      p.label(l[0], 'package', { bold: true });
+    }],
+    ['component', 'Component', 'module', (p) => {
+      const l = p.rect(-20, -10, 20, 10);
+      p.path([13, 2.9, 13, 2, 18, 2, 18, 8, 13, 8, 13, 7.1], true); p.line(13, 5.6, 13, 4.4);
+      p.rect(11.5, 5.6, 14.5, 7.1); p.rect(11.5, 2.9, 14.5, 4.4);
+      p.hold('x', [18, 20], [14.5, 18], [13, 14.5], [11.5, 13]); p.hold('y', [8, 10], [7.1, 8], [5.6, 7.1], [4.4, 5.6], [2.9, 4.4], [2, 2.9]);
+      p.label(l[0], 'Component');
+    }],
+    ['node', 'Node', 'block deployment server device', (p) => {
+      const l = p.rect(-20, -12.5, 16, 8.5);
+      p.path([-20, 8.5, -16, 12.5, 20, 12.5, 20, -8.5, 16, -12.5], true); p.line(16, 8.5, 20, 12.5);
+      p.hold('x', [-20, -16], [16, 20]); p.hold('y', [-12.5, -8.5], [8.5, 12.5]);
+      p.label(l[0], 'Node');
+    }],
+    ['note', 'Note', 'comment', (p) => { const l = p.path([-20, -10, 20, -10, 20, 5, 15, 10, -20, 10]); p.path([15, 10, 15, 5, 20, 5], true); p.hold('x', [15, 20]); p.hold('y', [5, 10]); p.label(l[0], 'Note'); }],
+    ['actor', 'Actor', 'user person', (p) => {
+      const c = p.circle(0, 9.5, 3);
+      p.spot(0, 6.5, c, 'y');
+      p.line(0, 6.5, 0, -4); p.line(-7, 3, 7, 3); p.line(0, -4, -6, -12.5); p.line(0, -4, 6, -12.5);
+      p.text(0, -12.5, 'Actor');
+    }],
+    ['usecase', 'Use case', 'oval', (p) => { p.label(stockOval(p, 20, 10), 'Use case'); }],
+    ['boundary', 'Boundary', 'object', (p) => { const c = p.circle(4, 0, 8); p.spot(-4, 0, c, 'x'); p.line(-12, -6, -12, 6); p.line(-12, 0, -4, 0); p.spot(4, -8, c, 'y'); p.text(0, -8, 'Boundary'); }],
+    ['control', 'Control', 'object', (p) => { const c = p.circle(0, 0, 8); p.spot(0, 8, c, 'y'); p.path([3, 10.5, 0, 8, 3, 5.5], true); p.hold('x', [0, 3]); p.hold('y', [8, 10.5], [5.5, 8]); p.spot(0, -8, c, 'y'); p.text(0, -8, 'Control'); }],
+    ['entity', 'Entity', 'object', (p) => { const c = p.circle(0, 0, 8); p.spot(0, -8, c, 'y'); p.line(-8, -8, 8, -8); p.text(0, -8, 'Entity'); }],
+    ['lifeline', 'Lifeline', 'sequence participant', (p) => { const l = p.rect(-15, 17, 15, 25); p.line(0, 17, 0, -25, { dash: 'dash' }); p.hold('y', [17, 25]); p.label(l[2], ':Object'); }],
+    ['activation', 'Activation bar', 'sequence call', (p) => { p.rect(-1.5, -10, 1.5, 10); }],
+    ['destruction', 'Destruction', 'sequence destroy', (p) => { p.line(-3.5, -3.5, 3.5, 3.5); p.line(-3.5, 3.5, 3.5, -3.5); }],
+    ['frame', 'Frame', 'sequence fragment alt loop opt', (p) => {
+      p.path([-30, 13, -30, -20, 30, -20, 30, 20, -16, 20], true);
+      p.line(-16, 20, -30, 20);
+      const l = p.line(-30, 20, -30, 13);
+      p.path([-30, 13, -19, 13, -16, 16, -16, 20], true);
+      p.hold('x', [-30, -19], [-19, -16]); p.hold('y', [13, 16], [16, 20]);
+      p.label(l, 'alt', { bold: true });
+    }],
+    ['start', 'Start', 'initial state activity', (p) => { p.circle(0, 0, 3.5, INK_FILL); }],
+    ['activity', 'Activity / State', 'action', (p) => { p.label(stockRound(p, 20, 10, 6), 'Activity'); }],
+    ['choice', 'Choice', 'condition decision merge', (p) => { p.path([0, -7.5, 7.5, 0, 0, 7.5, -7.5, 0]); }],
+    ['fork', 'Fork / Join', 'activity bar', (p) => { const l = p.rect(-20, -0.75, 20, 0.75); for (const id of l) p.sk.get(id).style = Object.assign({}, INK_FILL); p.hold('y', [-0.75, 0.75]); }],
+    ['end', 'End', 'final state activity', (p) => { p.circle(0, 0, 4.5); p.circle(0, 0, 2.8, INK_FILL); }],
+  ], lines: [
+    ['association', 'Association', 'relation', {}, 'Click the first shape, then the second one.'],
+    ['inheritance', 'Inheritance', 'generalization extends', { arrow: 'end', head: 'triangle' }, 'Click the special class, then the general one.'],
+    ['implementation', 'Implementation', 'realization implements', { dash: 'dash', arrow: 'end', head: 'triangle' }, 'Click the class, then the interface it implements.'],
+    ['dependency', 'Dependency', 'use return', { dash: 'dash', arrow: 'end', head: 'open' }, 'Click what depends, then what it depends on.'],
+    ['aggregation', 'Aggregation', 'part whole', { arrow: 'end', head: 'diamond' }, 'Click the part, then the whole.'],
+    ['composition', 'Composition', 'part whole', { arrow: 'end', head: 'soliddiamond' }, 'Click the part, then the whole.'],
+    ['message', 'Message', 'sequence call', { arrow: 'end' }, 'Click the sender, then the receiver.'],
+  ] },
+  { key: 'flow', name: 'Flowchart', shapes: [
+    ['process', 'Process', 'step task', (p) => { p.rect(-20, -10, 20, 10); }],
+    ['decision', 'Decision', 'if condition question test', (p) => { p.path([0, -15, 20, 0, 0, 15, -20, 0]); }],
+    ['terminator', 'Start / End', 'terminator begin stop', (p) => { p.line(-12.5, -7.5, 12.5, -7.5); p.round(12.5, -7.5, 12.5, 7.5, 12.5, 0); p.line(12.5, 7.5, -12.5, 7.5); p.round(-12.5, 7.5, -12.5, -7.5, -12.5, 0); }],
+    ['data', 'Data', 'input output', stockSlanted],
+    ['document', 'Document', 'paper report', (p) => { stockPage(p, -20, 20, 10, []); }],
+    ['subprocess', 'Subprocess', 'predefined', (p) => { p.grid([-20, -16, 16, 20], [-10, 10]); p.hold('x', [-20, -16], [16, 20]); }],
+    ['database', 'Database', 'cylinder storage disk', (p) => {
+      p.bow(-12, -12, 12, -12, 0, -15); p.line(12, -12, 12, 12); p.line(-12, 12, -12, -12); p.bow(-12, 12, 12, 12, 0, 9); p.bow(12, 12, -12, 12, 0, 15);
+    }],
+    ['manualinput', 'Manual input', 'keyboard', (p) => { p.path([-20, -10, 20, -10, 20, 10, -20, 4]); p.hold('y', [4, 10]); }],
+    ['preparation', 'Preparation', 'hexagon setup', stockHexagon],
+    ['connector', 'Connector', 'on-page reference circle', (p) => { p.circle(0, 0, 5); }],
+    ['offpage', 'Off-page connector', 'reference', (p) => { p.path([0, -10, 10, -4, 10, 10, -10, 10, -10, -4]); p.hold('y', [-10, -4]); }],
+    ['delay', 'Delay', 'wait', (p) => { p.line(-20, -10, 10, -10); p.round(10, -10, 10, 10, 10, 0); p.line(10, 10, -20, 10); p.line(-20, 10, -20, -10); }],
+    ['display', 'Display', 'screen', (p) => { p.line(-12, -10, 14, -10); p.lobe(14, -10, 14, 10, 20, 0, 3); p.path([14, 10, -12, 10, -20, 0, -12, -10], true); p.hold('x', [-20, -12]); }],
+    ['documents', 'Multi-document', 'papers reports', (p) => { stockPage(p, -20, 14, 4, [3, 6]); }],
+    ['storeddata', 'Stored data', 'storage', (p) => { p.line(-16, -10, 20, -10); p.bow(20, 10, 20, -10, 16, 0); p.line(20, 10, -16, 10); p.bow(-16, 10, -16, -10, -20, 0); }],
+    ['manualoperation', 'Manual operation', 'trapezoid', (p) => { p.path([-15, -10, 15, -10, 20, 10, -20, 10]); p.hold('x', [-20, -15], [15, 20]); }],
+    ['internalstorage', 'Internal storage', 'memory', (p) => { p.grid([-20, -15, 20], [-10, 5, 10]); p.hold('x', [-20, -15]); p.hold('y', [5, 10]); }],
+    ['looplimit', 'Loop limit', '', (p) => { p.path([-20, -10, 20, -10, 20, 5, 15, 10, -15, 10, -20, 5]); p.hold('x', [-20, -15], [15, 20]); p.hold('y', [5, 10]); }],
+    ['annotation', 'Annotation', 'comment bracket note', (p) => { p.path([-12, 10, -15, 10, -15, -10, -12, -10], true); p.text(-12, 0, 'Annotation', true); }],
+  ] },
+];
+/* A page with a wavy foot, from x0 to x1 and up to y, and others behind it,
+   each a step further up and to the right. */
+function stockPage(p, x0, x1, y, behind) {
+  const m = (x0 + x1) / 2, q = (x1 - x0) / 4, foot = -7.5, sag = 2.5, cut = behind.length ? [foot + 3] : [], tops = behind.length ? [x0 + 3] : [];
+  p.bow(x0, foot, m, foot, x0 + q, foot - sag); p.bow(x1, foot, m, foot, x1 - q, foot + sag);
+  const up = [foot, ...cut, y], over = [x1, ...tops, x0];
+  for (let i = 1; i < up.length; i++) p.line(x1, up[i - 1], x1, up[i]);
+  for (let i = 1; i < over.length; i++) p.line(over[i - 1], y, over[i], y);
+  p.line(x0, y, x0, foot);
+  if (!behind.length) return;
+  p.line(x1, foot + 3, x1 + 3, foot + 3); p.line(x1 + 3, foot + 3, x1 + 3, foot + 6); p.line(x1 + 3, foot + 6, x1 + 3, y + 3);
+  p.line(x1 + 3, y + 3, x0 + 6, y + 3); p.line(x0 + 6, y + 3, x0 + 3, y + 3); p.line(x0 + 3, y + 3, x0 + 3, y);
+  p.path([x1 + 3, foot + 6, x1 + 6, foot + 6, x1 + 6, y + 6, x0 + 6, y + 6, x0 + 6, y + 3], true);
+  p.hold('x', [x0, x0 + 3], [x0 + 3, x0 + 6], [x1, x1 + 3], [x1 + 3, x1 + 6]);
+  p.hold('y', [foot, foot + 3], [foot + 3, foot + 6], [y, y + 3], [y + 3, y + 6]);
+}
+
+/* ---------- their records ---------- */
+const stockDefs = new Map(STOCK.flatMap((s) => s.shapes.map((d) => [s.key + '_' + d[0], d])));
+const isStock = (lib) => stockDefs.has(lib);
+/* The unit for the drawing on screen, in mm: a shape 40 units wide is about 160
+   symbol pixels wide, and a whole number of steps of the grid. */
+function stockUnit() {
+  const k = unitK(), v = 40 * realK() / k, p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p;
+  return [1, 1.5, 2, 2.5, 3, 4, 5, 7.5, 10].reduce((a, b) => (Math.abs(Math.log(b / m)) < Math.abs(Math.log(a / m)) ? b : a)) * p * k / 10;
+}
+/* Its texts go with it, whatever the size of the other texts of the drawing. */
+const stockText = () => niceSize(14 * realK() / unitK()) * unitK();
+const stockMade = new Map();
+/* The shape as a record of the library, with u mm for a unit and texts of mm. */
+function stockShape(id, u = 1, mm = 3.5) {
+  const key = id + ' ' + u + ' ' + mm;
+  if (stockMade.has(key)) return stockMade.get(key);
+  const [, name, , draw] = stockDefs.get(id), pen = stockPen(u, mm);
+  draw(pen);
+  const { sk, shared } = pen.done(), J = sk.toJSON(), params = [];
+  const frag = { entities: J.entities.filter((o) => !o.origin), constraints: J.constraints, notes: J.notes, layers: J.layers };
+  for (const o of frag.notes) params.push({ key: o.id, kind: 'text', shared: false });
+  for (const o of frag.entities) if (o.type === 'point') o.off = true;
+  // The texts are listed from top to bottom.
+  const high = (o) => { const e = sk.get(o.id); return e.type === 'line' ? sk.P(e.p1).y + sk.P(e.p2).y : 2 * sk.P(e.c).y; };
+  for (const o of frag.entities.filter((q) => q.style && q.style.label).sort((a, b) => high(b) - high(a))) params.push({ key: o.id, kind: 'label', shared: false });
+  for (const o of frag.constraints) { o.off = true; if (o.value !== undefined) params.push({ key: o.id, kind: 'dim', shared: shared.has(o.id) }); }
+  const rec = { id, name, rev: STOCK_REV, frag, params, allow: { fill: true, size: true }, stock: true, sketch: { real: { on: true, k: u / 4, own: true } } };
+  stockMade.set(key, rec);
+  return rec;
+}
+/* The sketch of such a shape, to draw another one from it. */
+function stockSketch(rec) {
+  const f = JSON.parse(JSON.stringify(rec.frag));
+  for (const o of f.entities) if (o.off) { delete o.off; o.hidden = true; }
+  for (const o of f.constraints) delete o.off;
+  return K.Sketch.fromJSON(Object.assign(f, { units: app.sk.units, real: { on: true, k: realK(), own: true }, showRel: false }));
+}
+/* One number for all: raise it when a shape is drawn in another way. Copies
+   already placed stay as they are. */
+const STOCK_REV = 1;
 
 /* ---- Croquis UI, part 7: documents in tabs, share links, viewer and embeds ---- */
 
@@ -14710,6 +15295,7 @@ function applyTheme(t, save) {
   }
   if (save) lsSet(LS_THEME, t);
   readPalette();
+  if (!window.CROQUIS_HEADLESS) renderShapes();
   requestRender();
 }
 
