@@ -265,7 +265,7 @@ input[type="range"] { width: 100%; accent-color: var(--select); }
 .ribbon-scroll::-webkit-scrollbar { display: none; }
 .ribbon-in { display: flex; flex-direction: column; padding: 0; }
 .grp { display: flex; flex-direction: column; padding: 3px 0 5px; }
-.grp + .grp { border-top: 1px solid var(--rule); }
+.grp:not(.only-narrow) + .grp { border-top: 1px solid var(--rule); }
 .grp-btns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .grp-label { order: -1; font-size: 9.5px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); padding: 2px 4px 3px; }
 .tb {
@@ -312,15 +312,20 @@ input[type="range"] { width: 100%; accent-color: var(--select); }
 .pm { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
 .pm-head { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid var(--rule); min-height: 38px; }
 /* one side panel, two views: Properties and Browser */
-.ptabs { display: flex; align-items: flex-end; gap: 2px; padding: 6px 10px 0; background: var(--chrome); border-bottom: 1px solid var(--rule); flex: none; }
-.ptab { position: relative; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; border: 0; border-radius: 10px 10px 0 0; background: transparent; font-weight: 600; font-size: 13.5px; color: var(--ink-soft); }
+.ptabs { position: relative; display: flex; align-items: flex-end; gap: 2px; padding: 6px 10px 0; background: var(--chrome); flex: none; }
+.ptabs::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; border-bottom: 1px solid var(--rule); }
+.ptab { position: relative; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; margin-bottom: 1px; border: 0; border-radius: 10px 10px 0 0; background: transparent; font-weight: 600; font-size: 13.5px; color: var(--ink-soft); }
 .ptab:hover { color: var(--ink); background: var(--hover-bg); }
 /* The open tab is outlined, and its outline curves out into the line below:
-   it covers that line, and each foot is a quarter of a ring. */
-.ptab[aria-selected="true"] { z-index: 1; height: 35px; margin-bottom: -1px; border: 1px solid var(--rule); border-bottom: 0; background: var(--panel); color: var(--select-ink); }
-.ptab[aria-selected="true"]::before, .ptab[aria-selected="true"]::after { content: ""; position: absolute; bottom: 0; width: 10px; height: 10px; background: radial-gradient(circle at var(--at) 0, transparent 8.7px, var(--rule) 9.2px 9.8px, var(--panel) 10.3px); }
-.ptab[aria-selected="true"]::before { --at: 0; right: 100%; }
-.ptab[aria-selected="true"]::after { --at: 100%; left: 100%; }
+   it covers that line, and each foot is a rounded border, drawn as the corners
+   of the top are, with the color of the panel (the shadows) under the curve,
+   which go only towards the tab and the panel, or a hairline shows around it.
+   The line is a border at the same bottom edge as the tab (.ptabs::before), so
+   that they meet at every scale of the screen. */
+.ptab[aria-selected="true"] { z-index: 1; height: 35px; margin-bottom: 0; border: 1px solid var(--rule); border-bottom: 0; background: var(--panel); color: var(--select-ink); }
+.ptab[aria-selected="true"]::before, .ptab[aria-selected="true"]::after { content: ""; position: absolute; bottom: 0; box-sizing: border-box; width: 10px; height: 10px; border: 0 solid var(--rule); border-bottom-width: 1px; pointer-events: none; }
+.ptab[aria-selected="true"]::before { right: 100%; border-right-width: 1px; border-bottom-right-radius: 10px; box-shadow: 4px 4px var(--panel), 4px 0 var(--panel), 0 4px var(--panel); clip-path: inset(-1px -2px -1px -1px); }
+.ptab[aria-selected="true"]::after { left: 100%; border-left-width: 1px; border-bottom-left-radius: 10px; box-shadow: -4px 4px var(--panel), -4px 0 var(--panel), 0 4px var(--panel); clip-path: inset(-1px -1px -1px -2px); }
 .ptabs .pm-close { align-self: center; }
 .pview { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .pview[hidden] { display: none; }
