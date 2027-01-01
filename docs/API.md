@@ -41,7 +41,7 @@ Exit codes: `0` ok · `1` invalid input (the report's `error` names the faulty i
 | `--pdf <file>` | Vector PDF. With a `sheet`, the paper at its scale with frame and title block; otherwise the drawing at full size. |
 | `--dxf <file>` | Solid geometry in mm for CAD/CAM (SOLIDWORKS, laser cutters); construction lines are left out. |
 | `--tikz <file>` | `tikzpicture` for LaTeX (needs `\usepackage{tikz}`); `--standalone` for a complete document, `--tikz-width <cm>` (default 12). |
-| `--json <file>` | Croquis file: open it in the web app (File › Import) to drag and edit. |
+| `--json <file>` | Croquis file: open it in the web app (Open) to drag and edit. |
 | `--link` / `--edit-link` | Print a link that opens the drawing in the web app, view-only or as an editable copy. The drawing is inside the link. |
 | `--require-full` | Fail (exit 3) unless every entity is pinned down. |
 | `--no-dims` | Leave dimensions out of the figures. |

@@ -182,7 +182,13 @@ body.viewer .lcol, body.viewer .rcol { display: none !important; }
 }
 .menu button { display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 14px; padding: 7px 10px; border: 0; border-radius: 5px; background: transparent; text-align: left; }
 .menu button:hover, .menu button:focus-visible { background: var(--hover-bg); }
-.menu .ext { font: 11.5px var(--font-num); color: var(--ink-soft); }
+.menu .ext, .menu kbd { font: 11.5px var(--font-num); color: var(--ink-soft); }
+.menu-sec { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--rule); }
+.menu-head { padding: 0 10px 3px; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.menu-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+.menu-tiles button { flex-direction: column; align-items: center; gap: 0; padding: 5px 2px; }
+.menu-tiles b { font-weight: 600; }
+.menu-tiles span { font-size: 12px; color: var(--ink-soft); }
 
 /* ---------- document tabs, in the footer like sheet tabs ---------- */
 .doctabs { display: flex; flex-direction: column; gap: 1px; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; font: 13px var(--font-ui); }
@@ -836,6 +842,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
             <div class="menu" id="helpMenu" role="menu" hidden>
               <button role="menuitem" data-act="about">About Croquis <span class="ext"></span></button>
               <button role="menuitem" data-act="keys">Keyboard shortcuts <span class="ext"></span></button>
+              <button role="menuitem" data-act="example">Open the example <span class="ext"></span></button>
               <button role="menuitem" data-act="install" id="miInstall">Install as an app <span class="ext">works offline</span></button>
               <button role="menuitem" data-act="helptexts" id="miHelpTexts">Hide tutorial texts <span class="ext"></span></button>
               <button role="menuitem" data-act="feature">Request a feature <span class="ext">GitHub</span></button>
@@ -850,23 +857,24 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         </div>
         <div class="actions">
           <button class="ab" id="btnNew" title="New sketch"><svg class="i sm"><use href="#i-new"/></svg><span class="lbl">New</span></button>
-          <button class="ab" id="btnOpen" title="Open a drawing (Ctrl+O)"><svg class="i sm"><use href="#i-open"/></svg><span class="lbl">Open</span></button>
+          <button class="ab" id="btnOpen" title="Open a drawing or a DXF file (Ctrl+O)"><svg class="i sm"><use href="#i-open"/></svg><span class="lbl">Open</span></button>
           <button class="ab" id="btnSave" title="Save (Ctrl+S)"><svg class="i sm"><use href="#i-save"/></svg><span class="lbl">Save</span></button>
           <div class="menu-wrap">
-            <button class="ab" id="btnExport" aria-haspopup="menu" aria-expanded="false" title="Export or import a file"><svg class="i sm"><use href="#i-export"/></svg><span class="lbl">File</span><svg class="i sm"><use href="#i-chev"/></svg></button>
+            <button class="ab" id="btnExport" aria-haspopup="menu" aria-expanded="false" title="Save as, share or export"><svg class="i sm"><use href="#i-export"/></svg><span class="lbl">File</span><svg class="i sm"><use href="#i-chev"/></svg></button>
             <div class="menu" id="exportMenu" role="menu" hidden>
-              <button role="menuitem" data-act="share">Share a link or embed <span class="ext">view · edit · iframe</span></button>
-              <button role="menuitem" data-act="saveas" id="miSaveAs">Save as copy <span class="ext"></span></button>
-              <button role="menuitem" data-act="json">Export sketch <span class="ext">.json</span></button>
-              <button role="menuitem" data-act="pdf">Export PDF drawing <span class="ext">.pdf</span></button>
-              <button role="menuitem" data-act="svg">Export drawing <span class="ext">.svg</span></button>
-              <button role="menuitem" data-act="png">Export image <span class="ext">.png</span></button>
-              <button role="menuitem" data-act="dxf">Export for CAD <span class="ext">.dxf</span></button>
-              <button role="menuitem" data-act="tikz">Export for LaTeX <span class="ext">TikZ .tex</span></button>
-              <button role="menuitem" data-act="import">Import file <span class="ext">.json .dxf</span></button>
-              <button role="menuitem" data-act="picture">Insert a picture to trace <span class="ext">.png .jpg</span></button>
-              <button role="menuitem" data-act="sheet">Drawing sheet and title block <span class="ext"></span></button>
-              <button role="menuitem" data-act="example">Open the example sketch <span class="ext"></span></button>
+              <button role="menuitem" data-act="saveas" id="miSaveAs"><span>Save a copy</span><kbd>Ctrl+Shift+S</kbd></button>
+              <button role="menuitem" data-act="share" title="A link to view or edit the drawing, or an iframe for a web page">Share or embed…</button>
+              <div class="menu-sec" role="group" aria-labelledby="exportAs">
+                <div class="menu-head" id="exportAs">Export as</div>
+                <div class="menu-tiles">
+                  <button role="menuitem" data-act="pdf" title="To print at true scale, on the drawing sheet if there is one"><b>PDF</b><span>Print</span></button>
+                  <button role="menuitem" data-act="png" title="Image for a document or a message"><b>PNG</b><span>Image</span></button>
+                  <button role="menuitem" data-act="svg" title="Image that stays sharp at any size, for documents and web pages"><b>SVG</b><span>Vector</span></button>
+                  <button role="menuitem" data-act="dxf" title="Geometry for CAD and CAM, without the construction lines"><b>DXF</b><span>CAD</span></button>
+                  <button role="menuitem" data-act="tikz" title="TikZ figure (.tex) for a LaTeX document"><b>TikZ</b><span>LaTeX</span></button>
+                  <button role="menuitem" data-act="json" title="The complete drawing, to keep or send. Croquis opens it again."><b>JSON</b><span>Backup</span></button>
+                </div>
+              </div>
             </div>
           </div>
           <span class="grow"></span>
@@ -8229,7 +8237,7 @@ function hintFor(name) {
     case 'trim': return 'Click a segment to cut it back to the nearest intersections, or drag across several entities to trim them in one pass. A segment with no intersections is deleted.';
     case 'mirror': return 'Pick the entities to mirror, then the mirror line. The copies stay linked with symmetric relations.';
     case 'offset': return 'Point at a line, arc or circle, then move to the side you want: the whole chain is previewed there. Click to create it. Esc picks another. Select entities first to offset exactly those. One Offset dimension controls the copy.';
-    case 'sheet': return 'Drag on the sheet to move the paper over the drawing. Pick a format, a scale and fill in the title block; File › Export PDF drawing prints it at that scale.';
+    case 'sheet': return 'Drag on the sheet to move the paper over the drawing. Pick a format, a scale and fill in the title block; File › PDF prints it at that scale.';
     case 'calibrate': return 'Click two points on the picture whose real distance you know, for example the ends of a dimensioned edge. Then type that distance and the picture is scaled to match.';
     case 'ntext': return 'Click to place a note, or press on a point or line and drag to add a leader that stays attached to it. Type, then press Enter (Shift+Enter for a new line). Its size is set in the properties, in the units of the drawing.';
     case 'nforce': return 'Click the point the force acts on, then click to set its direction and length. Close to perpendicular or parallel to the line it sits on, it locks to that line and turns with it.';
@@ -9098,7 +9106,7 @@ const store = {
     const lib = this.localLib();
     lib[doc.id] = { app: 'croquis', name: doc.name, updatedAt: doc.updatedAt, sketch: doc.sketch };
     if (lsSet(LS_LIB, JSON.stringify(lib))) return { ok: true, where: 'local' };
-    return { ok: false, msg: 'This browser is not letting Croquis save (private window or storage full). Use File › Export sketch to keep a copy.' };
+    return { ok: false, msg: 'This browser is not letting Croquis save (private window or storage full). Use File › JSON to keep a copy.' };
   },
   async remove(it) { const lib = this.localLib(); delete lib[it.id]; lsSet(LS_LIB, JSON.stringify(lib)); return true; },
 };
@@ -10032,7 +10040,7 @@ function wireUI() {
   $('btnNew').addEventListener('click', newDoc);
   $('btnOpen').addEventListener('click', openLibrary);
   $('btnSave').addEventListener('click', () => saveDoc(false));
-  if (canPickFiles()) $('miSaveAs').firstChild.data = 'Save as another file… ';
+  if (canPickFiles()) $('miSaveAs').firstChild.textContent = 'Save as…';
   $('btnExport').addEventListener('click', (e) => {
     e.stopPropagation();
     const m = $('exportMenu'), open = m.hidden;
@@ -10047,10 +10055,6 @@ function wireUI() {
     hideMenus();
     if (act === 'share') openShareDialog();
     else if (act === 'saveas') saveDoc(true);
-    else if (act === 'import') $('fileInput').click();
-    else if (act === 'example') openExample();
-    else if (act === 'picture') choosePicture();
-    else if (act === 'sheet') setTool('sheet');
     else doExport(act);
   });
   wireExtras();
@@ -13673,6 +13677,7 @@ function wireExtras() {
     hideMenus();
     if (act === 'about') openAbout();
     else if (act === 'keys') openShortcuts();
+    else if (act === 'example') openExample();
     else if (act === 'install') installApp();
     else if (act === 'helptexts') setShowHelp(!app.showHelp);
     else openIssue(act);
