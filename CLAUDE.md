@@ -81,6 +81,7 @@ Constrained 2D sketcher (SolidWorks-style relations and dimensions) that runs in
 - When adding a shortcut, also update the shortcut list (`openShortcuts`), the sidebar tips (`pmSketch`) and the README table.
 
 ## Testing
+- The panel has two tabs, Browser on the left and Properties on the right, and the app always opens on Properties, whichever was last used (the user's request): `openSide(false)` in `init`.
 
 - No test suite, and Node is not installed in this WSL. Test in the user's Chrome with the Claude-in-Chrome tools:
   - Serve the folder: `python3 -m http.server 8765 --bind 127.0.0.1` (run it in the background and stop it afterwards).

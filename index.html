@@ -742,7 +742,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 14.5V4M8 8l4-4 4 4"/><path d="M5 12.5V19.5h14v-7"/></symbol>
     <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 4v10.5M8 10.5l4 4 4-4"/><path d="M5 12.5V19.5h14v-7"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/></symbol>
-    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M10 5v14M6.5 9h1.5M6.5 12h1.5"/></symbol>
+    <symbol id="i-props" viewBox="0 0 24 24"><path d="M3.5 5.5h9M16.5 5.5h4M3.5 12h3M10.5 12h10M3.5 18.5h8M15.5 18.5h5"/><circle cx="14.5" cy="5.5" r="2"/><circle cx="8.5" cy="12" r="2"/><circle cx="13.5" cy="18.5" r="2"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
     <symbol id="i-chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
@@ -787,12 +787,11 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     <symbol id="i-backward" viewBox="0 0 24 24"><path d="M12 5v13M7.5 13.8l4.5 4.5 4.5-4.5"/></symbol>
     <symbol id="i-turn" viewBox="0 0 24 24"><rect x="4.5" y="11.5" width="8.5" height="8.5" rx="1"/><path d="M9 6.5h4.5a5 5 0 0 1 5 5V14"/><path d="M15.8 11.6l2.7 2.7 2.7-2.7"/></symbol>
     <symbol id="i-template" viewBox="0 0 24 24"><path d="M12 3.6l3 3-3 3-3-3zM12 14.4l3 3-3 3-3-3zM6.6 9l3 3-3 3-3-3zM17.4 9l3 3-3 3-3-3z"/></symbol>
-    <symbol id="i-side" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M14 5v14M16.3 9h1.6M16.3 12h1.6"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="6" y="10.5" width="12" height="9" rx="1.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
     <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="6" y="10.5" width="12" height="9" rx="1.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 6.8-1.2"/></symbol>
     <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
-    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 4l8.5 4.5L12 13 3.5 8.5z"/><path d="M3.5 12.5L12 17l8.5-4.5M3.5 16.5L12 21l8.5-4.5"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3.5l8.5 4.3L12 12.1 3.5 7.8z"/><path d="M3.5 12l8.5 4.3 8.5-4.3M3.5 16.2l8.5 4.3 8.5-4.3"/></symbol>
     <symbol id="i-gridlines" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16" opacity=".7"/></symbol>
     <symbol id="i-points" viewBox="0 0 24 24"><path d="M6 6.5h12v11H6z" opacity=".7"/><g fill="currentColor" stroke="none"><circle cx="6" cy="6.5" r="2.5"/><circle cx="18" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><circle cx="18" cy="17.5" r="2.5"/></g></symbol>
     <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
@@ -880,10 +879,10 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         <input type="file" id="fileInput" accept=".json,.dxf,application/json" hidden>
         <input type="file" id="pictureInput" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml" hidden>
       </header>
-      <aside class="pm" id="pm" aria-label="Properties and Browser">
+      <aside class="pm" id="pm" aria-label="Browser and Properties">
         <div class="ptabs" role="tablist" aria-label="Panel">
-          <button class="ptab" type="button" role="tab" id="ptabProps" aria-selected="true" aria-controls="pviewProps" data-ptab="props"><svg class="i sm" aria-hidden="true"><use href="#i-panel"/></svg>Properties</button>
-          <button class="ptab" type="button" role="tab" id="ptabBrowser" aria-selected="false" aria-controls="pviewBrowser" data-ptab="browser" title="Groups, note layers, variables and pictures"><svg class="i sm" aria-hidden="true"><use href="#i-side"/></svg>Browser</button>
+          <button class="ptab" type="button" role="tab" id="ptabBrowser" aria-selected="false" aria-controls="pviewBrowser" data-ptab="browser" title="Groups, note layers, variables and pictures"><svg class="i sm" aria-hidden="true"><use href="#i-layers"/></svg>Browser</button>
+          <button class="ptab" type="button" role="tab" id="ptabProps" aria-selected="true" aria-controls="pviewProps" data-ptab="props"><svg class="i sm" aria-hidden="true"><use href="#i-props"/></svg>Properties</button>
           <button class="ab icon-only pm-close" id="pmClose" aria-label="Close panel"><svg class="i sm"><use href="#i-x"/></svg></button>
         </div>
         <div class="pview" id="pviewProps" role="tabpanel" aria-labelledby="ptabProps">
@@ -925,7 +924,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         <div class="ribbon-scroll">
         <div class="ribbon-in">
           <div class="grp only-narrow">
-            <div class="grp-btns"><button class="tb" data-act="panel" title="Show the properties panel"><svg class="i"><use href="#i-panel"/></svg>Properties</button></div>
+            <div class="grp-btns"><button class="tb" data-act="panel" title="Show the properties panel"><svg class="i"><use href="#i-props"/></svg>Properties</button></div>
             <div class="grp-label">Panel</div>
           </div>
           <div class="grp">
