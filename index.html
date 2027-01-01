@@ -7946,7 +7946,7 @@ function cancelTransient() {
 }
 function escapeKey() {
   if (!$('pop').hidden) { hidePop(); return; }
-  if (noteEditorOpen()) { closeNoteEditor(false); return; }
+  if (noteEditorOpen()) { closeNoteEditor(true); return; }
   if (app.modify) { closeModify(); return; }
   if (!$('ctx').hidden) { hideCtx(); return; }
   if (!$('exportMenu').hidden || !$('helpMenu').hidden) { hideMenus(); return; }
@@ -11929,7 +11929,7 @@ function openTextEditor(sx, sy, o, styled, onCommit) {
     press: (key) => { if (styled) t.apply({ [key]: !ed.look()[key] }); },
     onKey: (e) => {
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); closeNoteEditor(true); return true; }
-      if (e.key === 'Escape') { e.preventDefault(); closeNoteEditor(false); return true; }
+      if (e.key === 'Escape') { e.preventDefault(); closeNoteEditor(true); return true; }
       return false;
     },
   });
@@ -11967,7 +11967,7 @@ function wireNoteEditor() {
     document.addEventListener('click', () => f.leave(), { once: true, capture: true });
   }, true);
   $('stage').addEventListener('focusout', (e) => { if (noteEd && within(e.target) && e.relatedTarget && !within(e.relatedTarget)) closeNoteEditor(true); });
-  $('noteBar').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') closeNoteEditor(false); });
+  $('noteBar').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') closeNoteEditor(true); });
 }
 function editNoteText(id) {
   const sk = app.sk, n = sk.notes.get(id);
