@@ -284,25 +284,25 @@ input[type="range"] { width: 100%; accent-color: var(--select); }
 .fly-menu button svg { flex: none; }
 .fly-menu button[aria-checked="true"] { color: var(--select-ink); }
 .fly-menu kbd { margin-left: auto; padding-left: 14px; font: 11.5px var(--font-num); color: var(--ink-soft); }
-@container tools (max-height: 710px) {
+@container tools (max-height: 756px) {
   .tb { min-height: 38px; padding: 1px 2px; }
   .grp { padding: 1px 0 3px; }
   .grp-label { padding: 1px 4px; }
 }
-@container tools (max-height: 625px) {
+@container tools (max-height: 665px) {
   .grp-label { display: none; }
   .grp { padding: 3px 0; }
 }
-@container tools (max-height: 565px) {
+@container tools (max-height: 605px) {
   .tb { min-height: 30px; padding: 0 2px; gap: 0; line-height: 1; }
   .tb svg { width: 18px; height: 18px; }
   .grp { padding: 2px 0; }
   .grp-btns { gap: 1px; }
 }
-@container tools (max-height: 475px) {
+@container tools (max-height: 506px) {
   .tb { min-height: 24px; font-size: 0; }
 }
-@container tools (max-height: 375px) {
+@container tools (max-height: 400px) {
   .grp-btns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .only-narrow { display: none; }
@@ -374,9 +374,8 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .rel-row .x:hover { color: var(--over); background: var(--hover-bg); }
 .glyph-ico { width: 20px; height: 20px; flex: none; border-radius: 4px; background: var(--rel-bg); border: 1px solid var(--rel-line); color: var(--rel-ink); display: inline-flex; align-items: center; justify-content: center; }
 .glyph-ico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.rel-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
-.rel-btn { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 2px 3px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font-weight: 500; font-size: 12.5px; text-align: left; }
-.rel-btn span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rel-btns { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
+.rel-btn { display: flex; align-items: center; justify-content: center; min-width: 0; padding: 3px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); }
 .rel-btn:hover { border-color: var(--select); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font-weight: 500; }
 .btn:hover { border-color: var(--select); }
@@ -489,6 +488,47 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .card-acts .btn { padding: 4px 10px; font-size: 13px; }
 .empty-lib { padding: 24px 8px; text-align: center; color: var(--ink-soft); }
 
+/* ---------- shape library, and the window where a shape is drawn ---------- */
+.shape-lib { position: absolute; z-index: 18; top: 10px; right: 10px; width: 264px; max-width: calc(100% - 20px); max-height: calc(100% - 20px); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; box-shadow: 0 10px 26px var(--shadow); }
+.shape-lib[hidden] { display: none; }
+.shape-lib > .hint { padding: 8px 12px 10px; font-size: 12.5px; border-top: 1px solid var(--rule); }
+.shape-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px; overflow-y: auto; overscroll-behavior: contain; }
+.shape-new, .sh-place { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 108px; padding: 4px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); font-weight: 500; font-size: 13px; }
+.shape-new { border-style: dashed; color: var(--select-ink); }
+.shape-new:hover, .sh-place:hover { border-color: var(--select); }
+.sh-tile { position: relative; min-width: 0; }
+.stage .sh-place canvas { position: static; width: 100%; height: auto; aspect-ratio: 11 / 8; border-radius: 4px; cursor: pointer; }
+.sh-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-name input { width: 100%; padding: 1px 4px; border: 1px solid var(--select); border-radius: 4px; background: var(--field); font: inherit; }
+.sh-more { position: absolute; top: 3px; right: 3px; background: var(--panel); opacity: 0; }
+.sh-tile:hover .sh-more, .sh-more:focus-visible { opacity: 1; }
+@media (hover: none) { .sh-more { opacity: 1; } }
+.sh-old { width: 100%; margin-top: 3px; padding: 3px; border: 0; border-radius: 5px; background: var(--active-bg); color: var(--select-ink); font-size: 12px; font-weight: 500; }
+.sh-old:hover { text-decoration: underline; }
+.shape-back[hidden], .shape-win[hidden] { display: none; }
+body.shape-edit .lcol { grid-area: 1 / 1; }
+body.shape-edit .rcol { grid-area: 1 / 3; }
+body.shape-edit .stage, .shape-back, .shape-win { grid-area: 1 / 2; min-width: 0; min-height: 0; }
+.shape-back { position: relative; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+.shape-back canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.shape-back::after { content: ""; position: absolute; inset: 0; background: var(--chrome); opacity: 0.6; }
+.shape-win, body.shape-edit .stage { --side: max(6%, calc((100% - 1000px) / 2)); --top: max(28px, calc((100vh - 760px) / 2)); margin: var(--top) var(--side); }
+.shape-win { z-index: 3; display: flex; flex-direction: column; justify-content: space-between; border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); box-shadow: 0 18px 50px var(--shadow); }
+.shape-win header, .shape-win footer { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; }
+.shape-win h2 { margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.shape-win header input { width: 220px; min-width: 60px; margin-right: auto; }
+.shape-win footer p { flex: 1; min-width: 0; margin: 0; font-size: 13px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shape-win footer .btn { flex: none; }
+body.shape-edit .stage { z-index: 4; margin-top: calc(var(--top) + 46px); margin-bottom: calc(var(--top) + 46px); border-width: 1px; border-radius: 0; overflow: visible; }
+body.shape-edit #grpDrawing { display: none; }
+body.shape-edit .topbar .doc, body.shape-edit #btnSave, body.shape-edit #btnExport { opacity: 0.4; }
+.copy-list { display: grid; gap: 5px; margin: 0 0 8px; padding: 0; list-style: none; }
+.copy-list li { display: grid; grid-template-columns: minmax(0, 1fr) 138px; gap: 8px; align-items: center; }
+.copy-list .cn { padding: 2px 0; border: 0; background: transparent; text-align: left; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.copy-list .cn:hover { color: var(--select-ink); }
+.copy-list .seg button { padding: 3px 2px; font-size: 12.5px; }
+.locked-text { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* ---------- browser: groups, note layers, variables ---------- */
 .side-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px; }
 .sb-sec { padding: 8px 8px 6px; }
@@ -542,11 +582,6 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .var-row:hover { background: var(--hover-bg); }
 .var-row .vn { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
 .var-row .num { padding: 3px 6px; font-size: 12.5px; }
-.tpl-param { padding-left: 26px; }
-.tpl-param .vn { font-weight: 500; }
-.tpl-param .vu { grid-column: 2 / -1; }
-.btn.tpl-share { padding: 2px 7px; font-size: 12px; min-width: 42px; }
-.btn.tpl-share.on { border-color: var(--select); color: var(--select); }
 .var-row .vu { grid-column: 1 / -1; font: 11px var(--font-num); color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .var-row .err { grid-column: 1 / -1; font-size: 12px; color: var(--over); }
 .var-row.bad .num { border-color: var(--over); }
@@ -621,9 +656,10 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
   .pm-body .swatches .sw { width: 16px; height: 16px; }
   .pm-body .swatches .sw[aria-pressed="true"] { box-shadow: 0 0 0 1.5px var(--panel), 0 0 0 3px var(--select); }
 }
-.rel-tags { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }
-.rel-tags .rel-row { gap: 5px; padding: 1px 1px 1px 2px; border: 1px solid var(--rule); font-size: 13px; }
-.rel-tags .rn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rel-tags { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }
+.rel-tags .rel-row { gap: 0; justify-content: space-between; padding: 1px 0 1px 2px; border: 1px solid var(--rule); }
+.rel-tags .rel-row.bad { border-color: var(--over); }
+.rel-tags .rel-row.bad .glyph-ico { color: var(--over); border-color: var(--over); }
 .rel-tags .glyph-ico { width: 18px; height: 18px; }
 .rel-tags .x svg { width: 14px; height: 14px; }
 .more { width: 100%; height: 24px; border: 0; background: transparent; text-align: left; font-size: 13px; color: var(--select-ink); }
@@ -684,7 +720,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   .fview { grid-area: view; flex-wrap: nowrap; }
   .fview .zoom, .fview .funits { flex-basis: auto; margin: 0; }
   .fview .zoom { display: none; }
-  .stage { grid-area: stage; }
+  .stage, body.shape-edit .stage, .shape-back, .shape-win { grid-area: stage; }
+  .shape-win, body.shape-edit .stage { --side: 6px; --top: 6px; }
   /* A strip above the sheet: the tools wrap instead of scrolling. */
   .ribbon { container-type: normal; grid-area: tools; flex-direction: row; width: auto; padding: 0; }
   .ribbon-in { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 1px; padding: 3px; }
@@ -915,6 +952,15 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         <div class="doctabs" id="docTabs" role="tablist" aria-label="Open drawings" aria-orientation="vertical"></div>
       </section>
     </div>
+    <div class="shape-back" id="shapeBack" aria-hidden="true" hidden><canvas></canvas></div>
+    <section class="shape-win" id="shapeWin" aria-labelledby="shapeTitle" hidden>
+      <header><svg class="i sm" aria-hidden="true"><use href="#i-template"/></svg><h2 id="shapeTitle">New shape</h2>
+        <input id="shapeName" class="field-text" type="text" maxlength="80" aria-label="Name of the shape" spellcheck="false" autocomplete="off">
+        <button class="ab icon-only" id="shapeX" type="button" title="Close" aria-label="Close"><svg class="i sm"><use href="#i-x"/></svg></button></header>
+      <footer><p>Choose in Properties which texts can be edited on each copy. What you hide here stays hidden in the copies.</p>
+        <button class="btn" id="shapeCancel" type="button">Cancel</button>
+        <button class="btn primary" id="shapeSave" type="button" title="Save in the library (Ctrl+S)">Save shape</button></footer>
+    </section>
     <section class="stage" id="stage">
       <canvas id="cv" tabindex="0" aria-label="Sketch canvas"></canvas>
       <div id="noteEd" class="note-ed rich" role="textbox" aria-multiline="true" spellcheck="true" aria-label="Note text" hidden></div>
@@ -930,6 +976,11 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         <p class="modify-err" id="modErr" hidden></p>
       </div>
       <div class="ctx" id="ctx" role="menu" hidden></div>
+      <aside class="shape-lib" id="shapeLib" aria-label="Shape library" hidden>
+        <div class="pm-head"><h2>Shapes</h2><button class="ab icon-only" id="shapeLibX" type="button" title="Close" aria-label="Close the library"><svg class="i sm"><use href="#i-x"/></svg></button></div>
+        <div class="shape-list" id="shapeList"></div>
+        <p class="hint" id="shapeHint"></p>
+      </aside>
       <div class="toast" id="toast" role="status" hidden></div>
     </section>
     <div class="rcol">
@@ -987,10 +1038,11 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
             </div>
             <div class="grp-label">Annotate</div>
           </div>
-          <div class="grp">
+          <div class="grp" id="grpDrawing">
             <div class="grp-btns">
               <button class="tb" data-tool="sheet" data-fly="paper" title="Drawing sheet: paper format (A4 to A0), scale and title block. Hold for Picture."><svg class="i"><use href="#i-sheet"/></svg>Sheet</button>
               <button class="tb" data-act="picture" data-fly="paper" title="Insert a picture (photo or scan of a sketch) to trace over. You can also paste or drop an image. Hold for Sheet." hidden><svg class="i"><use href="#i-picture"/></svg>Picture</button>
+              <button class="tb" id="btnShapes" title="Shape library: draw your own shapes once and place them in any drawing" aria-pressed="false"><svg class="i"><use href="#i-template"/></svg>Shapes</button>
             </div>
             <div class="grp-label">Drawing</div>
           </div>
@@ -1267,7 +1319,9 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     /* The entity, or the text note, that an entity id belongs to. */
     itemOf(id) { const t = this.topOf(id); return this.ents.get(t) || this.notes.get(t) || null; }
 
-    /* ---- visibility ---- */
+    /* ---- visibility ----
+       off: a part of a copy that was hidden when its shape was saved in the
+       library. It still holds the copy together, and is never shown. */
     entVisible(id) {
       const e = this.ents.get(id);
       if (!e) return false;
@@ -1277,11 +1331,12 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         const g = this.groups.get(n.group), l = this.layers.get(n.layer);
         return !n.hidden && !(g && g.hidden) && !(l && l.hidden);
       }
-      if (e.hidden || (this.hideConstruction && e.construction)) return false;
+      if (e.hidden || e.off || (this.hideConstruction && e.construction)) return false;
       if (e.group) { const g = this.groups.get(e.group); if (g && g.hidden) return false; }
       return true;
     }
     conVisible(c) {
+      if (c.off) return false;
       if (c.dim) {
         if (c.hidden) return false;
         if (c.group) { const g = this.groups.get(c.group); if (g && g.hidden) return false; }
@@ -1433,6 +1488,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       for (const e of this.ents.values()) {
         if (!includeConstruction && e.construction) continue;
         if (e.owner && this.notes.has(e.owner)) continue;
+        if (e.off || (e.owner && this.ents.get(e.owner).off)) continue;
         if (e.type === 'point') { if (e.origin && this.ents.size > 1) continue; const p = this.P(e.id); add(p.x, p.y); }
         else if (e.type === 'circle') { const c = this.P(e.c), r = this.X[e.r]; add(c.x - r, c.y - r); add(c.x + r, c.y + r); }
         else if (e.type === 'arc') {
@@ -1465,6 +1521,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         if (e.tk) o.tk = e.tk;
         if (e.z) o.z = e.z;
         if (e.hidden) o.hidden = true;
+        if (e.off) o.off = true;
         entities.push(o);
       }
       const constraints = [];
@@ -1473,6 +1530,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         if (c.data && Object.keys(c.data).length) o.data = Object.assign({}, c.data);
         if (c.implicit) o.implicit = true;
         if (c.tk) o.tk = c.tk;
+        if (c.off) o.off = true;
         if (c.dim) {
           o.value = c.value;
           if (c.driven) o.driven = true;
@@ -1485,7 +1543,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         }
         constraints.push(o);
       }
-      const groups = [...this.groups.values()].map((g) => Object.assign({ id: g.id, name: g.name, color: g.color || null, hidden: !!g.hidden }, g.tpl ? { tpl: g.tpl } : {}));
+      const groups = [...this.groups.values()].map((g) => Object.assign({ id: g.id, name: g.name, color: g.color || null, hidden: !!g.hidden }, g.tpl ? { tpl: g.tpl } : {}, g.tpl && g.size ? { size: g.size.slice() } : {}, g.tpl && g.fill ? { fill: g.fill } : {}));
       const layers = [...this.layers.values()].map((l) => ({ id: l.id, name: l.name, color: l.color || null, hidden: !!l.hidden, locked: !!l.locked }));
       const notes = [...this.notes.values()].map((n) => {
         const o = JSON.parse(JSON.stringify(n));
@@ -1523,7 +1581,12 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         const id = g && g.id | 0;
         if (!id) continue;
         sk.groups.set(id, { id, name: String(g.name || 'Group').slice(0, 80), color: cleanColor(g.color), hidden: !!g.hidden });
-        if (g.tpl | 0) sk.groups.get(id).tpl = g.tpl | 0;
+        if (g.tpl | 0) {
+          const G = sk.groups.get(id);
+          G.tpl = g.tpl | 0;
+          if (Array.isArray(g.size) && g.size.length === 2 && g.size.every((v) => v > 0 && Number.isFinite(v))) G.size = g.size.map(Number);
+          if (cleanColor(g.fill)) G.fill = g.fill;
+        }
       }
       for (const o of arr(j.templates)) { const t = cleanTemplate(o); if (t) sk.templates.set(t.id, t); }
       for (const g of sk.groups.values()) if (g.tpl && !sk.templates.has(g.tpl)) delete g.tpl;
@@ -1542,6 +1605,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         if (o.tk | 0) e.tk = o.tk | 0;
         if (cleanZ(o.z) && !e.origin) e.z = cleanZ(o.z);
         if (o.hidden && !e.origin) e.hidden = true;
+        if (o.off && !e.origin) e.off = true;
       };
       for (const o of j.entities) {
         const id = o && o.id | 0;
@@ -1577,6 +1641,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         if (!REL_INFO[o.type] && !isDimType(o.type)) continue;
         const c = { id, type: o.type, refs: o.refs.map((r) => r | 0), data: Object.assign({}, o.data || {}), implicit: !!o.implicit };
         if (o.tk | 0) c.tk = o.tk | 0;
+        if (o.off) c.off = true;
         if (isDimType(o.type)) {
           c.dim = true; c.value = num(o.value); c.driven = !!o.driven; c.label = o.label ? Object.assign({}, o.label) : null;
           if (sizesMm(o.fmt)) c.fmt = sizesMm(o.fmt);
@@ -1803,22 +1868,30 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
      clipboard format), placed as instances. Each instance is a group with
      tpl; its members carry tk, the id of the item they come from in frag.
      A dimension parameter shared by all instances drives them through the
-     variable v; the others are set on each instance. */
+     variable v; the others are set on each instance.
+     With lib (and rev, its version), it is a shape of the library: what is
+     shared is then the same in every copy and only changes with the shape,
+     so its dimensions need no variable. A label of a closed shape is a
+     parameter too (key: the edge that holds it). */
+  /* What a shape of the library lets its copies change: their background color
+     (fill), their size. */
+  const cleanAllow = (a) => ({ fill: !!(a && a.fill), size: !!(a && a.size) });
   function cleanTemplate(o) {
     if (!o || typeof o !== 'object' || !(o.id | 0) || !o.frag || typeof o.frag !== 'object') return null;
     const f = JSON.parse(JSON.stringify(o.frag)), arr = (v) => (Array.isArray(v) ? v : []);
-    const params = [];
+    const params = [], lib = typeof o.lib === 'string' && /^\w{1,60}$/.test(o.lib) ? o.lib : '';
     for (const q of arr(o.params)) {
-      if (!q || !(q.key | 0) || (q.kind !== 'dim' && q.kind !== 'text')) continue;
+      if (!q || !(q.key | 0) || !['dim', 'text', 'label'].includes(q.kind)) continue;
       const p = { key: q.key | 0, kind: q.kind, shared: !!q.shared };
+      if (lib) { params.push(p); continue; }
       if (q.kind === 'dim' && typeof q.v === 'string' && isIdent(q.v)) p.v = q.v; else if (q.kind === 'dim') p.shared = false;
       params.push(p);
     }
-    return {
+    return Object.assign({
       id: o.id | 0, name: String(o.name || 'Template').slice(0, 80),
       frag: { entities: arr(f.entities), constraints: arr(f.constraints), notes: arr(f.notes), layers: arr(f.layers) },
       params,
-    };
+    }, lib ? { lib, rev: +o.rev || 0, allow: cleanAllow(o.allow) } : null);
   }
   /* The box of a text note: sizes and five free ids, or null. The ids of its
      sides are new (0 here) in files made before they had any. */
@@ -4990,6 +5063,7 @@ function refresh() {
   renderSide();
   updateStatus();
   updateUndoButtons();
+  if (!window.CROQUIS_HEADLESS) syncShapes();
   requestRender();
 }
 function commit(before) {
@@ -6237,6 +6311,7 @@ function drawOverlay(R) {
   const T = TOOLS[app.tool];
   drawTextPts(R);
   drawNoteHandles(R);
+  drawCopyHandles(R);
   if (T && T.preview) T.preview(R);
   if (app.inf && app.mouse.inside) drawInference(R, app.inf);
   const g = app.gesture;
@@ -6255,7 +6330,7 @@ function pick(sx, sy, o = {}) {
   const sk = app.sk;
   const tol = app.touch ? 15 : 7;
   const notes = !o.geomOnly && !o.curvesOnly;
-  if (notes) { const h = pickNoteHandle(sx, sy) || pickPictureHandle(sx, sy); if (h) return h; }
+  if (notes) { const h = pickCopyHandle(sx, sy) || pickNoteHandle(sx, sy) || pickPictureHandle(sx, sy); if (h) return h; }
   if (!o.geomOnly && !o.curvesOnly) {
     for (const [cid, b] of app.dimBoxes) if (sx >= b.x - 2 && sx <= b.x + b.w + 2 && sy >= b.y - 2 && sy <= b.y + b.h + 2) return { kind: 'c', id: cid, dim: true };
     if (relShown()) for (const g of app.glyphs) if (Math.abs(sx - g.x) <= 8.5 && Math.abs(sy - g.y) <= 8.5) return { kind: 'c', id: g.cid, glyph: true };
@@ -6294,7 +6369,7 @@ function pick(sx, sy, o = {}) {
   if (!best && o.geomOnly && !o.noText) best = pickInText(sx, sy);
   return best;
 }
-const sameHit = (a, b) => (!a && !b) || !!(a && b && a.kind === b.kind && a.id === b.id);
+const sameHit = (a, b) => (!a && !b) || !!(a && b && a.kind === b.kind && a.id === b.id && (a.kind !== 'z' || a.handle === b.handle));
 function updateHover(ev, o) {
   const h = pick(ev.sx, ev.sy, o);
   if (!sameHit(h, app.hover)) { app.hover = h; requestRender(); }
@@ -6303,6 +6378,7 @@ function updateHover(ev, o) {
     if (h && h.kind === 'c' && h.dim) cur = 'move';
     else if (h && h.kind === 'e') cur = draggable(h.id) ? 'move' : 'pointer';
     else if (h && h.kind === 'n') cur = h.handle ? 'grab' : 'move';
+    else if (h && h.kind === 'z') cur = { n: 'ns', s: 'ns', e: 'ew', w: 'ew', ne: 'nesw', sw: 'nesw', nw: 'nwse', se: 'nwse' }[h.handle] + '-resize';
     else if (h && h.kind === 'p') cur = h.handle === 'rot' ? 'grab' : h.handle ? 'nwse-resize' : 'move';
     else if (h) cur = 'pointer';
     app.cv.style.cursor = cur;
@@ -7315,7 +7391,7 @@ function selDragOf(hit, gi) {
   if (app.sel.length < 2 || hit.glyph || hit.handle) return null;
   const k = hit.kind + hit.id;
   if (gi && app.sel.includes(k)) { const m = new Set(instMembers(gi)); if (app.sel.every((x) => m.has(x))) return null; }
-  const S = dragSet(app.sel), tn = hit.kind === 'e' ? app.sk.textOf(hit.id) : null;
+  const S = dragSet(withUnseen(app.sel)), tn = hit.kind === 'e' ? app.sk.textOf(hit.id) : null;
   const on = hit.kind === 'n' ? S.notes.has(hit.id) : hit.kind === 'p' ? S.pics.includes(hit.id) : tn ? S.notes.has(tn.id)
     : hit.kind === 'e' ? !!bodyOf(S, hit.id) : !!gi && app.sel.includes(k);
   return on && S.count > 1 ? S : null;
@@ -7456,6 +7532,7 @@ const SelectTool = {
     if (!g) { updateHover(ev, { add: ev.ctrl || ev.shift }); return; }
     if (!g.moved && hyp(ev.sx - g.sx, ev.sy - g.sy) > 4) {
       g.moved = true;
+      if (g.hit && g.hit.kind === 'z') { startCopyDrag(g); copyDragMove(g, ev); return; }
       const gi = g.hit && !g.add && !g.hit.glyph ? instDragOf(g.hit) : 0;
       const set = g.hit && !g.add ? selDragOf(g.hit, gi) : null;
       if (set && startSelDrag(g, set)) { /* the whole selection moves */ }
@@ -7477,6 +7554,7 @@ const SelectTool = {
     else if (g.kind === 'dimdrag') dimLabelDrag(g, ev);
     else if (g.kind === 'notedrag') noteDragMove(g, ev);
     else if (g.kind === 'picdrag') pictureDragMove(g, ev);
+    else if (g.kind === 'copydrag') copyDragMove(g, ev);
     else if (g.kind === 'box') { g.ex = ev.sx; g.ey = ev.sy; requestRender(); }
   },
   up(ev) {
@@ -7485,6 +7563,7 @@ const SelectTool = {
     if (!g) return;
     if (!g.moved) {
       if (!g.hit) { if (!g.add) clearSel(); return; }
+      if (g.hit.kind === 'z') return;
       const k = g.hit.kind + g.hit.id;
       if (!g.add && g.hit.handle && isSelN(g.hit.id)) return;
       clickSel(k, g.add);
@@ -7497,6 +7576,7 @@ const SelectTool = {
     else if (g.kind === 'dimdrag') commit(g.before);
     else if (g.kind === 'notedrag') endNoteDrag(g);
     else if (g.kind === 'picdrag') { app.hud = null; commit(g.before); }
+    else if (g.kind === 'copydrag') { app.hud = null; endStretch(g.st, g.before); }
     else if (g.kind === 'box') { boxSelect(g); offerRelations(ev, 2); requestRender(); }
   },
   dbl(ev) {
@@ -7690,7 +7770,7 @@ function openFly(b) {
 function cancelGesture() {
   const g = app.gesture;
   app.gesture = null;
-  if (g && (g.kind === 'drag' || g.kind === 'seldrag' || g.kind === 'instdrag' || g.kind === 'dimdrag' || g.kind === 'notedrag' || g.kind === 'picdrag') && g.before) { app.hud = null; restoreSnap(g.before); refresh(); }
+  if (g && (g.kind === 'drag' || g.kind === 'seldrag' || g.kind === 'instdrag' || g.kind === 'dimdrag' || g.kind === 'notedrag' || g.kind === 'picdrag' || g.kind === 'copydrag') && g.before) { app.hud = null; restoreSnap(g.before); refresh(); }
   app.inf = null;
   requestRender();
 }
@@ -7710,6 +7790,7 @@ function escapeKey() {
   const T = TOOLS[app.tool];
   if (app.tool !== 'select') { if (T.busy && T.busy()) { T.cancel(); renderPM(); return; } setTool('select'); return; }
   if (app.gesture) { cancelGesture(); return; }
+  if (!$('shapeLib').hidden) { openShapes(false); return; }
   clearSel();
 }
 
@@ -7788,6 +7869,8 @@ function applyRelations(entry) {
   if (msgs.length) toast(msgs.join(' '));
 }
 function deleteCons(ids) {
+  const part = ids.map((id) => app.sk.cons.get(id)).find((c) => c && c.tk && c.refs.some((r) => shapeOf('e' + r)));
+  if (part) { toast(wholeOnly(shapeOf('e' + part.refs[0]))); return; }
   const before = snapshot();
   for (const id of ids) app.sk.removeCon(id);
   app.hoverCon = null;
@@ -7797,8 +7880,10 @@ function deleteCons(ids) {
 function deleteSelection() {
   if (!app.sel.length && app.selGroups.length) { toast('The selected group is hidden. Press H to show it before deleting what is in it, or use Ungroup from its menu.'); return; }
   if (!app.sel.length) { toast('Select something to delete first.'); return; }
+  const part = partOfCopy(app.sel);
+  if (part) { toast(wholeOnly(part)); return; }
   const before = snapshot(), sk = app.sk;
-  for (const k of app.sel) {
+  for (const k of withUnseen(app.sel)) {
     const id = +k.slice(1);
     if (k[0] === 'c') sk.removeCon(id);
     else if (k[0] === 'n') sk.removeNote(id);
@@ -7822,7 +7907,7 @@ function deleteSelection() {
 let clipText = null;
 function clipFragment(keys) {
   const src = app.sk, top = new Set(), noteIds = new Set(), picIds = new Set();
-  for (const k of keys || app.sel) {
+  for (const k of keys || withUnseen(app.sel)) {
     const id = +k.slice(1);
     if (k[0] === 'e') { if (!src.ents.has(id)) continue; const t = src.topOf(id), e = src.get(t); if (e && !e.origin) top.add(t); else if (src.notes.has(t)) noteIds.add(t); }
     else if (k[0] === 'n') { if (src.notes.has(id)) noteIds.add(id); }
@@ -7876,6 +7961,8 @@ function pasteClip(text, at, by) {
   try {
     J = JSON.parse(text);
     if (!J || J.format !== 'croquis-clip') return false;
+    // In a shape being drawn, a copy of another shape is plain geometry; it has no pictures.
+    if (shapeTab()) { J.templates = []; J.pictures = []; }
     F = K.Sketch.fromJSON(J);
     same = !!J.src && J.src === tabs.active;
   } catch (e) { return false; }
@@ -7900,7 +7987,8 @@ function pasteClip(text, at, by) {
   const tplMap = new Map(), tplVars = new Map();
   for (const t of F.templates.values()) {
     let mine = sk.templates.get(t.id);
-    if (!(same && mine && mine.name === t.name)) mine = [...sk.templates.values()].find((o) => o.name.toLowerCase() === t.name.toLowerCase());
+    if (t.lib) mine = [...sk.templates.values()].find((o) => o.lib === t.lib && o.rev === t.rev);
+    else if (!(same && mine && mine.name === t.name)) mine = [...sk.templates.values()].find((o) => !o.lib && o.name.toLowerCase() === t.name.toLowerCase());
     if (mine) {
       tplMap.set(t.id, mine.id);
       for (const q of t.params) { const m = q.v && mine.params.find((o) => o.key === q.key && o.v && o.shared); if (m) tplVars.set(q.v.toLowerCase(), m.v); }
@@ -7911,7 +7999,7 @@ function pasteClip(text, at, by) {
     const nt = K.cleanTemplate(t);
     nt.id = sk._id();
     let name = nt.name, i = 2;
-    while ([...sk.templates.values()].some((o) => o.name.toLowerCase() === name.toLowerCase())) name = nt.name + ' ' + i++;
+    while (!t.lib && [...sk.templates.values()].some((o) => o.name.toLowerCase() === name.toLowerCase())) name = nt.name + ' ' + i++;
     nt.name = name;
     for (const q of nt.params) {
       if (!q.v) continue;
@@ -7932,7 +8020,7 @@ function pasteClip(text, at, by) {
     if (!gid) return 0;
     if (!groups.has(gid)) {
       const g = F.groups.get(gid), mine = sk.groups.get(gid);
-      if (g && g.tpl && tplMap.has(g.tpl)) { const ng = sk.addGroup(g.name, g.color); sk.groups.get(ng).tpl = tplMap.get(g.tpl); groups.set(gid, ng); }
+      if (g && g.tpl && tplMap.has(g.tpl)) { const ng = sk.addGroup(g.name, g.color); Object.assign(sk.groups.get(ng), { tpl: tplMap.get(g.tpl) }, g.size ? { size: g.size.slice() } : null, g.fill ? { fill: g.fill } : null); groups.set(gid, ng); }
       else groups.set(gid, !g ? 0 : mine && mine.name === g.name && !mine.tpl ? gid : sk.addGroup(g.name, g.color));
     }
     return groups.get(gid);
@@ -7956,6 +8044,7 @@ function pasteClip(text, at, by) {
     const g = groupOf(e.group);
     if (g) ne.group = g;
     if (e.tk && inInst(g)) ne.tk = e.tk;
+    if (e.off) { if (ne.tk) ne.off = true; else ne.hidden = true; }
     if (e.z) ne.z = e.z;
     keys.push(keyE(id));
   }
@@ -7993,10 +8082,11 @@ function pasteClip(text, at, by) {
     const id = sk.addCon(c.type, refs, { data: Object.assign({}, c.data), implicit: c.implicit, value: c.value, driven: c.driven, label: c.label ? Object.assign({}, c.label) : null, fmt: c.fmt });
     const n = sk.cons.get(id);
     if (c.tk && inInst(sk.itemOf(refs[0]).group)) n.tk = c.tk;
+    if (c.off && n.tk) n.off = true;
     if (!c.dim) continue;
     n.name = sk.nextDimName();
     if (c.name) names.set(c.name.toLowerCase(), n.name);
-    if (c.hidden) n.hidden = true;
+    if (c.hidden || (c.off && !n.off)) n.hidden = true;
     const g = groupOf(c.group);
     if (g) n.group = g;
     if (c.expr) exprs.push([n, c.expr]);
@@ -8040,7 +8130,7 @@ function pasteClip(text, at, by) {
   // The copy is held by the middle of what it draws, so it is centred under
   // the pointer: a paste at once, a duplicate (one step from the original
   // until then) as soon as the mouse moves.
-  const mid = drawnMiddle(keys) || { x: (x0 + x1) / 2 + dx, y: (y0 + y1) / 2 + dy };
+  const mid = drawnMiddle(keys.filter(keyAlive)) || { x: (x0 + x1) / 2 + dx, y: (y0 + y1) / 2 + dy };
   startPlacing(before, prevSel, keys, mid);
   if (!by) movePlacing(c);
   toast((lost ? 'Equations using dimensions or variables that were not copied became plain values. ' : '') + 'Click to place the copy, Esc to cancel.');
@@ -8304,7 +8394,8 @@ function renderPM() {
   let title = TOOL_META[app.tool][0], icon = TOOL_META[app.tool][1];
   if (app.tool !== 'select') pmTool(frag);
   else if (!app.sel.length) pmSketch(frag);
-  else { const t = pmSelection(frag); title = t.title; icon = t.icon; }
+  else { const t = pmSelection(frag); title = t.title; icon = t.icon; if (shapeTab()) pmCopyChoice(frag); }
+  if (shapeTab() && app.tool === 'select' && !app.sel.length) { title = 'Shape'; icon = 'i-template'; }
   $('pmTitle').textContent = title;
   $('pmIcon').firstElementChild.setAttribute('href', '#' + icon);
   $('pmTools').replaceChildren(...(app.tool === 'select' ? pmActions() : []));
@@ -8355,16 +8446,20 @@ function pmTool(out) {
 /* Width × height of the shapes shown, without construction geometry. Centers do
    not count: that of a flat arc is far from it. Null when there is no shape. */
 function overallSize() {
-  const sk = app.sk;
+  const b = boxOf(app.sk, [...app.sk.ents.values()].filter((e) => e.type !== 'point' && !e.construction && app.sk.entVisible(e.id)));
+  return b ? fmtL(b.x1 - b.x0) + ' × ' + fmtL(b.y1 - b.y0) + ' ' + unitName() : null;
+}
+/* The box around these points, lines, circles and arcs, or null. */
+function boxOf(sk, ents) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const add = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
-  for (const e of sk.ents.values()) {
-    if (e.type === 'point' || e.construction || !sk.entVisible(e.id)) continue;
+  for (const e of ents) {
+    if (e.type === 'point') { const p = sk.P(e.id); add(p.x, p.y); continue; }
     const g = e.type === 'arc' ? sk.arcGeom(e) : e.type === 'circle' ? { c: sk.P(e.c), r: sk.X[e.r], a1: 0, sweep: K.TAU } : null;
     if (e.type !== 'circle') for (const id of [e.p1, e.p2]) { const p = sk.P(id); add(p.x, p.y); }
     if (g) for (const [u, v] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (K.normAng(Math.atan2(v, u) - g.a1) <= g.sweep) add(g.c.x + g.r * u, g.c.y + g.r * v);
   }
-  return x0 <= x1 ? fmtL(x1 - x0) + ' × ' + fmtL(y1 - y0) + ' ' + unitName() : null;
+  return x0 <= x1 ? { x0, y0, x1, y1 } : null;
 }
 /* The relations and dimensions in conflict. */
 const conflicts = () => [...new Set([...app.an.redundant, ...app.an.unsat])].filter((id) => app.sk.cons.has(id));
@@ -8432,9 +8527,11 @@ function pmSketch(out) {
       an.status === 'over' ? (bad ? act(bad + ' conflict' + (bad === 1 ? '' : 's'), 'Select the relations and dimensions at fault', selectConflicts) : null)
         : an.dof ? act(an.dof + ' degree' + (an.dof === 1 ? '' : 's') + ' left', 'Degrees of freedom left: select everything that can still move', selectFree) : null),
     size ? el('div', { class: 'status-line', title: 'Width × height of the shapes shown, without construction geometry and notes' }, el('span', { class: 'lab', text: 'Overall size' }), el('span', { id: 'pmOverall', text: size })) : null));
+  const shape = shapeTab();
+  if (shape) pmShape(out, shape);
   if (app.doc.example) out.push(helpSec('Example sketch', el('p', { class: 'hint', text: 'This motor plate is an example. Drag the blue slot, double-click a dimension to change it (the two fillets are linked), hide the holes from the Browser, or start your own with New.' })));
   const back = app.sk.background, known = PAPERS.find((p) => p.key === back), said = !back ? 'Automatic' : known ? known.name : back.toUpperCase();
-  out.push(sec('Sheet', el('div', { class: 'tb-fields' },
+  if (!shape) out.push(sec('Sheet', el('div', { class: 'tb-fields' },
     ...paperRows('pmPaper', true),
     el('label', { text: 'Background' }), fmtRow(colorBtn(back, 'Background: ' + said, 'paper', setBackground), el('span', { class: 'said', text: said })))));
   out.push(sec('Display',
@@ -8460,7 +8557,7 @@ function pmSketch(out) {
     tip('Move.', 'Drag anything blue. Black geometry is fully defined. With several items selected, dragging one moves them all.'),
     tip('Copy.', kbd('Ctrl+C'), ' copies the selection with its relations and dimensions; ', kbd('Ctrl+V'), ' pastes it and ', kbd('Ctrl+D'), ' duplicates it. The copy follows the mouse until you click; ', kbd('Esc'), ' cancels it.'),
     tip('Turn.', kbd('R'), ' turns the selection 90°, or a copy while you place it. With nothing selected, ', kbd('R'), ' draws a rectangle.'),
-    tip('Templates.', 'Select a part with its dimensions and texts, then right-click › Make a template. Place it again from the Browser: its instances share their sizes, and each keeps its own texts (J1, J2…).'),
+    tip('Shapes.', 'The Shapes button, at the bottom of the toolbar, keeps the shapes you draw once and place in any drawing. Each copy can have its own texts (J1, J2…).'),
     tip('View.', 'Wheel zooms, middle or right drag pans, ', kbd('F'), ' fits the sketch. ', kbd('Shift+R'), ' and ', kbd('Shift+D'), ' hide relations and dimensions.'))));
 }
 function relationsFor(ids) {
@@ -8499,18 +8596,21 @@ function pmActions() {
   return [curves.length ? btn('i-construct', all ? 'Construction geometry: click to make it solid (X)' : 'Make it construction geometry (X)', toggleConstruction, all) : null,
     hides ? btn('i-hide', 'Hide (H)', hideToggle) : null, btn('i-trash', 'Delete (Del)', deleteSelection)].filter(Boolean);
 }
-/* The relations of the selected geometry as small tags: what each one ties
-   shows under the pointer. A long list starts folded. */
+/* The relations of the selected geometry as small tags, icons alone: the name
+   and what each one ties show under the pointer. A long list starts folded. */
 let relUnfold = '';
 function relTags(rels) {
-  const key = app.sel.join(), max = 8, shown = relUnfold === key || rels.length <= max ? rels : rels.slice(0, max - 1);
+  const key = app.sel.join(), max = 18, shown = relUnfold === key || rels.length <= max ? rels : rels.slice(0, max - 1);
   const list = el('ul', { class: 'rel-tags' }, shown.map((c) => {
-    const li = relRow(c), name = relLabel(c.type);
-    li.title = li.querySelector('.rn').title;
-    li.querySelector('.rn').replaceChildren(name);
+    const li = relRow(c), rn = li.querySelector('.rn'), ico = li.querySelector('.glyph-ico');
+    li.title = rn.title;
+    ico.setAttribute('role', 'img');
+    ico.setAttribute('aria-label', rn.title);
+    rn.remove();
+    li.querySelector('.x').title = 'Delete ' + relLabel(c.type);
     return li;
   }));
-  if (shown !== rels) list.append(el('li', {}, el('button', { class: 'more', type: 'button', text: (rels.length - shown.length) + ' more…', onclick: () => { relUnfold = key; renderPM(); } })));
+  if (shown !== rels) list.append(el('li', {}, el('button', { class: 'more', type: 'button', text: '+' + (rels.length - shown.length), title: 'Show all ' + rels.length + ' relations', 'aria-label': 'Show all ' + rels.length + ' relations', onclick: () => { relUnfold = key; renderPM(); } })));
   return list;
 }
 function pmSelection(out) {
@@ -8533,11 +8633,12 @@ function pmSelection(out) {
     out.push(sec(dims.length ? 'Relations and dimensions' : 'Relations', el('ul', { class: 'rel-list' }, cons.map((id) => relRow(sk.cons.get(id))))));
     return { title: cons.length === 1 ? relLabel(sk.cons.get(cons[0]).type) : total + ' items', icon: 'i-relation' };
   }
+  pmCopy(out);
   const rels = relationsFor(ents);
   if (rels.length) out.push(sec('Relations', relTags(rels)));
   const avail = K.availableRelations(sk, ents);
   out.push(sec('Add a relation', avail.length
-    ? el('div', { class: 'rel-btns' }, avail.map((a) => el('button', { class: 'rel-btn', type: 'button', title: relLabel(a.key), onclick: () => applyRelations(a) }, glyphIco((K.REL_INFO[a.key] || {}).glyph), el('span', { text: relLabel(a.key) }))))
+    ? el('div', { class: 'rel-btns' }, avail.map((a) => el('button', { class: 'rel-btn', type: 'button', title: relLabel(a.key), 'aria-label': relLabel(a.key), onclick: () => applyRelations(a) }, glyphIco((K.REL_INFO[a.key] || {}).glyph))))
     : el('p', { class: 'hint', text: ents.length === 1 ? 'Select a second entity to see the relations you can add.' : 'No relation applies to this combination.' })));
   const curves = ents.map((id) => sk.get(id)).filter((e) => e && !e.origin && !e.owner);
   const styled = formatTargets(ents), own = styled.filter((e) => e.type !== 'point');
@@ -8611,6 +8712,8 @@ function linkBadge(name) { return el('span', { class: 'link-badge' }, svgUse('i-
 /* Changes a dimension from a typed entry: "=expr" sets an equation, a
    number (or a one-off calculation such as D1/2) sets the value. */
 function applyDimEntry(c, raw) {
+  const lock = lockedIn(keyC(c.id));
+  if (lock) return lockedMsg(lock, 'dimension');
   const sk = app.sk, before = snapshot();
   let r;
   if (raw.startsWith('=')) r = K.setDimExpr(sk, c.id, raw.slice(1));
@@ -8636,6 +8739,8 @@ function renameDimUI(c, nn) {
   commit(before);
 }
 function linkDimsUI(ids) {
+  const lock = ids.map((id) => lockedIn(keyC(id))).find(Boolean);
+  if (lock) { toast(lockedMsg(lock, 'dimension')); return; }
   const before = snapshot();
   const r = K.linkDims(app.sk, ids);
   if (r.status !== 'ok') { restoreSnap(before); refresh(); toast(r.msg, 'err'); return; }
@@ -8643,12 +8748,14 @@ function linkDimsUI(ids) {
   toast('Linked as ' + r.name + '. Change any of them and the others follow. Rename the link under Variables in the Browser.');
 }
 function unlinkDimsUI(ids) {
+  const lock = ids.map((id) => lockedIn(keyC(id))).find(Boolean);
+  if (lock) { toast(lockedMsg(lock, 'dimension')); return; }
   const before = snapshot();
   K.unlinkDims(app.sk, ids);
   commit(before);
 }
 function pmDimension(out, c) {
-  const sk = app.sk;
+  const sk = app.sk, lock = lockedIn(keyC(c.id));
   const unit = c.type === 'angle' ? '°' : unitName();
   const kind = c.type === 'diameter' ? 'Diameter' : c.type === 'radius' ? 'Radius' : c.type === 'angle' ? 'Angle' : 'Distance';
   const ev = K.evaluateEquations(sk);
@@ -8656,10 +8763,10 @@ function pmDimension(out, c) {
   const rows = [];
   rows.push(...fieldRow('pmDimName', 'Name', inputField('pmDimName', c.name, { text: true, label: 'Dimension name', onCommit: (v) => renameDimUI(c, v) })));
   rows.push(...fieldRow('pmDimVal', kind, inputField('pmDimVal', fmt((c.driven ? K.measureDim(sk, c) : c.value) / dimK(c), 4), {
-    disabled: c.driven, label: kind,
+    disabled: c.driven || !!lock, label: kind,
     onCommit: (v) => { const e = applyDimEntry(c, v); if (e) { toast(e, 'err'); renderPM(); } },
   }), unit));
-  if (!c.driven) {
+  if (!c.driven && !lock) {
     rows.push(...fieldRow('pmDimExpr', 'Equation', inputField('pmDimExpr', c.expr ? '=' + c.expr : '', {
       placeholder: 'none, e.g. =D1/2', label: 'Equation',
       onCommit: (v) => {
@@ -8673,14 +8780,15 @@ function pmDimension(out, c) {
   const kids = [el('div', { class: 'fields' }, ...rows)];
   if (problem) kids.push(el('p', { class: 'modify-err', style: 'margin-top:6px', text: problem }));
   const link = c.expr ? K.singleName(c.expr) : null;
-  if (link) {
+  if (lock) kids.push(el('p', { class: 'hint', style: 'margin-top:8px', text: lockedMsg(lock, 'dimension') }));
+  else if (link) {
     const others = K.usersOf(sk, link).filter((n) => n !== c.name);
     kids.push(el('p', { class: 'note-line' }, linkBadge(link), others.length ? ' shared with ' + others.join(', ') : ''));
     kids.push(el('div', { class: 'btn-row', style: 'margin-top:6px' }, el('button', { class: 'btn', type: 'button', text: 'Unlink', onclick: () => unlinkDimsUI([c.id]) })));
   } else if (c.expr) {
     kids.push(el('div', { class: 'btn-row', style: 'margin-top:6px' }, el('button', { class: 'btn', type: 'button', text: 'Remove equation', onclick: () => unlinkDimsUI([c.id]) })));
   }
-  kids.push(el('div', { style: 'height:6px' }), checkbox('pmDriven', 'Driven (reference only)', c.driven, (v) => setDriven(c, v)));
+  if (!lock) kids.push(el('div', { style: 'height:6px' }), checkbox('pmDriven', 'Driven (reference only)', c.driven, (v) => setDriven(c, v)));
   kids.push(el('p', { class: 'refs', text: 'Between ' + c.refs.map((r) => sk.nameOf(r)).join(' and ') }));
   if (c.refs.length === 1) kids[kids.length - 1].textContent = 'On ' + sk.nameOf(c.refs[0]);
   out.push(sec('Dimension', ...kids));
@@ -8759,7 +8867,9 @@ function applyStyle(items, patch) {
   const before = snapshot();
   for (const e of items) {
     const st = Object.assign({}, e.style || {});
+    const copy = !!shapeOf(keyE(e.id)); // its fill is that of the shape, or its background (paintCopy)
     for (const k of Object.keys(patch)) {
+      if (copy && (k === 'fill' || k === 'fillOp')) continue;
       if (k === 'dash' && e.type === 'point') continue;
       if ((k === 'marker' || k === 'size' || k === 'sizeMm') && e.type !== 'point') continue;
       if ((k === 'fill' || k === 'fillOp' || k === 'opacity') && e.type === 'point') continue;
@@ -8910,7 +9020,7 @@ function pmStyle(out, items) {
         if (Object.keys(st).length) e.style = st; else delete e.style;
       }
     })));
-    pmFill(kids, curves);
+    pmFill(kids, curves.filter((e) => !shapeOf(keyE(e.id))));
   }
   const reset = !items.some((e) => e.style) ? null : el('button', { class: 'reset', type: 'button', text: 'Reset', title: 'Back to the usual format', onclick: () => applyStyle(fillTargets(items), { color: null, dash: null, width: null, widthMm: null, marker: null, size: null, sizeMm: null, opacity: null, fill: null, fillOp: null, arrow: null, arrowMm: null, head: null }) });
   if (app.colorMode === 'status') kids.push(el('p', { class: 'note-line', text: 'Status colors are on under Display, so lines show their definition status instead of these colors.' }));
@@ -8926,6 +9036,8 @@ function pmLabelOf(out, curves) {
   const holder = (ch && ch.items.map((it) => it.e).find((e) => e.style && e.style.label)) || one, l = (holder.style && holder.style.label) || null;
   if (!ch && !l) return;
   if (ch && !curves.every((e) => ch.items.some((it) => it.e === e))) return;
+  const lock = lockedIn(keyE(holder.id));
+  if (lock) { out.push(sec('Label', el('p', { class: 'locked-text', text: scriptText(l ? l.text : '') }), el('p', { class: 'hint', text: lockedMsg(lock, 'text') }))); return; }
   const set = (patch) => {
     const label = K.cleanLabel(Object.assign({ mm: newTextMM() }, holder.style && holder.style.label, patch));
     applyStyle([holder], { label });
@@ -8984,7 +9096,7 @@ function relShown() {
 }
 function setShowRel(v) {
   app.showRel = v;
-  if (app.sk.cons.size) { app.sk.showRel = v; markDirty(); }
+  if (app.sk.cons.size || shapeTab()) { app.sk.showRel = v; markDirty(); }
   setPressed('btnRel', v); savePrefs(); renderPM(); renderSide(); requestRender();
 }
 function setShowDims(v) {
@@ -9004,6 +9116,8 @@ function openModify(cid) {
   const c = app.sk.cons.get(cid);
   if (!c || !c.dim || c.driven) return;
   hideCtx();
+  const lock = lockedIn(keyC(cid));
+  if (lock) { toast(lockedMsg(lock, 'dimension')); return; }
   const box = app.dimBoxes.get(cid);
   const m = $('modify');
   m.hidden = false;
@@ -9099,6 +9213,7 @@ function showCtx(ev) {
     ]);
   } else {
     let hit = pick(ev.sx, ev.sy);
+    if (hit && hit.kind === 'z') hit = null;
     const tn = hit && hit.kind === 'e' && !isSelE(hit.id) ? app.sk.textOf(hit.id) : null;
     if (tn) hit = { kind: 'n', id: tn.id, part: 'label' };
     if (hit) { const k = hit.kind + hit.id; if (!app.sel.includes(k)) clickSel(k, false); }
@@ -9126,8 +9241,7 @@ function showCtx(ev) {
       items && ctxRow('i-copy', 'Copy', 'Ctrl+C', () => { const t = copySelection(false); if (t && navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {}); }),
       items && ctxRow('i-duplicate', 'Duplicate', 'Ctrl+D', duplicateSelection),
       (ents.length || dims.length) && ctxRow('i-group', 'Group', 'Ctrl+G', () => groupSelection(app.sel.slice())),
-      insts.length === 1 && ctxRow('i-unlink', 'Detach from its template', '', () => detachInstanceUI(insts[0])),
-      !insts.length && ents.length && ctxRow('i-template', 'Make a template…', '', makeTemplate),
+      ...(insts.length === 1 ? copyRows(insts[0]) : []),
     ], [
       app.sel.length && ctxRow('i-trash', 'Delete', 'Del', deleteSelection, { danger: true }),
     ]);
@@ -9370,6 +9484,7 @@ async function openHandle(h) {
 }
 /* Unsaved changes show as an asterisk after the sketch name. */
 function setSaveState(state) {
+  if (shapeTab()) { $('docName').value = hostTab().doc.name; return; } // the name of the drawing behind it
   const dirty = !!app.doc.dirty && state !== 'saving';
   const star = $('dirtyStar');
   star.hidden = !dirty;
@@ -9388,6 +9503,7 @@ function fitDocName() {
   inp.style.width = Math.min(Math.max(m.measureText(inp.value || ' ').width + 22, 60), 340) + 'px';
 }
 async function saveDoc(copy) {
+  if (shapeTab()) { saveShape(); return; }
   const name = ($('docName').value || '').trim() || 'Untitled sketch';
   if (canPickFiles()) { app.doc.name = name; $('docName').value = name; return saveToFile(copy); }
   app.doc.name = copy ? name + ' copy' : name;
@@ -9451,6 +9567,7 @@ function drawThumb(cv, json) {
 }
 async function openLibrary() {
   hideMenus();
+  if (shapeTab() && !await leaveShape()) return;
   const pick = canPickFiles();
   if (pick && !Object.keys(store.localLib()).length) { openFromDisk(); return; }
   const importBtn = pick ? el('button', { class: 'btn primary', type: 'button', onclick: openFromDisk }, svgUse('i-open'), 'Open a file…')
@@ -9499,7 +9616,7 @@ async function openItem(it) {
   hideDialog();
   const open = tabs.list.find((t) => t.doc && t.doc.id === it.id);
   if (open) { switchTab(open.id); return; }
-  try { openInTab(K.Sketch.fromJSON(it.sketch), { id: it.id, name: it.name, where: it.where }); }
+  try { await openInTab(K.Sketch.fromJSON(it.sketch), { id: it.id, name: it.name, where: it.where }); }
   catch (e) { toast('This sketch could not be opened: ' + e.message, 'err'); }
 }
 
@@ -9901,14 +10018,12 @@ async function onFilePicked(f, h) {
   try {
     if (/\.dxf$/i.test(f.name) || /^\s*0\s*\r?\n\s*SECTION/.test(text)) {
       const r = importDXF(text);
-      openInTab(r.sk, { name: f.name.replace(/\.dxf$/i, ''), dirty: true });
-      toast('Imported ' + r.made + ' entities' + (r.skipped ? ' (' + r.skipped + ' unsupported entities skipped)' : '') + '. Endpoints that touch were merged.');
+      if (await openInTab(r.sk, { name: f.name.replace(/\.dxf$/i, ''), dirty: true })) toast('Imported ' + r.made + ' entities' + (r.skipped ? ' (' + r.skipped + ' unsupported entities skipped)' : '') + '. Endpoints that touch were merged.');
     } else {
       const j = JSON.parse(text);
       const sk = K.Sketch.fromJSON(j), file = h && Number.isFinite(j.nextId) ? await linkFile(h, f) : null;
       await storeAssets(j.assets);
-      openInTab(sk, { name: j.name || f.name.replace(/\.json$/i, ''), file, dirty: !file });
-      if (!file) toast('Imported “' + app.doc.name + '”. Save it to keep it' + (canPickFiles() ? '.' : ' in your library.'));
+      if (await openInTab(sk, { name: j.name || f.name.replace(/\.json$/i, ''), file, dirty: !file }) && !file) toast('Imported “' + app.doc.name + '”. Save it to keep it' + (canPickFiles() ? '.' : ' in your library.'));
     }
   } catch (e) { toast('This file could not be imported: ' + (e && e.message ? e.message : 'unknown format') + '.', 'err'); }
 }
@@ -10141,6 +10256,7 @@ function wireUI() {
   for (const b of document.querySelectorAll('[data-act="panel"]')) b.addEventListener('click', () => openPanelOnNarrow(!$('pm').classList.contains('open'), true));
   wireNoteEditor();
   wireSide();
+  wireShapes();
   $('btnUndo').addEventListener('click', undo);
   $('btnRedo').addEventListener('click', redo);
   $('btnNew').addEventListener('click', newDoc);
@@ -10240,8 +10356,9 @@ function init() {
     get dimBoxes() { return [...app.dimBoxes.entries()]; },
     get noteBoxes() { return app.noteBoxes.map((b) => ({ id: b.id, label: b.dl.label ? { x: b.dl.label.x, y: b.dl.label.y, w: b.dl.label.w, h: b.dl.label.h } : null, ends: b.dl.ends })); },
     get state() { return { tool: app.tool, sel: app.sel.slice(), selGroups: app.selGroups.slice(), side: app.side }; },
-    get tabs() { return tabs.list.map((t) => ({ id: t.id, name: t.doc.name, active: t.id === tabs.active })); },
+    get tabs() { return tabs.list.filter((t) => !t.shape).map((t) => ({ id: t.id, name: t.doc.name, active: t.id === tabs.active })); },
     get mode() { return app.embed ? 'embed' : app.readonly ? 'view' : 'edit'; },
+    shapes: shapeLib,
     app, encodeShare, decodeShare, buildPDFBytes, buildTikz, setTool,
   };
 }
@@ -11653,6 +11770,8 @@ function wireNoteEditor() {
 function editNoteText(id) {
   const sk = app.sk, n = sk.notes.get(id);
   if (!n || !noteHasText(n) || noteLocked(n)) return;
+  const lock = lockedIn(keyN(id));
+  if (lock) { toast(lockedMsg(lock, 'text')); return; }
   if (app.tool !== 'select') setTool('select');
   setSel([keyN(id)]);
   const cached = app.noteBoxes.find((b) => b.id === id);
@@ -11763,15 +11882,17 @@ function dirInfo(n) {
 const ALIGNS = [['left', 'Left'], ['center', 'Center'], ['right', 'Right']];
 const VALIGNS = [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']];
 function pmNoteFields(out, n) {
-  const set = (patch) => patchNotes([n], patch);
+  const set = (patch) => patchNotes([n], patch), lock = lockedIn(keyN(n.id));
   const rows = [];
+  if (lock) out.push(sec('Text', n.type === 'text' ? el('p', { class: 'locked-text', text: scriptText(n.text) }) : null, el('p', { class: 'hint', text: lockedMsg(lock, 'text') })));
   const num = (id, label, value, unit, onSet) => rows.push(...numField(id, label, value, unit, false, onSet));
-  const txt = (id, label, value, key) => rows.push(...fieldRow(id, label, inputField(id, value, { text: true, label, onCommit: (v) => set({ [key]: v }) })));
+  const txt = (id, label, value, key) => rows.push(...fieldRow(id, label, inputField(id, value, { text: true, label, disabled: !!lock && key === 'text', onCommit: (v) => set({ [key]: v }) })));
   const fields = () => el('div', { class: 'fields' }, ...rows.splice(0));
   const symbol = (id, label) => rows.push(...sizeField(id, label, [n], () => n.sizeMm || toMm(noteSizes(n).size), (v) => set({ sizeMm: v })));
   const positive = (key) => (v) => { if (v > 0) set({ [key]: v }); else { toast('Use a value above zero.', 'err'); renderPM(); } };
   switch (n.type) {
     case 'text': {
+      if (lock) { out.push(textPlacement(n)); break; }
       const f = textField({ id: 'pmNoteText', key: keyN(n.id), value: n, mode: 'layer', label: 'Note text', title: TEXT_HINT, onCommit: (p) => setNoteText([n], () => p) });
       const ga = el('div', { class: 'optgrid three', id: 'segAlign', role: 'group', 'aria-label': 'Alignment' });
       for (const [v, lab] of ALIGNS) ga.append(optBtn(alignPreview(v), (n.align || 'left') === v, lab, () => set({ align: v })));
@@ -12199,7 +12320,7 @@ function renderSide() {
   if (f && body.contains(f) && (f.tagName === 'INPUT' || f.tagName === 'TEXTAREA')) { sideDirty = true; return; }
   sideDirty = false;
   const top = body.scrollTop;
-  body.replaceChildren(groupsSection(), templatesSection(), layersSection(), varsSection(), ...(app.sk.pictures.size ? [picturesSection()] : []));
+  body.replaceChildren(groupsSection(), layersSection(), varsSection(), ...(app.sk.pictures.size ? [picturesSection()] : []));
   body.scrollTop = top;
 }
 function wireSide() {
@@ -12274,6 +12395,7 @@ function groupsSection() {
   return box;
 }
 function groupRow(g, count) {
+  const sk = app.sk;
   const row = el('li', { class: 'sb-row' + (g.hidden ? ' off' : ''), role: 'option', 'aria-selected': String(app.selGroups.includes(g.id)), 'data-gid': String(g.id), title: g.name });
   const eye = miniBtn(g.hidden ? 'i-hide' : 'i-eye', g.hidden ? 'Show group' : 'Hide group', (e) => { e.stopPropagation(); setGroupHidden([g.id], !g.hidden); }, g.hidden ? '' : 'on');
   const chip = el('button', { class: 'chip' + (g.color ? '' : ' none'), type: 'button', title: 'Group color: ' + (g.color ? colorName(g.color) : 'none'), 'aria-label': 'Group color' });
@@ -12288,7 +12410,7 @@ function groupRow(g, count) {
       ['Select its members', () => selectGroupRow(g.id, false)],
       ['Add the selection to it', () => { const keys = app.sel.slice(); if (!keysToItems(keys).length) toast('Select geometry or dimensions first.'); else setItemsGroup(keys, g.id); }],
       ['Remove the selection from it', () => setItemsGroup(app.sel.filter((k) => { const it = keysToItems([k])[0]; return it && it.group === g.id; }), 0)],
-      ...(g.tpl ? [['Detach from its template', () => detachInstanceUI(g.id)]] : []),
+      ...(g.tpl ? [[sk.templates.get(g.tpl).lib ? 'Detach from the library' : 'Detach from its template', () => detachInstanceUI(g.id)]] : []),
       '-',
       ['Ungroup', () => ungroupGroups([g.id]), true],
     ]);
@@ -12538,7 +12660,7 @@ function turnSelection() {
   const sig = keys.slice().sort().join(','), M = app.turnMemo;
   const c = M && M.sk === app.sk && M.sig === sig && hyp(M.mid.x - mid.x, M.mid.y - mid.y) < 1e-7 ? M.c : snapPt(mid);
   const before = snapshot();
-  const err = turnQuarter(keys, c);
+  const err = turnQuarter(withUnseen(keys), c);
   if (err === 'nothing') {
     const pics = selPictures().length;
     if (pics) toast(pics > 1 ? 'These pictures are locked. Unlock them to turn them.' : 'This picture is locked. Unlock it to turn it.');
@@ -12559,7 +12681,7 @@ function turnSelection() {
 function turnPlacing() {
   const P = app.placing;
   if (!P || P.sk !== app.sk) return;
-  const err = turnQuarter(app.sel.slice(), snapPt({ x: P.ref.x + P.dx, y: P.ref.y + P.dy }));
+  const err = turnQuarter(withUnseen(app.sel), snapPt({ x: P.ref.x + P.dx, y: P.ref.y + P.dy }));
   if (err && err !== 'nothing') toast('This copy cannot turn: ' + (err === 'block' ? 'its relations keep it from turning.' : err), 'err');
   app.an = K.analyze(app.sk);
   requestRender();
@@ -12567,7 +12689,9 @@ function turnPlacing() {
 
 /* ---------- templates ----------
    A template is a part made once (a connector outline with its reference
-   text, say) and placed as many times as needed. Each instance is real
+   text, say) and placed as many times as needed. They now come from the shape
+   library (part 11); drawings made before it may have templates of their own,
+   which keep working but are no longer made. Each instance is real
    geometry in a group marked with the template: clicking selects the whole
    instance, dragging moves it, R turns it. A dimension shared by all the
    instances is linked to a variable of the template, so changing it on any
@@ -12583,7 +12707,15 @@ function instOf(k) {
   const G = g && sk.groups.get(g);
   return G && G.tpl ? g : 0;
 }
-const instMembers = (gid) => groupMembers([gid]);
+/* What is on screen of an instance: what can be selected. */
+const instMembers = (gid) => groupMembers([gid]).filter(keyAlive);
+/* These keys, with what is not shown of the instances they hold whole: it is
+   moved, turned, copied and deleted with the rest. */
+function withUnseen(keys) {
+  const all = new Set(keys);
+  for (const g of new Set(keys.map(instOf).filter(Boolean))) if (instMembers(g).every((k) => all.has(k))) for (const k of groupMembers([g])) all.add(k);
+  return [...all];
+}
 /* "J123 · JST-GH 4pin": an instance by its own texts, then its group name. */
 function instLabel(g) {
   const sk = app.sk, t = sk.templates.get(g.tpl);
@@ -12608,13 +12740,15 @@ function clickSel(k, add) {
    behaves as usual). */
 function instDragOf(hit) {
   const k = hit.kind + hit.id, gi = instOf(k);
+  // A copy of a library shape keeps its shape: pulling a part of it moves it whole.
+  if (gi && hit.kind !== 'c' && shapeOf(k)) return gi;
   if (!gi || (app.sel.length === 1 && app.sel[0] === k)) return 0;
   return gi;
 }
 function startInstDrag(g, gid) {
   const sk = app.sk, m = instMembers(gid);
   if (!m.every((x) => app.sel.includes(x))) { app.selGroups = [gid]; setSel(m, true); }
-  const T = turnSet(m), fixed = K.fixedParams(sk), det = app.an ? app.an.determined : new Set();
+  const T = turnSet(withUnseen(m)), fixed = K.fixedParams(sk), det = app.an ? app.an.determined : new Set();
   const params = T.pts.flatMap((id) => { const e = sk.get(id); return [e.x, e.y]; });
   if (!params.length || params.every((p) => det.has(p) || fixed.has(p))) { g.kind = 'none'; toast('This instance is fully defined, so it cannot be dragged.'); return; }
   // Texts held by relations are carried along too, whatever freedom they have.
@@ -12641,100 +12775,10 @@ function instDragMove(g, ev) {
 }
 function endInstDrag(g) { K.solve(app.sk); commit(g.before); }
 
-function tplIdent(name) {
-  let s = String(name).normalize('NFKD').replace(/[^A-Za-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
-  if (!/^[A-Za-z_]/.test(s)) s = 'T_' + s;
-  return s;
-}
 function freeVarName(sk, base) {
   let n = base, i = 2;
   while (sk.nameTaken(n) || K.reservedName(n)) n = base + '_' + i++;
   return n;
-}
-/* The part of the drawing an instance holds, in the clipboard format, its
-   items keeping their ids (the keys of the template). */
-function instFrag(gid) {
-  const f = clipFragment(instMembers(gid));
-  const strip = (o) => { delete o.group; delete o.tk; return o; };
-  return { entities: f.entities.map(strip), constraints: f.constraints.map(strip), notes: f.notes.map(strip), layers: f.layers };
-}
-/* Makes a template from the selection, which becomes its first instance.
-   Its dimensions are shared by all instances; its texts are set on each. */
-function makeTemplate() {
-  const sk = app.sk, T = turnSet(app.sel);
-  if (!T.top.size) { toast('Select the part first (its geometry, dimensions and texts), then make it a template.'); return; }
-  if (app.sel.some((k) => instOf(k))) { toast('Part of the selection is already an instance of a template.'); return; }
-  const before = snapshot();
-  let n = sk.counters.tpl || 0, name;
-  do { n++; name = 'Template ' + n; } while ([...sk.templates.values()].some((t) => t.name.toLowerCase() === name.toLowerCase()));
-  sk.counters.tpl = n;
-  const tid = sk._id(), gid = sk.addGroup(name);
-  sk.groups.get(gid).tpl = tid;
-  // A text that is free, or on geometry left out, is pinned to the nearest
-  // point of the part, so it goes wherever the instance goes.
-  for (const id of T.notes) {
-    const nt = sk.notes.get(id);
-    if (nt.type !== 'text' || (nt.a.k !== 'free' && T.inside.has(nt.a.id))) continue;
-    const A = sk.anchorPos(nt.a);
-    if (!A) continue;
-    const L = { x: A.x + nt.off.x, y: A.y + nt.off.y };
-    let best = 0, bd = Infinity;
-    for (const pid of T.pts) { const p = sk.P(pid), d = hyp(p.x - L.x, p.y - L.y); if (d < bd) { bd = d; best = pid; } }
-    if (!best) continue;
-    const P = sk.P(best);
-    nt.a = { k: 'pt', id: best };
-    nt.off = { x: L.x - P.x, y: L.y - P.y };
-    nt.leader = false;
-  }
-  for (const id of T.top) { const e = sk.get(id); e.group = gid; e.tk = id; }
-  const dims = [];
-  for (const c of sk.cons.values()) {
-    if (c.type === 'fix' || !c.refs.every((r) => T.inside.has(r))) continue;
-    c.tk = c.id;
-    if (c.dim) { c.group = gid; dims.push(c); }
-  }
-  for (const id of T.notes) { const nt = sk.notes.get(id); nt.group = gid; nt.tk = id; }
-  const params = [], pre = tplIdent(name);
-  for (const c of dims) {
-    if (c.driven || c.expr) continue;
-    const v = freeVarName(sk, pre + '_' + c.name);
-    if (K.addVar(sk, v, K.numStr(c.value)).status !== 'ok') continue;
-    c.expr = v;
-    params.push({ key: c.id, kind: 'dim', shared: true, v });
-  }
-  for (const id of T.notes) { const nt = sk.notes.get(id); if (nt.type === 'text' && nt.text) params.push({ key: id, kind: 'text', shared: false }); }
-  sk.templates.set(tid, { id: tid, name, frag: { entities: [], constraints: [], notes: [], layers: [] }, params });
-  sk.templates.get(tid).frag = instFrag(gid);
-  app.selGroups = [gid];
-  commit(before);
-  setSel(instMembers(gid), true);
-  openSide(true);
-  toast('Template made. Its dimensions are shared by every instance; its texts are set on each one.');
-  requestAnimationFrame(() => {
-    const span = document.querySelector('#sideBody [data-tid="' + tid + '"] .sb-name');
-    if (span) renameInline(span, name, (v) => renameTemplate(tid, v));
-  });
-}
-/* Places a new instance: it follows the pointer until a click puts it down. */
-function placeTemplate(tid) {
-  const t = app.sk.templates.get(tid);
-  if (!t) return;
-  const f = JSON.parse(JSON.stringify(t.frag));
-  let top = 0;
-  const seen = (o) => { if (o && Number.isFinite(+o.id)) top = Math.max(top, o.id | 0); };
-  for (const o of f.entities) { seen(o); seen(o.p1); seen(o.p2); seen(o.c); }
-  [...f.constraints, ...f.notes, ...f.layers].forEach(seen);
-  for (const o of f.notes) for (const id of [...K.boxIds(o), ...K.sideIds(o)]) seen({ id });
-  const gid = top + 1;
-  for (const o of f.entities) { o.group = gid; o.tk = o.id; }
-  for (const o of f.constraints) { o.tk = o.id; if (o.value !== undefined) o.group = gid; }
-  for (const o of f.notes) { o.group = gid; o.tk = o.id; }
-  const clip = {
-    format: 'croquis-clip', version: 1, src: tabs.active || '',
-    entities: f.entities, constraints: f.constraints, notes: f.notes, layers: f.layers, pictures: [],
-    groups: [{ id: gid, name: t.name, color: null, hidden: false, tpl: tid }], templates: [t],
-  };
-  if (!pasteClip(JSON.stringify(clip), app.mouse.inside ? { x: app.mouse.x, y: app.mouse.y } : null)) toast('This template is empty.', 'err');
 }
 /* Members of the instances of t made from its item `key`. */
 function tplItems(t, key) {
@@ -12752,7 +12796,7 @@ function sameText(n, from) {
    every change (commit). */
 function syncTemplateTexts() {
   const sk = app.sk;
-  for (const t of sk.templates.values()) for (const p of t.params) {
+  for (const t of sk.templates.values()) if (t.lib) holdCommonTexts(t); else for (const p of t.params) {
     if (p.kind !== 'text' || !p.shared) continue;
     const fn = t.frag.notes.find((o) => o.id === p.key);
     if (!fn) continue;
@@ -12762,96 +12806,24 @@ function syncTemplateTexts() {
     for (const n of [fn, ...list]) if (n !== changed) sameText(n, changed);
   }
 }
-/* Shares a parameter between all the instances, or sets it on each. */
-function setParamShared(tid, key, shared) {
-  const sk = app.sk, t = sk.templates.get(tid), p = t && t.params.find((q) => q.key === key);
-  if (!p || p.shared === shared) return;
-  const before = snapshot(), items = tplItems(t, key);
-  if (p.kind === 'text') {
-    p.shared = shared;
-    const fn = t.frag.notes.find((o) => o.id === key);
-    if (shared && fn) for (const n of items) sameText(n, fn);
-    commit(before);
-    return;
-  }
-  const fc = t.frag.constraints.find((o) => o.id === key);
-  if (!fc) return;
-  if (!shared) {
-    const val = K.evaluateEquations(sk).values.get(String(p.v).toLowerCase());
-    for (const c of items) if (c.expr && K.singleName(c.expr) && c.expr.trim().toLowerCase() === String(p.v).toLowerCase()) c.expr = null;
-    if (Number.isFinite(val)) fc.value = val;
-    delete fc.expr;
-    if (p.v && sk.vars.has(p.v.toLowerCase())) K.deleteVar(sk, p.v);
-    p.shared = false;
-    commit(before);
-    toast('Each instance now keeps its own value for this dimension.');
-    return;
-  }
-  const v = p.v && !sk.nameTaken(p.v) ? p.v : freeVarName(sk, tplIdent(t.name) + '_' + (fc.name || 'D'));
-  if (K.addVar(sk, v, K.numStr(fc.value)).status !== 'ok') { restoreSnap(before); refresh(); toast('Could not make the shared value.', 'err'); return; }
-  for (const c of items) if (!c.driven) c.expr = v;
-  fc.expr = v; p.v = v; p.shared = true;
-  const r = K.propagate(sk);
-  if (r.status !== 'ok') { restoreSnap(before); refresh(); toast('The instances cannot all take the template’s value: ' + r.msg, 'err'); return; }
-  commit(before);
-  toast('Every instance now uses the template’s value.');
-}
-function setSharedText(tid, key, text) {
-  const t = app.sk.templates.get(tid), fn = t && t.frag.notes.find((o) => o.id === key);
-  if (!fn || fn.text === text) return;
-  const before = snapshot();
-  Object.assign(fn, JSON.parse(JSON.stringify(retext(fn, text))));
-  if (!retext(fn, text).runs) delete fn.runs;
-  for (const n of tplItems(t, key)) sameText(n, fn);
-  commit(before);
-}
-function renameTemplate(tid, name) {
-  const sk = app.sk, t = sk.templates.get(tid);
-  name = String(name || '').trim().slice(0, 80);
-  if (!t || !name || name === t.name) { renderSide(); return; }
-  if ([...sk.templates.values()].some((o) => o !== t && o.name.toLowerCase() === name.toLowerCase())) { toast('Another template has this name.', 'err'); renderSide(); return; }
-  const before = snapshot(), oldPre = tplIdent(t.name) + '_', newPre = tplIdent(name) + '_';
-  for (const g of instancesOf(tid)) if (g.name === t.name) g.name = name;
-  t.name = name;
-  // Its shared values are named after it.
-  for (const p of t.params) if (p.v && p.v.startsWith(oldPre)) { const nv = freeVarName(sk, newPre + p.v.slice(oldPre.length)); K.renameVar(sk, p.v, nv); }
-  commit(before);
-}
 /* An instance left as plain geometry: its sizes stay, no longer linked. */
 function detachInstance(gid, keepGroup) {
   const sk = app.sk, g = sk.groups.get(gid);
   if (!g || !g.tpl) return;
   const t = sk.templates.get(g.tpl), vars = new Set(t ? t.params.filter((p) => p.v).map((p) => p.v.toLowerCase()) : []);
   for (const c of sk.cons.values()) if (c.group === gid && c.expr && vars.has(c.expr.trim().toLowerCase())) c.expr = null;
-  for (const e of sk.ents.values()) if (e.group === gid) delete e.tk;
-  for (const c of sk.cons.values()) if (c.tk && c.refs.some((r) => { const e = sk.itemOf(r); return e && e.group === gid; })) delete c.tk;
+  // What the shape kept out of sight is hidden like anything else from now on.
+  const plain = (o, hide) => { delete o.tk; if (o.off && hide) o.hidden = true; delete o.off; };
+  for (const e of sk.ents.values()) if (e.group === gid) plain(e, true);
+  for (const c of sk.cons.values()) if (c.tk && c.refs.some((r) => { const e = sk.itemOf(r); return e && e.group === gid; })) plain(c, c.dim);
   for (const n of sk.notes.values()) if (n.group === gid) { delete n.tk; if (!keepGroup) delete n.group; }
-  delete g.tpl;
+  delete g.tpl; delete g.size; delete g.fill;
 }
 function detachInstanceUI(gid) {
   const before = snapshot();
   detachInstance(gid, true);
   commit(before);
-  toast('This copy is plain geometry now: the template no longer changes it.');
-}
-function deleteTemplate(tid) {
-  const sk = app.sk, t = sk.templates.get(tid);
-  if (!t) return;
-  const n = instancesOf(tid).length;
-  confirmBox('Delete template “' + t.name + '”?', n ? 'Its ' + (n === 1 ? 'instance stays' : n + ' instances stay') + ' as plain geometry, with the sizes they have now.' : 'It has no instances.', 'Delete').then((ok) => {
-    if (!ok) return;
-    const before = snapshot();
-    for (const g of instancesOf(tid)) detachInstance(g.id, true);
-    for (const p of t.params) if (p.v && app.sk.vars.has(p.v.toLowerCase())) K.deleteVar(app.sk, p.v);
-    app.sk.templates.delete(tid);
-    commit(before);
-  });
-}
-function selectInstances(tid) {
-  if (app.tool !== 'select') setTool('select');
-  const gs = instancesOf(tid).map((g) => g.id);
-  app.selGroups = gs;
-  setSel(groupMembers(gs), true);
+  toast('This copy is plain geometry now: you can change any part of it.');
 }
 /* After a delete: an instance with no geometry left is gone too. */
 function dropEmptyInstances() {
@@ -12876,61 +12848,823 @@ function nextFreeText(text, except) {
   return m[1] + String(k).padStart(m[2].length, '0');
 }
 
-/* The Templates section of the Browser. */
-function templatesSection() {
-  const sk = app.sk;
-  const box = el('section', { class: 'sb-sec', 'aria-label': 'Templates' },
-    sectionHead('Templates', miniBtn('i-plus', 'Make a template from the selection', makeTemplate)));
-  if (!sk.templates.size) {
-    box.append(el('p', { class: 'sb-empty', text: 'Select a part (its geometry, dimensions and texts) and press + to make it a template. Place it again from here, or copy an instance. Its dimensions are shared by every instance; texts such as a reference (J1) are set on each one.' }));
-    return box;
-  }
-  const ev = K.evaluateEquations(sk);
-  const list = el('ul', { class: 'sb-list', 'aria-label': 'Templates' });
-  for (const t of sk.templates.values()) {
-    const insts = instancesOf(t.id);
-    const sel = insts.length > 0 && insts.every((g) => app.selGroups.includes(g.id));
-    const name = el('span', { class: 'sb-name', text: t.name });
-    name.addEventListener('dblclick', (e) => { e.stopPropagation(); renameInline(name, t.name, (v) => renameTemplate(t.id, v)); });
-    const more = miniBtn('i-more', 'More', (e) => {
-      e.stopPropagation();
-      openMenuPop(more, [
-        ['Place an instance', () => placeTemplate(t.id)],
-        ['Select its instances', () => selectInstances(t.id)],
-        ['Rename', () => renameInline(name, t.name, (v) => renameTemplate(t.id, v))],
-        '-',
-        ['Delete template', () => deleteTemplate(t.id), true],
-      ]);
-    });
-    const row = el('li', { class: 'sb-row', role: 'option', 'aria-selected': String(sel), 'data-tid': String(t.id), title: t.name + ': click to select its instances' },
-      svgUse('i-group', 'i sm'), name, el('span', { class: 'sb-count', text: String(insts.length), title: insts.length + (insts.length === 1 ? ' instance' : ' instances') }),
-      miniBtn('i-plus', 'Place an instance', (e) => { e.stopPropagation(); placeTemplate(t.id); }), more);
-    row.addEventListener('click', () => selectInstances(t.id));
-    list.append(row);
-    for (const p of t.params) {
-      const item = p.kind === 'dim' ? t.frag.constraints.find((o) => o.id === p.key) : t.frag.notes.find((o) => o.id === p.key);
-      if (!item) continue;
-      const label = p.kind === 'dim' ? (p.shared && p.v ? p.v.slice(tplIdent(t.name).length + 1) || p.v : item.name || 'Dimension') : 'Text';
-      const nm = el('span', { class: 'vn', text: label, title: p.kind === 'dim' ? (p.shared ? 'Variable ' + p.v + ', shared by every instance' : 'Dimension ' + (item.name || '')) : 'Text “' + item.text + '”' });
-      let value;
-      if (p.kind === 'dim' && p.shared) {
-        const v = sk.vars.get(String(p.v).toLowerCase());
-        value = inputField('tpl-' + t.id + '-' + p.key, v ? v.expr : '', { label: 'Value of ' + p.v + ' for every instance', blurOnEnter: true, onCommit: (s) => { if (!s) { renderSide(); return; } setVarUI(p.v, s); } });
-      } else if (p.kind === 'text' && p.shared) {
-        value = inputField('tpl-' + t.id + '-' + p.key, item.text, { text: true, label: 'Text of every instance', blurOnEnter: true, onCommit: (s) => setSharedText(t.id, p.key, s) });
-      } else value = el('span', { class: 'vu', style: 'grid-column:auto', text: p.kind === 'text' ? 'on each instance: double-click its text' : 'on each instance: double-click it' });
-      const tog = el('button', {
-        type: 'button', class: 'btn tpl-share' + (p.shared ? ' on' : ''), text: p.shared ? 'All' : 'Each',
-        title: p.shared ? 'Shared by every instance. Click to set it on each instance instead.' : 'Set on each instance. Click to share it between all instances.',
-        onclick: (e) => { e.stopPropagation(); setParamShared(t.id, p.key, !p.shared); },
-      });
-      const r = el('li', { class: 'var-row tpl-param', 'data-tpl-param': t.id + '-' + p.key }, nm, value, tog);
-      if (p.kind === 'dim' && p.shared) { const val = ev.values.get(String(p.v).toLowerCase()); if (Number.isFinite(val)) r.append(el('span', { class: 'vu', text: '= ' + fmt(val / (item.type === 'angle' ? 1 : unitK()), 4) + (item.type === 'angle' ? '°' : ' ' + unitName()) })); }
-      list.append(r);
+/* ---- Croquis UI, part 11: the shape library and the window where a shape is drawn ---- */
+
+/* ---------- the library ----------
+   Shapes drawn once and placed in any drawing. They are kept in this browser
+   (localStorage), each with the sketch it is drawn in (sketch), and what a copy
+   is made from: frag (clipboard format) and params, the texts and dimensions
+   with shared: the same in every copy, or set on each. rev changes with the
+   content. A copy is an instance of a template with lib (the id of the shape)
+   and rev, which the drawing keeps: it needs the library only to be updated. */
+const LS_SHAPES = 'croquis:shapes:v1';
+const shapeLib = {
+  raw: null, list: [],
+  // Read again when it has changed, maybe in another window.
+  all() {
+    const raw = lsGet(LS_SHAPES) || '[]';
+    if (raw !== this.raw) {
+      this.raw = raw;
+      try { this.list = JSON.parse(raw).filter((r) => r && /^\w{1,60}$/.test(r.id) && r.frag && r.sketch && Array.isArray(r.params)); } catch (e) { this.list = []; }
+    }
+    return this.list;
+  },
+  get(id) { return this.all().find((r) => r.id === id) || null; },
+  write(list) { return lsSet(LS_SHAPES, JSON.stringify(list)); },
+  put(rec) { const l = this.all(), i = l.findIndex((r) => r.id === rec.id); return this.write(i < 0 ? l.concat(rec) : l.map((r, j) => (j === i ? rec : r))); },
+  drop(id) { return this.write(this.all().filter((r) => r.id !== id)); },
+};
+/* Runs fn with another sketch in place of the one shown. */
+function withSketch(sk, fn) {
+  const was = { sk: app.sk, an: app.an, sel: app.sel, hot: app.hot };
+  Object.assign(app, { sk, sel: [], hot: new Set() });
+  try { return fn(sk); } finally { Object.assign(app, was); }
+}
+
+/* ---------- copies in a drawing ---------- */
+/* The library shape (as the drawing keeps it) that a selection key belongs to, or null. */
+function shapeOf(k) {
+  const g = instOf(k), t = g && app.sk.templates.get(app.sk.groups.get(g).tpl);
+  return t && t.lib ? t : null;
+}
+const wholeOnly = (t) => 'This is part of a copy of “' + t.name + '”. Select the whole copy to delete it, or right-click › Detach from the library to change its parts.';
+const lockedMsg = (t, what) => 'This ' + what + ' is locked in every copy of “' + t.name + '”. Edit the shape in the library to change it.';
+/* The shape a text, a labelled edge or a dimension is a common part of, or null. */
+function lockedIn(k) {
+  const t = shapeOf(k), id = +k.slice(1), sk = app.sk;
+  if (!t) return null;
+  const it = k[0] === 'n' ? sk.notes.get(id) : k[0] === 'c' ? sk.cons.get(id) : sk.itemOf(id);
+  if (!it || !it.tk) return null;
+  const p = t.params.find((q) => q.key === it.tk && q.kind === (k[0] === 'n' ? 'text' : k[0] === 'c' ? 'dim' : 'label'));
+  // A dimension with no choice follows others of the shape.
+  return (p ? p.shared : k[0] === 'c') ? t : null;
+}
+/* The shape of which only a part is among these keys, or null. */
+function partOfCopy(keys) {
+  for (const g of new Set(keys.filter((k) => shapeOf(k)).map(instOf))) if (!instMembers(g).every((k) => keys.includes(k))) return app.sk.templates.get(app.sk.groups.get(g).tpl);
+  return null;
+}
+const lookSig = (o) => JSON.stringify(o ? [o.text, o.runs, o.bold, o.italic, o.underline, o.font] : null);
+/* The common texts of a shape stay those of the shape. Runs on every change. */
+function holdCommonTexts(t) {
+  const sk = app.sk, gs = new Set(instancesOf(t.id).map((g) => g.id));
+  for (const p of t.params) {
+    if (!p.shared) continue;
+    if (p.kind === 'text') {
+      const fn = t.frag.notes.find((o) => o.id === p.key);
+      if (fn) for (const n of sk.notes.values()) if (n.tk === p.key && gs.has(n.group) && lookSig(n) !== lookSig(fn)) sameText(n, fn);
+    } else if (p.kind === 'label') {
+      const fe = t.frag.entities.find((o) => o.id === p.key), want = fe && fe.style && fe.style.label;
+      if (want) for (const e of sk.ents.values()) if (e.tk === p.key && gs.has(e.group) && lookSig(e.style && e.style.label) !== lookSig(want)) e.style = Object.assign({}, e.style, { label: JSON.parse(JSON.stringify(want)) });
     }
   }
-  box.append(list, el('p', { class: 'sb-empty', style: 'margin-top:6px' }, 'All: one value for every instance. Each: set on each instance. ', el('kbd', { text: 'R' }), ' turns the selected instance.'));
-  return box;
+}
+/* The older versions of a shape in the drawing that have copies. */
+function oldVersions(rec) { return rec ? [...app.sk.templates.values()].filter((t) => t.lib === rec.id && t.rev < rec.rev && instancesOf(t.id).length) : []; }
+const oldCopies = (rec) => oldVersions(rec).reduce((n, t) => n + instancesOf(t.id).length, 0);
+const copiesText = (n) => (n === 1 ? '1 copy' : n + ' copies');
+/* What the right click offers on a copy. */
+function copyRows(gid) {
+  const t = app.sk.templates.get(app.sk.groups.get(gid).tpl), rec = t.lib ? shapeLib.get(t.lib) : null, n = oldCopies(rec);
+  return [
+    n && ctxRow('i-template', 'Update ' + copiesText(n) + ' to the new shape', '', () => updateCopies(rec.id)),
+    rec && ctxRow('i-edit', 'Edit the shape…', '', () => openShapeEditor(rec.id)),
+    ctxRow('i-unlink', t.lib ? 'Detach from the library' : 'Detach from its template', '', () => detachInstanceUI(gid)),
+  ];
+}
+/* Places a copy: it follows the pointer until a click puts it down. */
+function placeShape(rec) {
+  const f = JSON.parse(JSON.stringify(rec.frag));
+  let top = 0;
+  const seen = (o) => { if (o && Number.isFinite(+o.id)) top = Math.max(top, o.id | 0); };
+  for (const o of f.entities) { seen(o); seen(o.p1); seen(o.p2); seen(o.c); }
+  [...f.constraints, ...f.notes, ...f.layers].forEach(seen);
+  for (const o of f.notes) for (const id of [...K.boxIds(o), ...K.sideIds(o)]) seen({ id });
+  const gid = top + 1, tid = top + 2;
+  app.cv.focus({ preventScroll: true }); // the keys (R, Esc) are for the copy now
+  for (const o of f.entities) { o.group = gid; o.tk = o.id; }
+  for (const o of f.constraints) { o.tk = o.id; if (o.value !== undefined) o.group = gid; }
+  for (const o of f.notes) { o.group = gid; o.tk = o.id; }
+  return pasteClip(JSON.stringify({
+    format: 'croquis-clip', version: 1, src: '',
+    entities: f.entities, constraints: f.constraints, notes: f.notes, layers: f.layers, pictures: [],
+    groups: [{ id: gid, name: rec.name, color: null, hidden: false, tpl: tid }],
+    templates: [{ id: tid, name: rec.name, frag: rec.frag, params: rec.params, lib: rec.id, rev: rec.rev, allow: rec.allow }],
+  }), app.mouse.inside ? { x: app.mouse.x, y: app.mouse.y } : null);
+}
+
+/* ---------- updating the copies of a shape that has changed ----------
+   Each copy is drawn again from the new shape, where the old one was: what is
+   still in the shape keeps its id, so the relations, dimensions and notes of
+   the drawing attached to it stay. Texts and dimensions set on a copy keep
+   their value. */
+function updateCopies(id) {
+  const rec = shapeLib.get(id);
+  if (!oldCopies(rec)) return;
+  if (app.placing) placeNow();
+  if (app.tool !== 'select') setTool('select');
+  const before = snapshot(), sk = app.sk, olds = oldVersions(rec), plans = [];
+  let t = [...sk.templates.values()].find((o) => o.lib === rec.id && o.rev === rec.rev);
+  if (!t) { t = K.cleanTemplate({ id: sk._id(), name: rec.name, frag: rec.frag, params: rec.params, lib: rec.id, rev: rec.rev, allow: rec.allow }); sk.templates.set(t.id, t); }
+  for (const ot of olds) for (const g of instancesOf(ot.id)) { const p = planCopy(g, ot, t); if (p) plans.push(p); }
+  const J = sk.toJSON();
+  for (const p of plans) redrawCopy(J, p, t);
+  for (const g of J.groups) if (plans.some((p) => p.g.id === g.id)) { g.tpl = t.id; if (!t.allow.size) delete g.size; if (!t.allow.fill) delete g.fill; if (g.name === plans.find((p) => p.g.id === g.id).ot.name) g.name = t.name; }
+  const used = new Set(J.groups.map((g) => g.tpl));
+  J.templates = J.templates.filter((o) => o.id === t.id || !olds.some((q) => q.id === o.id) || used.has(o.id));
+  app.sk = K.Sketch.fromJSON(J);
+  for (const p of plans) paintCopy(p.g.id);
+  fitTexts();
+  // The copies stay where they are and what is attached follows; failing that, all of it moves.
+  const X0 = app.sk.X.slice(), held = new Set(K.fixedParams(app.sk));
+  for (const p of plans) for (const e of app.sk.ents.values()) if (e.group === p.g.id) for (const i of app.sk.paramsOf(e.id)) held.add(i);
+  let ok = K.solve(app.sk, { fixed: held, tol: 1e-9, maxIter: 40 }).ok;
+  if (!ok) { for (let i = 0; i < X0.length; i++) app.sk.X[i] = X0[i]; ok = K.solve(app.sk).ok; }
+  if (!ok) { restoreSnap(before); refresh(); toast('The copies could not be updated: the relations or dimensions attached to them do not fit the new shape.', 'err'); return; }
+  commit(before);
+  renderShapes();
+  toast('Updated ' + copiesText(plans.length) + ' of “' + rec.name + '”. The texts set on each one were kept.');
+}
+/* A shape as it was drawn, in a sketch of its own, at a size: [kx, ky] times its own, or null. */
+function shapeSketch(t, size) {
+  const S = K.Sketch.fromJSON(Object.assign(JSON.parse(JSON.stringify(t.frag)), { real: app.sk.real, sheet: app.sk.sheet }));
+  return (size && stretchShape(S, size[0], size[1], heldDims(t))) || S;
+}
+/* The dimensions of a shape, by their id in it, that its copies cannot change. */
+const heldDims = (t) => (id) => { const p = t.params.find((q) => q.key === id && q.kind === 'dim'); return !p || p.shared; };
+/* How a copy lies compared with its shape (of that size): the middle of its
+   points in the shape (a) and in the drawing (b), the quarter turns, and the
+   angle left (ang). Null when nothing of the shape is left. */
+function copyPlace(g, t, size) {
+  const sk = app.sk, O = shapeSketch(t, size), pairs = [];
+  for (const e of sk.ents.values()) {
+    const o = e.group === g.id && e.tk && O.get(e.tk);
+    if (!o || o.type !== e.type) continue;
+    if (e.type === 'point') pairs.push([O.P(o.id), sk.P(e.id)]);
+    for (const r of ['p1', 'p2', 'c']) if (o[r] && e[r]) pairs.push([O.P(o[r]), sk.P(e[r])]);
+  }
+  if (!pairs.length) return null;
+  const mean = (i) => ({ x: pairs.reduce((s, p) => s + p[i].x, 0) / pairs.length, y: pairs.reduce((s, p) => s + p[i].y, 0) / pairs.length });
+  const a = mean(0), b = mean(1);
+  let co = 0, si = 0;
+  for (const [p, q] of pairs) { const px = p.x - a.x, py = p.y - a.y, qx = q.x - b.x, qy = q.y - b.y; co += px * qx + py * qy; si += px * qy - py * qx; }
+  let ang = Math.atan2(si, co), turns = Math.round(ang / (Math.PI / 2));
+  ang -= turns * Math.PI / 2;
+  if (Math.abs(ang) < 1e-6) ang = 0;
+  turns = (turns + 4) % 4;
+  return { a, b, ang, turns };
+}
+/* Where a copy is, and the ids its items will have. Takes away from the sketch
+   what is no longer in the shape. Null when nothing is left of the copy. */
+function planCopy(g, ot, t) {
+  const sk = app.sk, clean = (o) => JSON.parse(JSON.stringify(o));
+  const ents = new Map(), notes = new Map(), cons = new Map();
+  for (const e of sk.ents.values()) if (e.group === g.id && e.tk) ents.set(e.tk, e);
+  for (const n of sk.notes.values()) if (n.group === g.id && n.tk) notes.set(n.tk, n);
+  for (const c of sk.cons.values()) { const it = c.tk && sk.itemOf(c.refs[0]); if (it && it.group === g.id) cons.set(c.tk, c); }
+  const was = new Map(ot.frag.entities.map((o) => [o.id, o])), size = t.allow.size ? g.size : null;
+  const at0 = copyPlace(g, ot, g.size);
+  if (!at0) return null;
+  const { ang, turns, b } = at0, a = g.size && !size ? copyPlace(g, ot, null).a : at0.a;
+  // The new shape, at the size of the copy and turned as it is.
+  const S = shapeSketch(t, size);
+  const F = withSketch(S, () => {
+    const keys = [...S.ents.values()].filter((e) => !e.origin && !(e.type === 'point' && e.owner)).map((e) => keyE(e.id)).concat([...S.notes.keys()].map(keyN));
+    for (let i = 0; i < turns; i++) turnQuarter(keys, { x: 0, y: 0 });
+    return S.toJSON();
+  });
+  const ca = Math.cos(ang), sa = Math.sin(ang), rot = (p) => ({ x: p.x * ca - p.y * sa, y: p.x * sa + p.y * ca });
+  let m = { x: a.x, y: a.y };
+  for (let i = 0; i < turns; i++) m = { x: -m.y, y: m.x };
+  m = rot(m);
+  const at = (p) => { const q = rot(p); return { x: q.x + b.x - m.x, y: q.y + b.y - m.y }; };
+  const P = { g, ot, F, at, ids: new Map(), names: new Map(), ents, notes, cons, old: new Map(), z: 0 };
+  F.entities = F.entities.filter((o) => !o.origin);
+  // A text set on each copy and deleted from this one does not come back.
+  F.notes = F.notes.filter((o) => notes.has(o.id) || !ot.params.some((p) => p.key === o.id && p.kind === 'text' && !p.shared));
+  const give = (o, m2) => P.ids.set(o, m2 || sk._id()), keep = new Set();
+  for (const o of F.entities) {
+    const e = ents.get(o.id), mine = e && e.type === o.type ? e : null;
+    if (mine) { keep.add(mine); P.old.set('e' + o.id, { name: mine.name, style: mine.style && clean(mine.style), hidden: mine.hidden }); if (was.get(o.id)) P.z = (mine.z || 0) - (was.get(o.id).z || 0); }
+    else P.old.set('e' + o.id, { name: sk._name(o.type) });
+    give(o.id, mine && mine.id);
+    for (const r of ['p1', 'p2', 'c']) if (o[r]) give(o[r].id, mine && mine[r]);
+  }
+  for (const o of F.notes) {
+    const n = notes.get(o.id), mine = n && n.type === o.type ? n : null;
+    if (mine) { keep.add(mine); P.old.set('n' + o.id, clean(mine)); }
+    give(o.id, mine && mine.id);
+    if (o.box) for (const r of [...K.BOX_ROLES, ...K.SIDE_ROLES]) give(o.box[r], mine && mine.box && mine.box[r]);
+  }
+  for (const o of F.constraints) {
+    const c = cons.get(o.id), mine = c && c.type === o.type ? c : null;
+    if (mine) { keep.add(mine); P.old.set('c' + o.id, { value: mine.value, hidden: mine.hidden }); }
+    give(o.id, mine && mine.id);
+    if (o.name) P.names.set(o.name.toLowerCase(), (mine && mine.name) || sk.nextDimName());
+  }
+  for (const c of cons.values()) if (!keep.has(c)) sk.removeCon(c.id);
+  for (const n of notes.values()) if (!keep.has(n)) sk.removeNote(n.id);
+  for (const e of ents.values()) if (!keep.has(e)) sk.removeEnt(e.id);
+  return P;
+}
+/* Writes a copy, as planned, in the drawing J (toJSON). */
+function redrawCopy(J, P, t) {
+  const own = (key, kind) => t.params.some((p) => p.key === key && p.kind === kind && !p.shared), id = (v) => P.ids.get(v);
+  const put = (list, o) => { const i = list.findIndex((q) => q.id === o.id); if (i < 0) list.push(o); else list[i] = o; };
+  const words = (to, from) => { for (const k of ['text', 'runs', 'bold', 'italic', 'underline', 'font']) if (from[k] === undefined) delete to[k]; else to[k] = from[k]; };
+  const z = (o) => { const v = Math.min(0, (o.z || 0) + P.z); if (v) o.z = v; else delete o.z; };
+  for (const o of P.F.entities) {
+    const old = P.old.get('e' + o.id), key = o.id, had = (P.ot.frag.entities.find((e) => e.id === key) || {}).style;
+    for (const q of o.type === 'point' ? [o] : ['p1', 'p2', 'c'].map((r) => o[r]).filter(Boolean)) Object.assign(q, P.at(q), { id: id(q.id) });
+    if (o.type !== 'point') o.id = id(key);
+    Object.assign(o, { name: old.name, group: P.g.id, tk: key });
+    if (old.hidden) o.hidden = true;
+    if (o.style && o.style.label && own(key, 'label') && had && had.label) {
+      if (old.style && old.style.label) words(o.style.label, old.style.label); else delete o.style.label;
+    }
+    z(o);
+    put(J.entities, o);
+  }
+  for (const o of P.F.notes) {
+    const old = P.old.get('n' + o.id), key = o.id;
+    Object.assign(o, { id: id(key), group: P.g.id, tk: key });
+    if (old && own(key, 'text')) words(o, old);
+    const L = P.F.layers.find((l) => l.id === o.layer), mine = L && J.layers.find((l) => l.name.toLowerCase() === L.name.toLowerCase());
+    if (old) o.layer = old.layer;
+    else if (mine) o.layer = mine.id;
+    else { o.layer = app.sk._id(); J.layers.push(Object.assign({}, L || { name: 'Notes', color: 'magenta' }, { id: o.layer })); }
+    for (const k of K.NOTE_ANCHORS[o.type] || []) { const a = o[k]; if (a && a.k === 'free') Object.assign(a, P.at(a)); else if (a) a.id = id(a.id); }
+    if (o.dir && o.dir.ref) o.dir.ref = id(o.dir.ref) || 0;
+    if (o.box) { for (const r of [...K.BOX_ROLES, ...K.SIDE_ROLES]) o.box[r] = id(o.box[r]); Object.assign(o.box, P.at(o.box)); }
+    z(o);
+    put(J.notes, o);
+  }
+  for (const o of P.F.constraints) {
+    const old = P.old.get('c' + o.id), key = o.id;
+    o.refs = o.refs.map(id);
+    if (o.refs.some((r) => !r)) continue;
+    Object.assign(o, { id: id(key), tk: key });
+    if (o.value !== undefined) {
+      o.group = P.g.id;
+      if (old && old.hidden) o.hidden = true;
+      if (old && own(key, 'dim')) o.value = old.value;
+      if (o.expr) o.expr = o.expr.replace(/(^|[^A-Za-z0-9_@.])([A-Za-z_][A-Za-z0-9_@]*)/g, (m, pre, nm) => pre + (P.names.get(nm.toLowerCase()) || nm));
+      if (o.name) o.name = P.names.get(o.name.toLowerCase());
+    }
+    put(J.constraints, o);
+  }
+  J.nextId = app.sk.nextId;
+}
+
+/* ---------- what a shape lets its copies change ----------
+   The designer of a shape can let each copy have its own background color and
+   its own size (t.allow). The copy keeps them in its group: fill, a color or
+   'none', and size, [kx, ky] times that of the shape before any turn. */
+/* The copy that is selected, whole and alone: { g, t }, or null. */
+function soleCopy() {
+  if (!app.sk || !app.sel.length || app.tool !== 'select') return null;
+  const gid = instOf(app.sel[0]), t = gid && shapeOf(app.sel[0]);
+  if (!t) return null;
+  const m = instMembers(gid), all = new Set(m);
+  return m.length === app.sel.length && app.sel.every((k) => all.has(k)) ? { g: app.sk.groups.get(gid), t } : null;
+}
+/* The edges that carry the background of a shape (ids in frag): its outer
+   closed outlines, with what is painted with them. */
+const backs = new WeakMap();
+function backEdges(t) {
+  if (backs.has(t.frag)) return backs.get(t.frag);
+  const S = shapeSketch(t, null), ids = withSketch(S, () => {
+    const pts = (ch) => { const e = ch.items[0].e, c = e.type === 'circle' && S.P(e.c); return (c ? Array.from({ length: 24 }, (_, i) => ({ x: c.x + S.X[e.r] * Math.cos(i * TAU / 24), y: c.y + S.X[e.r] * Math.sin(i * TAU / 24) })) : K.chainPts(S, ch)).flatMap((p) => [p.x, p.y]); };
+    const inside = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 2) if (inPoly(b, a[i], a[i + 1])) n++; return n > a.length / 4; };
+    const outer = (chs) => { const P = chs.map(pts); return new Set(chs.filter((_, i) => !P.some((q, j) => j !== i && inside(P[i], q) && !(j > i && inside(q, P[i]))))); };
+    const plain = [...S.ents.values()].filter((e) => !e.construction && e.type !== 'point' && S.entVisible(e.id)), segs = segsOf(plain).map((e) => e.id);
+    const edges = (chs) => chs.flatMap((ch) => ch.items.map((it) => it.e.id));
+    const loops = segs.length ? K.offsetChains(S, segs).chains.filter((ch) => ch.closed || chainReturns(ch)) : [], alone = new Set(edges(loops)), rest = segs.filter((id) => !alone.has(id));
+    if (rest.length) loops.push(...K.closedRegions(S, rest).loops);
+    const on = new Set(edges([...outer(loops.concat(plain.filter((e) => e.type === 'circle').map((e) => ({ items: [{ e }] }))))]));
+    // A hole painted with the outline it is in keeps its color, or it would fill up.
+    for (const g of fillGroups(S)) { const l = edges(g.shapes); if (l.some((id) => on.has(id))) l.forEach((id) => on.add(id)); }
+    return [...on];
+  });
+  const set = new Set(ids);
+  backs.set(t.frag, set);
+  return set;
+}
+/* Gives a copy its own background color, or that of the shape when it has none. */
+function paintCopy(gid) {
+  const sk = app.sk, g = sk.groups.get(gid), t = sk.templates.get(g.tpl), on = backEdges(t), own = new Map(t.frag.entities.map((o) => [o.id, o.style || {}]));
+  for (const e of sk.ents.values()) {
+    if (e.group !== gid || !on.has(e.tk)) continue;
+    const st = Object.assign({}, e.style), was = own.get(e.tk) || {}, v = g.fill || was.fill;
+    delete st.fill; delete st.fillOp;
+    if (v && v !== 'none') { st.fill = v; if (was.fillOp !== undefined) st.fillOp = was.fillOp; }
+    if (Object.keys(st).length) e.style = st; else delete e.style;
+  }
+}
+function setCopyFill(g, t, v) {
+  const before = snapshot(), on = backEdges(t), was = t.frag.entities.find((o) => on.has(o.id)), own = (was && was.style && was.style.fill) || 'none';
+  if ((v || 'none') === own) delete g.fill; else g.fill = v || 'none';
+  paintCopy(g.id);
+  commit(before);
+}
+
+/* The box of what shows of a shape: its lines, without construction geometry unless there is nothing else. */
+function shownBox(sk, gid) {
+  const all = [...sk.ents.values()].filter((e) => !e.origin && !e.off && !(e.type === 'point' && e.owner) && (!gid || e.group === gid));
+  const main = all.filter((e) => e.type !== 'point' && !e.construction);
+  return boxOf(sk, main.length ? main : all);
+}
+/* The shape alone in the sketch S0, stretched so that what shows of it is fx
+   times as wide and fy times as high, as far as its relations and the
+   dimensions it holds (held(id)) allow; null leaves a direction free. The other
+   dimensions take the new lengths. The texts keep their size and their place in
+   the shape. base: the size S0 has already, so that a circle ends the same
+   whether both directions change at once or in turn. Returns a new sketch with the same ids, or null. */
+function stretchShape(S0, fx, fy, held, base = [1, 1]) {
+  const J = JSON.stringify(S0.toJSON()), b0 = shownBox(S0);
+  if (!b0) return null;
+  const w0 = b0.x1 - b0.x0, h0 = b0.y1 - b0.y0;
+  if (!(w0 > 1e-9)) fx = null;
+  if (!(h0 > 1e-9)) fy = null;
+  if (!fx && !fy) return null;
+  const near = (T) => { const b = shownBox(T), r = [w0 > 1e-9 ? (b.x1 - b.x0) / w0 : 1, h0 > 1e-9 ? (b.y1 - b.y0) / h0 : 1]; return { T, r, err: Math.max(fx ? Math.abs(r[0] / fx - 1) : 0, fy ? Math.abs(r[1] / fy - 1) : 0) }; };
+  let best = null;
+  // A circle follows the direction that grows the least, so that it stays in its
+  // outline, unless it is what makes the size of the shape.
+  let wide = Math.min;
+  const radius = (u, v) => wide(base[0] * u, base[1] * v) / wide(base[0], base[1]);
+  for (wide of [Math.min, Math.max]) {
+    let u = fx || 1, v = fy || 1, last = Infinity;
+    for (let i = 0; i < 8; i++) {
+      const T = stretchOnce(J, u, v, radius(u, v), held);
+      if (!T) break;
+      const q = near(T);
+      if (!best || q.err < best.err * 0.99) best = q;
+      if (q.err < 1e-7 || q.err > last * 0.9) break;
+      last = q.err;
+      if (fx) u *= fx / q.r[0];
+      if (fy) v *= fy / q.r[1];
+    }
+    if (best && best.err < 1e-3) break;
+  }
+  if (!best) return null;
+  // Held by its dimensions: the rest goes no further than what could follow.
+  if (best.err > 1e-3) { wide = Math.min; const [u, v] = best.r, T = stretchOnce(J, u, v, radius(u, v), held); if (T) best = near(T); }
+  const T = best.T, b1 = shownBox(T), tied = K.heldTexts(T);
+  K.syncTexts(S0);
+  const to = (v, p0, p1, q0, q1) => (p1 - p0 > 1e-9 ? q0 + (v - p0) * (q1 - q0) / (p1 - p0) : v - p0 + q0);
+  for (const n of T.notes.values()) {
+    const n0 = S0.notes.get(n.id);
+    if (n.type !== 'text' || !n.box || tied.has(n)) continue;
+    const m = S0.P(n0.box.mid), A0 = S0.anchorPos(n0.a), A1 = T.anchorPos(n.a);
+    if (!A0 || !A1) continue;
+    n.off = { x: n0.off.x + to(m.x, b0.x0, b0.x1, b1.x0, b1.x1) - m.x - A1.x + A0.x, y: n0.off.y + to(m.y, b0.y0, b0.y1, b1.y0, b1.y1) - m.y - A1.y + A0.y };
+  }
+  K.syncTexts(T);
+  return T;
+}
+function stretchOnce(J, u, v, k, held) {
+  const S = K.Sketch.fromJSON(JSON.parse(J)), all = [...S.cons.entries()], dims = [...S.cons.values()].filter((c) => c.dim && !c.driven);
+  // An equation on something out of the shape is a plain value here.
+  const names = new Set(dims.filter((c) => c.name).map((c) => c.name.toLowerCase())), uses = new Map(), loose = new Set();
+  for (const c of dims) if (c.expr) {
+    try { const l = [...K.exprNames(K.parseExpr(c.expr))].map((n) => n.toLowerCase()); if (l.every((n) => names.has(n))) uses.set(c, l); else c.expr = null; } catch (e) { c.expr = null; }
+    if (!c.expr) loose.add(c);
+  }
+  const free = new Set(dims.filter((c) => !c.expr && !loose.has(c) && !held(c.id))), follow = new Set();
+  for (let n = -1; n !== follow.size;) { n = follow.size; for (const [c, l] of uses) if (l.some((m) => [...free, ...follow].some((d) => d.name && d.name.toLowerCase() === m))) follow.add(c); }
+  for (const e of S.ents.values()) {
+    if (e.type === 'circle') S.X[e.r] *= k;
+    else if (e.type === 'point' && !e.origin) {
+      if (!S.textOf(e.id)) { S.X[e.x] *= u; S.X[e.y] *= v; } else { const m = S.P(S.textOf(e.id).box.mid); if (e.role !== 'mid') { S.X[e.x] += m.x * (u - 1); S.X[e.y] += m.y * (v - 1); } }
+    }
+  }
+  for (const n of S.notes.values()) {
+    if (n.box) { const m = S.get(n.box.mid); S.X[m.x] *= u; S.X[m.y] *= v; }
+    for (const a of S.noteAnchors(n).map((q) => n[q])) if (a && a.k === 'free') { a.x *= u; a.y *= v; }
+  }
+  for (const c of [...free, ...follow]) S.cons.delete(c.id);
+  if (!K.solve(S).ok) return null;
+  for (const c of free) c.value = K.measureDim(S, c);
+  S.cons.clear();
+  for (const [id, c] of all) S.cons.set(id, c);
+  if (follow.size && K.propagate(S).status !== 'ok') return null;
+  return (free.size || follow.size) && !K.solve(S).ok ? null : S;
+}
+
+/* ---------- resizing a copy in the drawing ---------- */
+/* What is needed to resize a copy several times from where it is now. */
+function startStretch(gid) {
+  const sk = app.sk, g = sk.groups.get(gid), t = sk.templates.get(g.tpl), f = clipFragment(groupMembers([gid])), place = copyPlace(g, t, g.size);
+  const held = new Set([...sk.cons.values()].filter((c) => c.dim && lockedIn(keyC(c.id))).map((c) => c.id));
+  const S = K.Sketch.fromJSON(Object.assign({}, f, { templates: [], pictures: [], real: sk.real, sheet: sk.sheet })), params = new Set(K.fixedParams(sk)), fixed = new Set(params);
+  for (const e of sk.ents.values()) if (e.group === gid) for (const i of sk.paramsOf(e.id)) params.add(i);
+  const st = { gid, S, held: (id) => held.has(id), some: held.size > 0, b0: shownBox(S), params, fixed, r: [1, 1], size: g.size, odd: !!place && place.turns % 2 === 1, tilted: !!place && !!place.ang };
+  st.s0 = st.good = stretchState(st);
+  return st;
+}
+const stretchState = (st) => ({ X: app.sk.X.slice(), vals: new Map([...app.sk.cons.values()].filter((c) => c.dim).map((c) => [c.id, c.value])), notes: new Map([...st.S.notes.keys()].map((id) => { const n = app.sk.notes.get(id); return [id, JSON.stringify({ a: n.a, off: n.off })]; })) });
+function setStretchState(s) {
+  const sk = app.sk;
+  for (let i = 0; i < s.X.length; i++) sk.X[i] = s.X[i];
+  for (const [id, v] of s.vals) sk.cons.get(id).value = v;
+  for (const [id, j] of s.notes) Object.assign(sk.notes.get(id), JSON.parse(j));
+}
+/* Makes the copy fx and fy times what it was at the start (null: as it comes).
+   ax, ay: the point of its box that stays, from 0 (left, bottom) to 1. What is
+   attached to the copy follows. False when it cannot: it stays as it was. */
+function stretchTo(st, fx, fy, ax, ay) {
+  const sk = app.sk, T = stretchShape(st.S, fx, fy, st.held, !st.size ? [1, 1] : st.odd ? [st.size[1], st.size[0]] : st.size), b = T && shownBox(T), b0 = st.b0;
+  const fail = () => { setStretchState(st.good); return false; };
+  if (!T) return fail();
+  setStretchState(st.s0);
+  const dx = b0.x0 + ax * (b0.x1 - b0.x0) - b.x0 - ax * (b.x1 - b.x0), dy = b0.y0 + ay * (b0.y1 - b0.y0) - b.y0 - ay * (b.y1 - b.y0);
+  const put = (i, v) => { if (st.fixed.has(i) && Math.abs(sk.X[i] - v) > 1e-7) return false; sk.X[i] = v; return true; };
+  for (const e of T.ents.values()) {
+    const m = !e.origin && !T.textOf(e.id) && sk.get(e.id);
+    if (!m) continue;
+    if (e.type === 'point' && !(put(m.x, T.X[e.x] + dx) && put(m.y, T.X[e.y] + dy))) return fail();
+    if (e.type === 'circle' && !put(m.r, T.X[e.r])) return fail();
+  }
+  for (const c of T.cons.values()) if (c.dim && !c.driven) sk.cons.get(c.id).value = c.value;
+  for (const n of T.notes.values()) {
+    const m = sk.notes.get(n.id);
+    if (n.type === 'text') m.off = n.off;
+    for (const q of T.noteAnchors(n)) if (n[q] && n[q].k === 'free' && m[q].k === 'free') m[q] = { k: 'free', x: n[q].x + dx, y: n[q].y + dy };
+  }
+  if ([...sk.cons.values()].some((c) => c.expr) && K.propagate(sk).status !== 'ok') return fail();
+  if (!K.solve(sk, { fixed: st.params, tol: 1e-9, maxIter: 40 }).ok) return fail();
+  st.r = [b0.x1 - b0.x0 > 1e-9 ? (b.x1 - b.x0) / (b0.x1 - b0.x0) : 1, b0.y1 - b0.y0 > 1e-9 ? (b.y1 - b.y0) / (b0.y1 - b0.y0) : 1];
+  st.good = stretchState(st);
+  return true;
+}
+function endStretch(st, before) {
+  const g = app.sk.groups.get(st.gid), [rx, ry] = st.odd ? [st.r[1], st.r[0]] : st.r, name = app.sk.templates.get(g.tpl).name;
+  if (Math.abs(rx - 1) < 1e-6 && Math.abs(ry - 1) < 1e-6) {
+    restoreSnap(before); refresh();
+    toast(st.some ? 'The locked dimensions of “' + name + '” hold its size. Make them editable in the shape to let its copies be resized.' : 'The size of this copy is held by what it is attached to.');
+    return;
+  }
+  const size = [rx, ry].map((r, i) => +((st.size ? st.size[i] : 1) * r).toPrecision(12));
+  if (size.every((v) => Math.abs(v - 1) < 1e-6)) delete g.size; else g.size = size;
+  commit(before);
+}
+/* Around the copy selected, when its shape lets it be resized: the handles, in screen points. */
+function copyHandles() {
+  const c = soleCopy();
+  if (!c || !c.t.allow.size || app.placing || app.readonly) return null;
+  const b = shownBox(app.sk, c.g.id);
+  if (!b) return null;
+  const pad = app.touch ? 18 : 13, [x0, y0] = toS(b.x0, b.y1), [x1, y1] = toS(b.x1, b.y0), w = x1 - x0 > 0.5, h = y1 - y0 > 0.5;
+  const X = { w: x0 - pad, e: x1 + pad, '': (x0 + x1) / 2 }, Y = { n: y0 - pad, s: y1 + pad, '': (y0 + y1) / 2 }, at = {};
+  if (w && h) for (const k of ['nw', 'ne', 'se', 'sw']) at[k] = [X[k[1]], Y[k[0]]];
+  if (w) { at.e = [X.e, Y['']]; at.w = [X.w, Y['']]; }
+  if (h) { at.n = [X[''], Y.n]; at.s = [X[''], Y.s]; }
+  return { gid: c.g.id, at, box: [X.w, Y.n, X.e, Y.s] };
+}
+function pickCopyHandle(sx, sy) {
+  const H = copyHandles(), tol = app.touch ? 14 : 7;
+  if (H) for (const k of Object.keys(H.at)) if (Math.abs(H.at[k][0] - sx) <= tol && Math.abs(H.at[k][1] - sy) <= tol) return { kind: 'z', id: H.gid, handle: k };
+  return null;
+}
+function drawCopyHandles(R) {
+  const H = !R.exp && copyHandles(), ctx = R.ctx;
+  if (!H) return;
+  const [x0, y0, x1, y1] = H.box;
+  ctx.save();
+  ctx.strokeStyle = R.pal.select; ctx.fillStyle = R.pal.sheet; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+  ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.setLineDash([]); ctx.lineWidth = 1.6;
+  for (const k of Object.keys(H.at)) { const [x, y] = H.at[k]; ctx.beginPath(); ctx.rect(x - 4.5, y - 4.5, 9, 9); ctx.fill(); ctx.stroke(); }
+  ctx.restore();
+}
+function startCopyDrag(g) { Object.assign(g, { kind: 'copydrag', before: snapshot(), st: startStretch(g.hit.id) }); }
+/* A side changes one direction, a corner both; Shift keeps the proportions. */
+function copyDragMove(g, ev) {
+  const { b0, tilted } = g.st, k = g.hit.handle, w = b0.x1 - b0.x0, h = b0.y1 - b0.y0, st = app.snapGrid && app.gridStep > 0 ? app.gridStep : 0;
+  const snap = (v) => (st ? Math.round(v / st) * st : v), dx = ev.x - g.x, dy = ev.y - g.y, few = (v) => Math.max(v, 0.02);
+  let fx = k.includes('e') ? few((snap(b0.x1 + dx) - b0.x0) / w) : k.includes('w') ? few((b0.x1 - snap(b0.x0 + dx)) / w) : null;
+  let fy = k.includes('n') ? few((snap(b0.y1 + dy) - b0.y0) / h) : k.includes('s') ? few((b0.y1 - snap(b0.y0 + dy)) / h) : null;
+  if (ev.shift || tilted) fx = fy = fx && fy ? (Math.abs(fx - 1) * w > Math.abs(fy - 1) * h ? fx : fy) : fx || fy;
+  stretchTo(g.st, fx, fy, k.includes('e') ? 0 : k.includes('w') ? 1 : 0.5, k.includes('n') ? 0 : k.includes('s') ? 1 : 0.5);
+  app.hud = fmtL(w * g.st.r[0]) + ' × ' + fmtL(h * g.st.r[1]) + ' ' + unitName();
+  requestRender();
+  schedulePMValues();
+}
+/* In the panel, with a copy selected: what its shape lets it change. */
+function pmCopy(out) {
+  const c = soleCopy();
+  if (!c) return;
+  const { g, t } = c, on = t.allow.fill ? backEdges(t) : new Set(), rows = [];
+  if (on.size) {
+    const e = [...app.sk.ents.values()].find((q) => q.group === g.id && on.has(q.tk)), cur = (e && e.style && e.style.fill) || null;
+    rows.push(fmtRow(el('span', { class: 'lab', text: 'Background' }), colorBtn(cur, 'Background: the color inside this copy', 'none', (v) => setCopyFill(g, t, v)), cur ? null : el('span', { class: 'lab', text: 'None' })));
+  }
+  const b = t.allow.size && shownBox(app.sk, g.id);
+  if (b) {
+    const w = b.x1 - b.x0, h = b.y1 - b.y0, set = (fx, fy) => { const before = snapshot(), st = startStretch(g.id), f = st.tilted ? fx || fy : 0; stretchTo(st, f || fx, f || fy, 0, 1); endStretch(st, before); };
+    const field = (id, label, v, to) => (v > 1e-6 ? numField(id, label, v, 'mm', false, (x) => { if (x > 0) to(x / v); else { toast('Use a size above zero.', 'err'); renderPM(); } }) : []);
+    rows.push(el('div', { class: 'fields two' }, ...field('pmCopyW', 'Width', w, (f) => set(f, null)), ...field('pmCopyH', 'Height', h, (f) => set(null, f))));
+  }
+  if (rows.length) out.push(sec('This copy', ...rows));
+}
+
+/* ---------- the library on screen ---------- */
+/* A shape as its copies look, without dimensions, on the background of the app. */
+function drawShapeThumb(cv, rec) {
+  const S = K.Sketch.fromJSON(Object.assign(JSON.parse(JSON.stringify(rec.frag)), { real: rec.sketch.real }));
+  const sheet = getComputedStyle(document.documentElement).getPropertyValue('--sheet').trim();
+  if (/^#[0-9a-f]{6}$/i.test(sheet)) S.background = sheet;
+  withSketch(S, () => {
+    const b = S.bbox(), W = cv.width, H = cv.height, m = 14, ctx = cv.getContext('2d');
+    if (!b) return;
+    // Lines thick enough to be seen at this size.
+    S.real = Object.assign({}, S.real, { on: true, own: true, k: Math.max(realK(), 1.3 * Math.max((b.x1 - b.x0) / W, (b.y1 - b.y0) / H)) });
+    const vw = exportView(1 / realK()), draw = (c) => drawStack(makeRC(c, { exp: true, V: vw.V, W: vw.W, H: vw.H }), { dims: false }), probe = new SvgCtx();
+    probe.measurer = textMeasurer();
+    probe.exact = true;
+    draw(probe);
+    const [x0, y0, x1, y1] = probe.ext;
+    if (!Number.isFinite(x0)) return;
+    const k = Math.min((W - 2 * m) / Math.max(x1 - x0, 1e-6), (H - 2 * m) / Math.max(y1 - y0, 1e-6), 4);
+    ctx.fillStyle = printPalette().sheet; ctx.fillRect(0, 0, W, H);
+    ctx.setTransform(k, 0, 0, k, W / 2 - (x0 + x1) / 2 * k, H / 2 - (y0 + y1) / 2 * k);
+    draw(ctx);
+  });
+}
+function openShapes(open) {
+  $('shapeLib').hidden = !open;
+  $('btnShapes').setAttribute('aria-pressed', String(!!open));
+  if (open) renderShapes();
+}
+/* The library follows the drawing: which shapes have older copies in it. */
+let shapesShown = '';
+const shapesState = () => shapeLib.all().map((r) => r.id + ' ' + r.name + ' ' + r.rev + ' ' + oldCopies(r)).join();
+function syncShapes() { if (!$('shapeLib').hidden && shapesState() !== shapesShown) renderShapes(); }
+function renderShapes() {
+  const box = $('shapeLib'), body = $('shapeList');
+  if (box.hidden) return;
+  const list = shapeLib.all(), top = body.scrollTop;
+  shapesShown = shapesState();
+  const add = el('button', { class: 'shape-new', type: 'button', onclick: () => openShapeEditor() }, svgUse('i-plus', 'i'), 'New shape');
+  body.replaceChildren(add, ...list.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).map(shapeTile));
+  $('shapeHint').textContent = list.length ? 'Click a shape or drag it onto the drawing. The library is kept in this browser.' : 'Draw a shape once, then place it as often as you like, in every drawing.';
+  body.scrollTop = top;
+}
+function shapeTile(rec) {
+  const cv = el('canvas', { width: '220', height: '160' }), name = el('span', { class: 'sh-name', text: rec.name }), old = oldCopies(rec);
+  const place = el('button', { class: 'sh-place', type: 'button', title: 'Place “' + rec.name + '” in the drawing' }, cv, name);
+  requestAnimationFrame(() => { try { drawShapeThumb(cv, rec); } catch (e) { /* the name is enough */ } });
+  const rename = () => renameInline(name, rec.name, (v) => { const r = shapeLib.get(rec.id); if (r && !shapeLib.put(Object.assign({}, r, { name: v.slice(0, 80) }))) toast(NO_ROOM, 'err'); renderShapes(); });
+  const more = miniBtn('i-more', 'Edit, rename or delete', (e) => {
+    e.stopPropagation();
+    openMenuPop(more, [
+      ['Edit the shape', () => openShapeEditor(rec.id)],
+      ['Rename', rename],
+      '-',
+      ['Delete from the library', () => dropShape(rec), true],
+    ]);
+  }, 'sh-more');
+  // A click takes a copy; so does dragging the shape onto the drawing, where the release puts it down.
+  let press = null, dragged = false;
+  place.addEventListener('click', () => { if (!dragged) placeShape(rec); dragged = false; });
+  place.addEventListener('pointerdown', (e) => { dragged = false; press = e.button === 0 && e.pointerType !== 'touch' ? { x: e.clientX, y: e.clientY } : null; if (press) place.setPointerCapture(e.pointerId); });
+  place.addEventListener('pointermove', (e) => {
+    if (!press) return;
+    if (!dragged) {
+      if (hyp(e.clientX - press.x, e.clientY - press.y) < 6) return;
+      dragged = true;
+      placeShape(rec);
+    }
+    if (app.placing) movePlacing(evFrom(e));
+  });
+  const drop = (e) => {
+    if (!press) return;
+    press = null;
+    if (!dragged || !app.placing) return;
+    if (e.type === 'pointerup' && document.elementFromPoint(e.clientX, e.clientY) === app.cv) { movePlacing(evFrom(e)); placeNow(); $('toast').hidden = true; } else cancelPlacing();
+  };
+  place.addEventListener('pointerup', drop);
+  place.addEventListener('pointercancel', drop);
+  return el('div', { class: 'sh-tile' }, place, more,
+    old ? el('button', { class: 'sh-old', type: 'button', text: 'Update ' + copiesText(old), title: 'This drawing has ' + copiesText(old) + ' of an older version of this shape', onclick: () => updateCopies(rec.id) }) : null);
+}
+async function dropShape(rec) {
+  if (!await confirmBox('Delete “' + rec.name + '” from the library?', 'Its copies stay in your drawings, as they are now.', 'Delete')) return;
+  if (!shapeLib.drop(rec.id)) toast(NO_ROOM, 'err');
+  renderShapes();
+}
+const NO_ROOM = 'This browser is not letting Croquis save the library (private window or storage full).';
+
+/* ---------- the window where a shape is drawn ----------
+   The sheet itself becomes the window, over a picture of the drawing, so every
+   tool, the panel and undo work in it as usual. */
+async function openShapeEditor(id) {
+  if (shapeTab() && !await leaveShape()) return;
+  const rec = id ? shapeLib.get(id) : null;
+  if (id && !rec) return;
+  setTool('select');
+  openShapes(false);
+  clearSel();
+  app.hover = null;
+  render();
+  const back = $('shapeBack').firstElementChild;
+  back.width = app.cv.width; back.height = app.cv.height;
+  back.getContext('2d').drawImage(app.cv, 0, 0);
+  // A new shape is drawn at the scale of the drawing, with lines and texts of the same size.
+  const sk = rec ? K.Sketch.fromJSON(rec.sketch) : new K.Sketch(), view = { cx: 0, cy: 0, s: app.V.s };
+  if (!rec) { sk.units = app.sk.units; sk.real = { on: true, k: realK(), own: true }; }
+  // What is shown in this window is a choice for the copies: it is kept with
+  // the shape, and the drawing gets its own back when the window closes.
+  if (typeof sk.showRel !== 'boolean') sk.showRel = relShown();
+  const was = { showRel: app.showRel, showDims: app.showDims };
+  if (rec) app.showDims = rec.dims !== false;
+  setPressed('btnDims', app.showDims);
+  const host = activeTab();
+  captureTab(host);
+  persistTab(host);
+  const common = new Map(rec ? rec.params.map((p) => [p.kind + p.key, p.shared]) : []);
+  const t = { id: newTabId(), shape: { id: rec ? rec.id : null, host: host.id, common, was, allow: { fill: !!(rec && rec.allow && rec.allow.fill), size: !!(rec && rec.allow && rec.allow.size) } } };
+  tabs.list.push(t);
+  tabs.active = t.id;
+  showShapeWindow(true);
+  let n = 1;
+  while (shapeLib.all().some((r) => r.name.toLowerCase() === 'shape ' + n)) n++;
+  const name = rec ? rec.name : 'Shape ' + n;
+  loadSketch(sk, { name }, rec ? null : view);
+  captureTab(t);
+  $('shapeTitle').textContent = rec ? 'Edit shape' : 'New shape';
+  $('shapeName').value = name;
+  openSide(false);
+  if (!rec) { $('shapeName').focus(); $('shapeName').select(); }
+}
+function showShapeWindow(on) {
+  document.body.classList.toggle('shape-edit', on);
+  $('shapeWin').hidden = $('shapeBack').hidden = !on;
+  for (const n of [document.querySelector('.topbar .doc'), $('btnSave'), $('btnExport')]) n.inert = on;
+  hideMenus();
+  sizeCanvas();
+}
+function closeShapeWindow() {
+  const t = shapeTab(), host = hostTab();
+  if (!t) return;
+  if (app.placing) cancelPlacing();
+  cancelTransient();
+  closeNoteEditor(false);
+  hidePop();
+  tabs.list.splice(tabs.list.indexOf(t), 1);
+  tabs.active = host.id;
+  Object.assign(app, t.shape.was);
+  setPressed('btnDims', app.showDims);
+  savePrefs();
+  showShapeWindow(false);
+  restoreTab(host);
+  saveTabIndex();
+}
+/* Closes the window, asking first if that loses something. False to stay. */
+async function leaveShape() {
+  const t = shapeTab();
+  if (!t) return true;
+  closeNoteEditor(true);
+  if (app.doc.dirty && (app.sk.ents.size > 1 || app.sk.notes.size)
+    && !await confirmBox('Close without saving the shape?', 'What you have drawn in this window will be lost.', 'Close without saving', 'Keep drawing')) return false;
+  if (shapeTab() === t) closeShapeWindow();
+  return true;
+}
+/* A free text, or one on geometry left out, is pinned to the nearest point of
+   the shape, so that it goes wherever the copy goes. */
+function pinTexts(T) {
+  const sk = app.sk;
+  for (const id of T.notes) {
+    const nt = sk.notes.get(id);
+    if (nt.type !== 'text' || (nt.a.k !== 'free' && T.inside.has(nt.a.id))) continue;
+    const A = sk.anchorPos(nt.a);
+    if (!A) continue;
+    const L = { x: A.x + nt.off.x, y: A.y + nt.off.y };
+    let best = 0, bd = Infinity;
+    for (const pid of T.pts) { const p = sk.P(pid), d = hyp(p.x - L.x, p.y - L.y); if (d < bd) { bd = d; best = pid; } }
+    if (!best) continue;
+    const P = sk.P(best);
+    nt.a = { k: 'pt', id: best };
+    nt.off = { x: L.x - P.x, y: L.y - P.y };
+    nt.leader = false;
+  }
+}
+/* Texts are set on each copy and dimensions are common, unless chosen otherwise. */
+const isCommon = (t, kind, key) => { const v = t.shape.common.get(kind + key); return v === undefined ? kind === 'dim' : v; };
+/* The texts, labels and dimensions of the shape for which there is a choice. */
+function copyChoices() {
+  const sk = app.sk, out = [], line = (s) => scriptText(s).split('\n')[0];
+  for (const n of sk.notes.values()) if (noteHasText(n) && String(n.text || '').trim()) out.push({ kind: 'text', key: n.id, sel: keyN(n.id), text: line(n.text) });
+  for (const e of sk.ents.values()) if (e.style && e.style.label) out.push({ kind: 'label', key: e.id, sel: keyE(e.id), text: line(e.style.label.text) });
+  for (const c of sk.cons.values()) if (c.dim && !c.driven && !c.expr) out.push({ kind: 'dim', key: c.id, sel: keyC(c.id), text: (c.name ? c.name + ' = ' : '') + fmtDim(c).replace(/^.* = /, '') });
+  return out;
+}
+/* Marks as off what is hidden in the shape S: geometry, dimensions, relation
+   badges, whichever way it was hidden. Returns the ids tied to what shows, by
+   relations or by a text: a hidden part that is not among them is left out. */
+function unseenParts(S) {
+  const rel = relShown(), ties = [], top = (id) => S.topOf(id);
+  const off = [...S.ents.values()].filter((e) => !e.origin && !(e.type === 'point' && e.owner) && !S.entVisible(e.id));
+  for (const c of S.cons.values()) {
+    const g = c.dim && c.group && S.groups.get(c.group);
+    if (c.dim ? c.hidden || !app.showDims || (g && g.hidden) : !rel) c.off = true;
+    delete c.hidden;
+    ties.push(c.refs.map(top));
+  }
+  for (const n of S.notes.values()) if (noteVisible(n)) ties.push([n.id, ...(K.NOTE_ANCHORS[n.type] || []).map((k) => n[k]).filter((a) => a && a.id).map((a) => top(a.id)), ...(n.dir && n.dir.ref ? [top(n.dir.ref)] : [])]);
+  for (const e of off) { e.off = true; delete e.hidden; }
+  const kin = new Set([...S.ents.values()].filter((e) => !e.origin && !e.owner && !e.off).map((e) => e.id));
+  for (const n of S.notes.values()) if (noteVisible(n)) kin.add(n.id);
+  for (let n = -1; n !== kin.size;) { n = kin.size; for (const t of ties) { const l = t.filter((id) => id !== S.originId); if (l.some((id) => kin.has(id))) l.forEach((id) => kin.add(id)); } }
+  S.hideConstruction = false;
+  return kin;
+}
+/* What the copies of the shape on screen are made from: frag and params. */
+function shapeParts(t) {
+  const S = app.sk.clone();
+  return withSketch(S, () => {
+    const kin = unseenParts(S);
+    for (const e of S.ents.values()) {
+      const g = e.group && S.groups.get(e.group);
+      if (g && g.color && !(e.style && e.style.color)) e.style = Object.assign({}, e.style, { color: g.color }); // groups stay behind
+    }
+    const keys = [...S.ents.values()].filter((e) => !e.origin && !(e.type === 'point' && e.owner) && (!e.off || kin.has(e.id))).map((e) => keyE(e.id))
+      .concat([...S.notes.values()].filter(noteVisible).map((n) => keyN(n.id)));
+    const T = turnSet(keys);
+    if (![...T.top].some((id) => !S.get(id).off)) return null;
+    pinTexts(T);
+    const f = clipFragment(keys), strip = (o) => { delete o.group; delete o.tk; return o; };
+    const frag = { entities: f.entities.map(strip), constraints: f.constraints.map(strip), notes: f.notes.map(strip), layers: f.layers.map((l) => Object.assign(l, { locked: false })) };
+    // Equations stay when they only use dimensions of the shape; otherwise the value does.
+    const names = new Set(frag.constraints.filter((c) => c.name).map((c) => c.name.toLowerCase()));
+    for (const c of frag.constraints) if (c.expr) { let ok = false; try { ok = [...K.exprNames(K.parseExpr(c.expr))].every((n) => names.has(n.toLowerCase())); } catch (e) { /* not kept */ } if (!ok) delete c.expr; }
+    const kept = new Set([...frag.entities, ...frag.constraints, ...frag.notes].map((o) => o.id));
+    const params = copyChoices().filter((q) => kept.has(q.key)).map((q) => ({ key: q.key, kind: q.kind, shared: isCommon(t, q.kind, q.key) }));
+    return { frag, params };
+  });
+}
+function saveShape() {
+  const t = shapeTab();
+  if (!t) return;
+  if (app.placing) placeNow();
+  setTool('select');
+  const parts = shapeParts(t);
+  if (!parts) { toast('Draw the shape first: it needs at least one line, circle, arc or point.'); return; }
+  const was = t.shape.id ? shapeLib.get(t.shape.id) : null, allow = t.shape.allow;
+  const same = was && JSON.stringify([was.frag, was.params, was.allow || { fill: false, size: false }]) === JSON.stringify([parts.frag, parts.params, allow]);
+  const rec = {
+    id: t.shape.id || 'sh' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    name: $('shapeName').value.trim().slice(0, 80) || app.doc.name,
+    rev: same ? was.rev : Math.max(Date.now(), was ? was.rev + 1 : 0),
+    frag: parts.frag, params: parts.params, allow, sketch: app.sk.toJSON(), dims: app.showDims,
+  };
+  if (!shapeLib.put(rec)) { toast(NO_ROOM, 'err'); return; }
+  closeShapeWindow();
+  openShapes(true);
+  const n = oldCopies(rec);
+  toast('“' + rec.name + '” is in the library.' + (n ? ' This drawing has ' + copiesText(n) + ' of its older version.' : ''), null, n ? { label: 'Update ' + (n === 1 ? 'it' : 'them'), run: () => updateCopies(rec.id) } : null);
+}
+/* The choice for a text or a dimension: set on each copy, or the same in all. */
+function choiceSwitch(t, q) {
+  return segmented('segCopy-' + q.kind + q.key, [[false, 'Editable'], [true, 'Locked']], isCommon(t, q.kind, q.key), (v) => {
+    t.shape.common.set(q.kind + q.key, v);
+    app.doc.dirty = true;
+    renderPM();
+  });
+}
+const CHOICE_HINT = 'Editable: set on each copy. Locked: the same in every copy, changed only here.';
+/* With nothing selected: the texts and dimensions, each with its choice. */
+function pmShape(out, t) {
+  const all = copyChoices(), list = (items) => el('ul', { class: 'copy-list' }, items.map((q) => el('li', {},
+    el('button', { type: 'button', class: 'cn', text: q.text, title: 'Select “' + q.text + '”', onclick: () => setSel([q.sel]) }), choiceSwitch(t, q))));
+  const texts = all.filter((q) => q.kind !== 'dim'), dims = all.filter((q) => q.kind === 'dim');
+  out.push(sec('Texts in each copy', texts.length ? list(texts) : null, el('p', { class: 'hint', text: texts.length ? CHOICE_HINT : 'The texts you add are listed here, to choose which ones can be edited on each copy.' })));
+  if (dims.length) out.push(sec('Dimensions in each copy', list(dims)));
+  const allow = (id, k, label, title) => { const c = checkbox(id, label, t.shape.allow[k], (v) => { t.shape.allow[k] = v; app.doc.dirty = true; renderPM(); }); c.title = title; return c; };
+  out.push(sec('Each copy can', allow('pmAllowFill', 'fill', 'Change its background color', 'The color inside the closed outline of the shape'), allow('pmAllowSize', 'size', 'Be resized', 'With handles around the copy, or by typing its width and height'),
+    t.shape.allow.size && dims.some((q) => isCommon(t, 'dim', q.key)) ? el('p', { class: 'hint', text: 'Locked dimensions keep their value when a copy is resized.' }) : null));
+}
+/* With a text, a labelled edge or a dimension selected: its own choice. */
+function pmCopyChoice(out) {
+  const t = shapeTab();
+  if (app.sel.length !== 1) return;
+  const q = copyChoices().find((c) => c.sel === app.sel[0]);
+  if (q) out.splice(1, 0, sec('In each copy', choiceSwitch(t, q), el('p', { class: 'hint', style: 'margin-top:6px', text: CHOICE_HINT })));
+}
+function wireShapes() {
+  $('btnShapes').addEventListener('click', () => openShapes($('shapeLib').hidden));
+  $('shapeLibX').addEventListener('click', () => openShapes(false));
+  $('shapeSave').addEventListener('click', saveShape);
+  $('shapeCancel').addEventListener('click', leaveShape);
+  $('shapeX').addEventListener('click', leaveShape);
+  $('shapeName').addEventListener('input', () => { app.doc.dirty = true; });
+  $('shapeName').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); app.cv.focus(); }
+    if (!(e.ctrlKey || e.metaKey)) e.stopPropagation();
+  });
+  window.addEventListener('beforeunload', (e) => { if (shapeTab() && app.doc.dirty) e.preventDefault(); });
+  window.addEventListener('storage', (e) => { if (e.key === LS_SHAPES) renderShapes(); });
 }
 
 /* ---- Croquis UI, part 7: documents in tabs, share links, viewer and embeds ---- */
@@ -12967,6 +13701,12 @@ app.embed = false;
 const tabs = { list: [], active: null };
 const newTabId = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const activeTab = () => tabs.list.find((t) => t.id === tabs.active) || null;
+/* While a shape of the library is drawn in its window (part 11), it is the
+   active tab, left out of the list of drawings: t.shape says which shape it is
+   and the drawing behind it (host). */
+const shapeTab = () => { const t = activeTab(); return t && t.shape ? t : null; };
+const hostTab = () => { const s = shapeTab(); return s ? tabs.list.find((t) => t.id === s.shape.host) : activeTab(); };
+const shownTab = () => { const t = hostTab(); return t ? t.id : tabs.active; };
 function captureTab(t) {
   if (!t) return;
   t.sk = app.sk; t.undo = app.undo; t.redo = app.redo; t.doc = app.doc; t.V = Object.assign({}, app.V); t.hideMemo = app.hideMemo;
@@ -12976,17 +13716,18 @@ function tabPristine(t) {
   return !!(t.doc && sk && !t.doc.dirty && !t.doc.id && !t.doc.file && !t.doc.example && sk.ents.size <= 1 && !sk.notes.size && !sk.pictures.size && !sk.sheet && !(t.undo && t.undo.length));
 }
 function persistTab(t) {
-  if (app.readonly || !t || !t.sk) return;
+  if (app.readonly || !t || !t.sk || t.shape) return;
   lsSet(lsTabKey(t.id), JSON.stringify({ doc: t.doc, view: t.V, sketch: t.sk.toJSON() }));
 }
 function saveTabIndex() {
   if (app.readonly) return;
-  lsSet(LS_TABS, JSON.stringify({ active: tabs.active, order: tabs.list.map((t) => t.id) }));
+  lsSet(LS_TABS, JSON.stringify({ active: shownTab(), order: tabs.list.filter((t) => !t.shape).map((t) => t.id) }));
 }
 function saveTabDraft() {
   if (app.readonly || !tabs.active || !app.sk) return;
   const t = activeTab();
   if (t) captureTab(t);
+  if (t && t.shape) return; // a shape goes to the library, not with the drawings
   lsSet(lsTabKey(tabs.active), JSON.stringify({ doc: app.doc, view: app.V, sketch: app.sk.toJSON() }));
   saveTabIndex();
 }
@@ -13002,7 +13743,8 @@ function restoreTab(t) {
   setSaveState();
   ensureAssets(app.sk);
 }
-function switchTab(id) {
+async function switchTab(id) {
+  if (shapeTab() && !await leaveShape()) return;
   if (id === tabs.active) return;
   const next = tabs.list.find((t) => t.id === id);
   if (!next) return;
@@ -13017,8 +13759,9 @@ function switchTab(id) {
   renderTabs();
 }
 /* Opens a sketch in a new tab, or in the current one if it is an
-   untouched empty drawing. */
-function openInTab(sk, meta, view) {
+   untouched empty drawing. False when a shape being drawn is kept open instead. */
+async function openInTab(sk, meta, view) {
+  if (shapeTab() && !await leaveShape()) return false;
   const cur = activeTab();
   if (cur) captureTab(cur);
   if (!cur || !tabPristine(cur)) {
@@ -13032,8 +13775,10 @@ function openInTab(sk, meta, view) {
   captureTab(activeTab());
   saveTabIndex();
   renderTabs();
+  return true;
 }
 async function closeTab(id) {
+  if (shapeTab() && !await leaveShape()) return;
   const t = tabs.list.find((x) => x.id === id);
   if (!t) return;
   if (t.id === tabs.active) captureTab(t);
@@ -13066,27 +13811,28 @@ function renderTabs() {
   const bar = $('docTabs');
   if (!bar || app.readonly) return;
   // Called after every change of the drawing, which seldom changes the bar.
-  const shown = [tabs.active, ...tabs.list.flatMap((t) => { const d = t.id === tabs.active ? app.doc : t.doc; return d ? [t, d.name, !!(d.dirty && !d.example)] : [t]; })];
+  const now = shownTab(), list = tabs.list.filter((t) => !t.shape);
+  const shown = [now, ...list.flatMap((t) => { const d = t.id === tabs.active ? app.doc : t.doc; return d ? [t, d.name, !!(d.dirty && !d.example)] : [t]; })];
   if (tabsShown && shown.length === tabsShown.length && shown.every((v, i) => v === tabsShown[i])) return;
   tabsShown = shown;
-  const items = tabs.list.map((t) => {
+  const items = list.map((t) => {
     const doc = t.id === tabs.active ? app.doc : t.doc;
     if (!doc) return null;
     const name = doc.name || 'Untitled sketch';
     const x = el('button', { class: 'dt-x', type: 'button', title: 'Close ' + name, 'aria-label': 'Close ' + name, tabindex: '-1' }, svgUse('i-x', 'i sm'));
     x.addEventListener('click', (e) => { e.stopPropagation(); closeTab(t.id); });
     const tab = el('div', {
-      class: 'dtab', role: 'tab', tabindex: t.id === tabs.active ? '0' : '-1', 'aria-selected': String(t.id === tabs.active),
+      class: 'dtab', role: 'tab', tabindex: t.id === now ? '0' : '-1', 'aria-selected': String(t.id === now),
       title: name + (doc.dirty && !doc.example ? ' (unsaved changes)' : ''),
     }, doc.dirty && !doc.example ? el('span', { class: 'dt-dot', 'aria-hidden': 'true' }) : null, el('span', { class: 'dt-name', text: name }), x);
     tab.addEventListener('click', () => switchTab(t.id));
     tab.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); closeTab(t.id); } });
     tab.addEventListener('dblclick', () => { const n = $('docName'); n.focus(); n.select(); });
     tab.addEventListener('keydown', (e) => {
-      const i = tabs.list.indexOf(t);
+      const i = list.indexOf(t);
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault(); e.stopPropagation();
-        const nx = tabs.list[(i + (e.key === 'ArrowRight' ? 1 : tabs.list.length - 1)) % tabs.list.length];
+        const nx = list[(i + (e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length];
         switchTab(nx.id);
         requestAnimationFrame(() => { const b = document.querySelector('.dtab[aria-selected="true"]'); if (b) b.focus(); });
       } else if (e.key === 'Delete') { e.preventDefault(); e.stopPropagation(); closeTab(t.id); }
@@ -13208,8 +13954,7 @@ async function importSharedLink(hp) {
   try {
     const p = await loadSharedPayload(hp, 'edit');
     if (p.assets) await storeAssets(p.assets);
-    openInTab(sketchFromPayload(p), { name: p.name, dirty: true });
-    toast('Opened a copy of “' + p.name + '”. It is yours to change: save it to keep it.');
+    if (await openInTab(sketchFromPayload(p), { name: p.name, dirty: true })) toast('Opened a copy of “' + p.name + '”. It is yours to change: save it to keep it.');
   } catch (e) { toast(e.message || 'This link could not be opened.', 'err'); }
   history.replaceState(null, '', location.pathname + location.search);
 }
@@ -13360,6 +14105,7 @@ function goTo(hash) {
 function firstDimScale(c, value) {
   const sk = app.sk;
   if (!app.opts.scaleFirst || !c || !c.dim || c.driven || c.expr || c.type === 'angle' || sk.vars.size) return 0;
+  if ([...sk.groups.values()].some((g) => g.tpl && sk.templates.get(g.tpl).lib)) return 0; // shapes of the library keep their size
   if (c.refs.some((r) => sk.textOf(r))) return 0; // it places a text
   for (const d of sk.cons.values()) if (d.dim && !d.driven && d !== c) return 0;
   const old = K.measureDim(sk, c);
@@ -14571,6 +15317,7 @@ async function normalizeImage(file) {
 }
 function choosePicture() { hideMenus(); if (!app.readonly) $('pictureInput').click(); }
 async function insertPictureFile(file, at) {
+  if (shapeTab()) { toast('A shape is made of geometry and texts: it cannot hold a picture.'); return; }
   if (!file || !/^image\//.test(file.type || '')) { toast('This file is not a picture.', 'err'); return; }
   let url;
   try { url = await normalizeImage(file); } catch (e) { toast('This picture could not be read.', 'err'); return; }
