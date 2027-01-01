@@ -716,6 +716,10 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
 
 /* ---------- popover, note editor ---------- */
 .pop { position: fixed; z-index: 60; width: 236px; padding: 10px; display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; box-shadow: 0 12px 30px var(--shadow); }
+/* The palette is on one line; it wraps only where the window is too narrow. */
+.pop:has(> .swatches) { width: max-content; max-width: calc(100vw - 16px); }
+.pop > .swatches { display: flex; flex-wrap: wrap; }
+@media (pointer: fine) { .pop > .swatches .sw { width: 20px; height: 20px; } }
 .pop h4 { margin: 0; font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); }
 .note-ed { position: absolute; z-index: 22; min-width: 150px; min-height: 30px; padding: 4px 7px; border: 1.5px solid var(--select); border-radius: 5px; background: var(--field); color: var(--ink); font: 500 14px/1.3 var(--font-ui); width: max-content; overflow: auto; box-shadow: 0 8px 20px var(--shadow); outline: none; }
 .note-bar { position: absolute; z-index: 22; display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--rule); border-radius: 7px; background: var(--panel); box-shadow: 0 8px 20px var(--shadow); }
@@ -5022,7 +5026,8 @@ const PALETTE = [
   { key: 'blue', name: 'Blue', light: '#2b5fd9', dark: '#7aa7ff' },
   { key: 'violet', name: 'Violet', light: '#7b4fd6', dark: '#b493ff' },
   { key: 'magenta', name: 'Magenta', light: '#c2378f', dark: '#f07cc0' },
-  { key: 'brown', name: 'Brown', light: '#8a5a2b', dark: '#c99260' },
+  { key: 'brown', name: 'Brown', light: '#8a5a2b', dark: '#c99260', old: true }, // no longer offered, still read
+  { key: '#ffffff', name: 'White', light: '#ffffff', dark: '#ffffff' }, // white on any background
 ];
 const PAL_BY_KEY = Object.fromEntries(PALETTE.map((p) => [p.key, p]));
 function colorOf(v, dark) {
@@ -9119,7 +9124,7 @@ const PAPERS = [
    automatic swatch, "none" a no-color swatch; both stand for null. "paper"
    offers the backgrounds, with an automatic one. */
 function swatchPicker(current, onPick, mode) {
-  const list = mode === 'paper' ? PAPERS : PALETTE;
+  const list = mode === 'paper' ? PAPERS : PALETTE.filter((p) => !p.old);
   const wrap = el('div', { class: 'swatches', role: 'group', 'aria-label': 'Colors' });
   if (mode === 'auto') wrap.append(el('button', { class: 'sw auto', type: 'button', title: 'Automatic: group color, or the definition status', 'aria-label': 'Automatic color', 'aria-pressed': String(current === null), onclick: () => onPick(null) }));
   if (mode === 'none') wrap.append(el('button', { class: 'sw none', type: 'button', title: 'No color', 'aria-label': 'No color', 'aria-pressed': String(current === null), onclick: () => onPick(null) }));
@@ -10308,7 +10313,7 @@ function savePrefs() {
   if (app.readonly) return;
   lsSet(LS_PREFS, JSON.stringify({
     opts: app.opts, showRel: app.showRel, showDims: app.showDims, snapGrid: app.snapGrid, gridSize: app.gridSize,
-    colorMode: app.colorMode, showNames: app.showNames, side: app.sidePref, showGrid: app.showGrid, showHelp: app.showHelp, showOrigin: app.showOrigin, shapeSecs,
+    colorMode: app.colorMode, showNames: app.showNames, side: app.sidePref, showGrid: app.showGrid, showHelp: app.showHelp, showOrigin: app.showOrigin, shapesOpen: shapeSecs,
   }));
 }
 function loadPrefs() {
@@ -10327,7 +10332,7 @@ function loadPrefs() {
     if (typeof p.showOrigin === 'boolean') app.showOrigin = p.showOrigin;
     if (typeof p.showHelp === 'boolean') app.showHelp = p.showHelp;
     if (typeof p.side === 'boolean') app.sidePref = p.side;
-    if (p.shapeSecs) for (const k of Object.keys(shapeSecs)) if (typeof p.shapeSecs[k] === 'boolean') shapeSecs[k] = p.shapeSecs[k];
+    if (p.shapesOpen) for (const k of Object.keys(shapeSecs)) if (typeof p.shapesOpen[k] === 'boolean') shapeSecs[k] = p.shapesOpen[k]; // not `shapeSecs`, its old name: it kept Standard open
   } catch (e) { /* defaults */ }
 }
 function openExample() {
@@ -12296,7 +12301,7 @@ function pmNotes(out, ids) {
 
 /* ---- Croquis UI, part 6: Browser (groups, note layers, variables), hiding, equations ---- */
 
-const LAYER_COLORS = ['magenta', 'green', 'orange', 'teal', 'violet', 'brown', 'red', 'blue'];
+const LAYER_COLORS = ['magenta', 'green', 'orange', 'teal', 'violet', 'cyan', 'red', 'blue'];
 
 /* ---------- popover: color swatches and small menus ---------- */
 function openPop(anchor, children, label, menu) {
@@ -13846,7 +13851,7 @@ const shapesState = () => shapeLib.all().map((r) => r.id + ' ' + r.name + ' ' + 
 function syncShapes() { if (!$('shapeLib').hidden && shapesState() !== shapesShown) renderShapes(); }
 /* The sections: those open are remembered, and the tiles of the others are not
    drawn. With words to find, only what they find shows. */
-const shapeSecs = { my: true, std: true, uml: false, flow: false };
+const shapeSecs = { my: true, std: false, uml: false, flow: false };
 function renderShapes() {
   const box = $('shapeLib'), body = $('shapeList');
   if (box.hidden) return;
