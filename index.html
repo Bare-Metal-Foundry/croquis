@@ -5302,6 +5302,7 @@ function selectAll() {
   const keys = [];
   for (const e of app.sk.ents.values()) if (!e.origin && !(e.type === 'point' && e.owner) && app.sk.entVisible(e.id)) keys.push(keyE(e.id));
   for (const n of app.sk.notes.values()) if (noteShown(n) && !noteLocked(n)) keys.push(keyN(n.id));
+  for (const p of app.sk.pictures.values()) if (!p.locked && keyAlive('p' + p.id)) keys.push('p' + p.id);
   setSel(keys);
 }
 
@@ -7819,6 +7820,7 @@ function boxSelect(g) {
   const x0 = Math.min(g.sx, g.ex), x1 = Math.max(g.sx, g.ex), y0 = Math.min(g.sy, g.ey), y1 = Math.max(g.sy, g.ey);
   const crossing = g.ex < g.sx;
   const inside = (p) => p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1;
+  const takes = (pts) => (crossing ? pts.some((p, i) => i > 0 && segRectHit(pts[i - 1][0], pts[i - 1][1], p[0], p[1], x0, y0, x1, y1)) : pts.every(inside));
   const keys = [];
   for (const n of sk.notes.values()) {
     if (!noteVisible(n) || noteLocked(n)) continue;
@@ -7832,14 +7834,13 @@ function boxSelect(g) {
   for (const e of sk.ents.values()) {
     if (e.origin || !sk.entVisible(e.id)) continue;
     if (e.type === 'point') { if (e.owner) continue; const p = sk.P(e.id); if (inside(toS(p.x, p.y))) keys.push(keyE(e.id)); continue; }
-    const pts = screenSamples(e);
-    let hit;
-    if (!crossing) hit = pts.every(inside);
-    else {
-      hit = false;
-      for (let i = 0; i + 1 < pts.length && !hit; i++) hit = segRectHit(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], x0, y0, x1, y1);
-    }
-    if (hit) keys.push(keyE(e.id));
+    if (takes(screenSamples(e))) keys.push(keyE(e.id));
+  }
+  // A picture is taken by its edges, so a box drawn within it takes only what lies on it.
+  for (const p of sk.pictures.values()) {
+    if (p.locked || !keyAlive('p' + p.id)) continue;
+    const q = pictureCorners(p);
+    if (takes([q.TL, q.TR, q.BR, q.BL, q.TL].map((c) => toS(c.x, c.y)))) keys.push('p' + p.id);
   }
   for (const [cid, b] of app.dimBoxes) { const cx = b.x + b.w / 2, cy = b.y + b.h / 2; if (inside([cx, cy])) keys.push(keyC(cid)); }
   // An instance of a template comes whole.
@@ -9021,7 +9022,8 @@ function pmSelection(out) {
   pmOrganize(out, curves.map((e) => keyE(e.id)).concat(dims.map(keyC)));
   const e0 = sk.get(ents[0]);
   const icon = { point: 'i-point', line: e0.construction ? 'i-centerline' : 'i-line', circle: 'i-circle', arc: 'i-arc' }[e0.type];
-  return { title: total === 1 ? sk.nameOf(ents[0]) : total + ' items', icon: total === 1 ? icon : 'i-select' };
+  const count = total + pics.length;
+  return { title: count === 1 ? sk.nameOf(ents[0]) : count + ' items', icon: count === 1 ? icon : 'i-select' };
 }
 function pmParams(out, e) {
   if (!e) return;
