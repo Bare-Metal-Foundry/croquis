@@ -925,6 +925,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A7.8 7.8 0 0 1 9.5 4.5a7.8 7.8 0 1 0 10 10z"/></symbol>
     <symbol id="i-offset" viewBox="0 0 24 24"><path d="M4 19V10a5 5 0 0 1 5-5h11"/><path d="M8 19v-8a1.8 1.8 0 0 1 1.8-1.8H20" stroke-dasharray="2.4 1.8"/></symbol>
     <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="1"/><rect x="5" y="6.5" width="14" height="11" stroke-width="1"/><path d="M12 14.2h7M12 17.5v-3.3M15.5 14.2v3.3" stroke-width="1"/></symbol>
+    <symbol id="i-crop" viewBox="0 0 24 24"><path d="M7 2.5V17h14.5M2.5 7H17v14.5"/></symbol>
     <symbol id="i-picture" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.6"/><path d="M3.8 17l5-4.6 3.6 3.2 2.6-2.4 5.3 4.6"/></symbol>
     <symbol id="i-share" viewBox="0 0 24 24"><circle cx="17.5" cy="6" r="2.4"/><circle cx="6.5" cy="12" r="2.4"/><circle cx="17.5" cy="18" r="2.4"/><path d="M8.6 10.9l6.8-3.8M8.6 13.1l6.8 3.8"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.6"/><circle cx="12" cy="16.9" r=".9" fill="currentColor" stroke="none"/></symbol>
@@ -1831,7 +1832,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   function cleanPicture(o) {
     if (!o || typeof o !== 'object') return null;
     const id = o.id | 0;
-    const fin = (v) => Number.isFinite(+v);
+    const fin = (v) => Number.isFinite(+v), crop = cleanCrop(o.crop);
     if (!id || typeof o.asset !== 'string' || !/^[\w-]{1,64}$/.test(o.asset)) return null;
     if (![o.x, o.y, o.w, o.h].every(fin) || !(+o.w > 0) || !(+o.h > 0)) return null;
     return Object.assign({
@@ -1839,7 +1840,14 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       x: +o.x, y: +o.y, w: +o.w, h: +o.h, rot: fin(o.rot) ? +o.rot : 0,
       opacity: fin(o.opacity) ? clamp(+o.opacity, 0.05, 1) : 0.5,
       locked: !!o.locked, hidden: !!o.hidden, exp: !!o.exp,
-    }, cleanZ(o.z) ? { z: cleanZ(o.z) } : {});
+    }, cleanZ(o.z) ? { z: cleanZ(o.z) } : {}, crop ? { crop } : {});
+  }
+  /* crop, on a picture: the part of its image that shows, [left, top, right,
+     bottom] as fractions of the image from its top left corner; absent when it
+     shows whole. x, y, w and h are those of this part. */
+  function cleanCrop(v) {
+    if (!Array.isArray(v) || v.length !== 4 || !v.every((n) => typeof n === 'number' && n >= 0 && n <= 1)) return null;
+    return v[0] < v[2] && v[1] < v[3] && (v[2] - v[0] < 1 || v[3] - v[1] < 1) ? v.slice() : null;
   }
 
   /* ---- validation of loaded data ---- */
@@ -5292,6 +5300,7 @@ function keyAlive(k) {
 function pruneSel() {
   app.sel = app.sel.filter(keyAlive);
   app.selGroups = app.selGroups.filter((g) => app.sk.groups.has(g));
+  if (app.tool === 'crop' && !cropTarget()) setTool('select');
 }
 function selChanged() { hideCtx(); pruneSel(); renderPM(); renderSide(); updateStatus(); requestRender(); }
 /* keepGroups: the change came from the group list, which keeps its own selection. */
@@ -8068,7 +8077,7 @@ function setTool(name, lineOf = null) {
   app.tool = name; app.lineOf = lineOf;
   app.inf = null; app.hud = null; app.hover = null;
   app.ts = TOOLS[name].init ? TOOLS[name].init() : {};
-  if (name !== 'select') app.sel = [];
+  if (name !== 'select' && name !== 'crop') app.sel = []; // a picture stays selected while it is cropped
   updateToolbar();
   renderPM();
   updateStatus();
@@ -8103,7 +8112,7 @@ function openFly(b) {
 function cancelGesture() {
   const g = app.gesture;
   app.gesture = null;
-  if (g && (g.kind === 'drag' || g.kind === 'seldrag' || g.kind === 'instdrag' || g.kind === 'dimdrag' || g.kind === 'notedrag' || g.kind === 'picdrag' || g.kind === 'copydrag') && g.before) { app.hud = null; restoreSnap(g.before); refresh(); }
+  if (g && (g.kind === 'drag' || g.kind === 'seldrag' || g.kind === 'instdrag' || g.kind === 'dimdrag' || g.kind === 'notedrag' || g.kind === 'picdrag' || g.kind === 'cropdrag' || g.kind === 'copydrag') && g.before) { app.hud = null; restoreSnap(g.before); refresh(); }
   app.inf = null;
   requestRender();
 }
@@ -8683,7 +8692,7 @@ const TOOL_META = {
   rect: ['Rectangle', 'i-rect'], circle: ['Circle', 'i-circle'], arc: ['Arc', 'i-arc'], slot: ['Straight Slot', 'i-slot'],
   polygon: ['Polygon', 'i-polygon'], point: ['Point', 'i-point'], dim: ['Smart Dimension', 'i-dim'],
   fillet: ['Sketch Fillet', 'i-fillet'], trim: ['Trim', 'i-trim'], mirror: ['Mirror', 'i-mirror'],
-  offset: ['Offset Entities', 'i-offset'], sheet: ['Drawing Sheet', 'i-sheet'], calibrate: ['Calibrate Picture', 'i-picture'],
+  offset: ['Offset Entities', 'i-offset'], sheet: ['Drawing Sheet', 'i-sheet'], calibrate: ['Calibrate Picture', 'i-picture'], crop: ['Crop Picture', 'i-crop'],
   ntext: ['Text Note', 'i-text'], nforce: ['Force', 'i-force'], nmoment: ['Torque', 'i-torque'], nload: ['Distributed Load', 'i-load'],
   nsupport: ['Support', 'i-support'], nspring: ['Spring', 'i-spring'], ndamper: ['Damper', 'i-damper'],
   nframe: ['Coordinate Frame', 'i-frame'], nmass: ['Center of Mass', 'i-mass'],
@@ -8706,6 +8715,7 @@ function hintFor(name) {
     case 'offset': return 'Point at a line, arc or circle, then move to the side you want: the whole chain is previewed there. Click to create it. Esc picks another. Select entities first to offset exactly those. One Offset dimension controls the copy.';
     case 'sheet': return 'Drag on the sheet to move the paper over the drawing. Pick a format, a scale and fill in the title block; File › PDF prints it at that scale.';
     case 'calibrate': return 'Click two points on the picture whose real distance you know, for example the ends of a dimensioned edge. Then type that distance and the picture is scaled to match.';
+    case 'crop': return 'Drag an edge or a corner of the frame. Drag inside it to keep another part of the same size. Press Enter or click outside the picture when you are done. Nothing is lost: crop it again to get the rest back.';
     case 'ntext': return 'Click to place a note, or press on a point or line and drag to add a leader that stays attached to it. Type, then press Enter (Shift+Enter for a new line). Its size is set in the properties, in the units of the drawing.';
     case 'nforce': return 'Click the point the force acts on, then click to set its direction and length. Close to perpendicular or parallel to the line it sits on, it locks to that line and turns with it.';
     case 'nmoment': return 'Click the center, then click where the arrowhead goes. The distance sets the radius.';
@@ -8776,6 +8786,7 @@ function pmTool(out) {
   }
   if (name === 'offset') pmOffset(out);
   if (name === 'sheet') pmSheet(out);
+  if (name === 'crop') pmCrop(out);
   if (isNoteTool(name)) pmNoteTool(out, name);
   out.push(helpSec('How to', el('p', { class: 'hint', text: hintFor(name) })));
   if (DRAW_TOOLS.includes(name)) out.push(sec('Options', checkbox('pmConstr', 'For construction', app.opts.construction, (v) => { app.opts.construction = v; if (v) revealConstruction(); savePrefs(); requestRender(); }),
@@ -9697,7 +9708,7 @@ function showCtx(ev) {
     const dims = selCons().filter((id) => sk.cons.get(id).dim);
     const driving = dims.filter((id) => !sk.cons.get(id).driven), linked = dims.filter((id) => sk.cons.get(id).expr);
     const insts = [...new Set(app.sel.map(instOf).filter(Boolean))];
-    const items = ents.length || selNotes().length || selPictures().length;
+    const pics = selPictures(), items = ents.length || selNotes().length || pics.length;
     const tops = [...new Set(ents.map((id) => sk.topOf(id)))].map((id) => sk.get(id)).filter((e) => e && !e.origin);
     blocks.push([
       hit && hit.kind === 'c' && hit.dim && !sk.cons.get(hit.id).driven && ctxRow('i-edit', 'Edit value…', '', () => openModify(hit.id)),
@@ -9709,7 +9720,9 @@ function showCtx(ev) {
       relationGrid(ents, true),
     ], [
       ents.length && ctxRow('i-construct', 'Construction', 'X', toggleConstruction, { on: tops.length > 0 && tops.every((e) => e.construction) }),
+      cropTarget() && ctxRow('i-crop', 'Crop', '', () => setTool('crop')),
       items && ctxRow('i-turn', 'Turn 90°', 'R', turnSelection),
+      ...lockRows(pics, hit ? null : pickPicture(ev.x, ev.y, true)),
       app.sel.length && ctxRow('i-hide', 'Hide', 'H', hideToggle),
     ], [
       items && !app.mathView && stackGrid(),
@@ -9723,6 +9736,18 @@ function showCtx(ev) {
     ]);
   }
   openCtx(ev, [[quickTools()], ...blocks], { full: true });
+}
+/* Lock or Unlock, for the pictures selected. A locked one cannot be picked on
+   the drawing: a right click over it, where there is nothing else (under),
+   offers to unlock it. */
+function lockRows(pics, under) {
+  const sk = app.sk, all = pics.every((id) => sk.pictures.get(id).locked), rows = [];
+  const what = pics.length === app.sel.length ? '' : pics.length > 1 ? ' pictures' : ' picture';
+  if (pics.length) rows.push(ctxRow(all ? 'i-unlock' : 'i-lock', (all ? 'Unlock' : 'Lock') + what, '', () => patchPictures(pics, (p) => { p.locked = !all; })));
+  if (under && !pics.includes(under.id) && sk.pictures.get(under.id).locked) {
+    rows.push(ctxRow('i-unlock', 'Unlock picture', '', () => { patchPictures([under.id], (p) => { p.locked = false; }); setSel(['p' + under.id]); }));
+  }
+  return rows;
 }
 /* Whether Smart Dimension can start from the selection. */
 function canDimension() {
@@ -10690,6 +10715,7 @@ function onKeyDown(e) {
     return;
   }
   if (e.key === 'Escape') { e.preventDefault(); escapeKey(); return; }
+  if (e.key === 'Enter' && app.tool === 'crop' && tag !== 'BUTTON') { e.preventDefault(); setTool('select'); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelection(); return; }
   if (e.key === ' ') { if (!e.repeat) app.tap = app.gesture || app.pan ? 0 : performance.now(); app.space = true; e.preventDefault(); return; }
   if (e.altKey) return;
@@ -15417,7 +15443,7 @@ function wireSnapButton() {
 }
 function setShowGrid(v) { app.showGrid = !!v; $('btnGrid').setAttribute('aria-pressed', String(app.showGrid)); savePrefs(); renderPM(); requestRender(); }
 /* The tools whose work shows in the mathematical view. */
-const mathTool = (name) => name !== 'sheet' && name !== 'calibrate' && (!isNoteTool(name) || name === 'ntext');
+const mathTool = (name) => name !== 'sheet' && name !== 'calibrate' && name !== 'crop' && (!isNoteTool(name) || name === 'ntext');
 /* A way of looking, neither saved nor undone: a drawing always opens as it is. */
 function setMathView(v) {
   v = !!v && !app.readonly;
@@ -16305,7 +16331,7 @@ function chooseImageFor(p) {
     keepStorage();
     if (app.doc.file) markDirty(); // its file has no image yet
     picturesChanged();
-    if (Math.abs(a.w / a.h / (p.w / p.h) - 1) > 0.02) toast('This image does not have the proportions of “' + p.name + '”, so it is stretched. If it is the right one, use Original proportions.', 'err');
+    if (Math.abs(ratioOf(p, a) / (p.w / p.h) - 1) > 0.02) toast('This image does not have the proportions of “' + p.name + '”, so it is stretched. If it is the right one, use Original proportions.', 'err');
     else tellMissing('“' + p.name + '” is back in its place.');
   });
   inp.click();
@@ -16402,14 +16428,16 @@ function drawPictures(R, z) {
     if (zOf(p) !== z || p.hidden || (R.exp && !p.exp)) continue;
     const q = pictureCorners(p), S = (w) => { const [x, y] = R.toS(w.x, w.y); return { x, y }; };
     const TL = S(q.TL), TR = S(q.TR), BL = S(q.BL), BR = S(q.BR);
-    const a = assetCache.get(p.asset);
+    const a = assetCache.get(p.asset), cropping = !R.exp && app.tool === 'crop' && cropTarget() === p;
     if (a && a.img) {
-      if (ctx.picture) ctx.picture(a, { TL, TR, BL }, p.opacity);
+      if (ctx.picture) ctx.picture(imageOf(p), { TL, TR, BL }, p.opacity);
       else if (ctx.drawImage) {
+        if (cropping && p.crop) drawCutAway(R, p, a);
+        const k = keptPx(a, p.crop);
         ctx.save();
         ctx.globalAlpha = p.opacity;
-        ctx.transform((TR.x - TL.x) / a.w, (TR.y - TL.y) / a.w, (BL.x - TL.x) / a.h, (BL.y - TL.y) / a.h, TL.x, TL.y);
-        ctx.drawImage(a.img, 0, 0);
+        ctx.transform((TR.x - TL.x) / k.w, (TR.y - TL.y) / k.w, (BL.x - TL.x) / k.h, (BL.y - TL.y) / k.h, TL.x, TL.y);
+        if (p.crop) ctx.drawImage(a.img, k.x, k.y, k.w, k.h, 0, 0, k.w, k.h); else ctx.drawImage(a.img, 0, 0);
         ctx.restore();
       }
     } else if (!R.exp) {
@@ -16422,7 +16450,7 @@ function drawPictures(R, z) {
       }
       ctx.restore();
     }
-    if (R.exp) continue;
+    if (R.exp || cropping) continue;
     const sel = app.sel.includes('p' + p.id), hot = app.hover && app.hover.kind === 'p' && app.hover.id === p.id;
     if (sel || hot) {
       ctx.save(); ctx.setLineDash(p.locked ? [5, 4] : []); ctx.strokeStyle = sel ? R.pal.select : R.pal.hover; ctx.lineWidth = sel ? 2 : 1.5;
@@ -16445,12 +16473,12 @@ function turnHandle(TL, TR, BL) {
   const dx = TL.x - BL.x, dy = TL.y - BL.y, L = hyp(dx, dy) || 1;
   return { x: (TL.x + TR.x) / 2 + dx / L * 26, y: (TL.y + TR.y) / 2 + dy / L * 26 };
 }
-function pickPicture(wx, wy) {
+function pickPicture(wx, wy, locked = false) {
   if (app.mathView) return null;
   const list = [...app.sk.pictures.values()].sort((a, b) => zOf(a) - zOf(b));
   for (let i = list.length - 1; i >= 0; i--) {
     const p = list[i];
-    if (p.hidden || p.locked) continue;
+    if (p.hidden || (p.locked && !locked)) continue;
     const c = Math.cos(p.rot * DEG), s = Math.sin(p.rot * DEG), dx = wx - p.x, dy = wy - p.y;
     const u = dx * c + dy * s, v = -dx * s + dy * c;
     if (Math.abs(u) <= p.w / 2 && Math.abs(v) <= p.h / 2) return { kind: 'p', id: p.id };
@@ -16533,7 +16561,7 @@ function pmPictures(out, ids) {
     out.push(sec('Placement', el('div', { class: 'fields' }, ...rows),
       el('div', { class: 'btn-row', style: 'margin-top:8px' },
         el('button', { class: 'btn primary', type: 'button', disabled: p.locked, onclick: () => { app.calibrate = p.id; setTool('calibrate'); } }, 'Calibrate scale…'),
-        el('button', { class: 'btn', type: 'button', disabled: p.locked, onclick: () => { const a = assetCache.get(p.asset); if (a) set((q) => { q.h = q.w * a.h / a.w; }); } }, 'Original proportions')),
+        el('button', { class: 'btn', type: 'button', disabled: p.locked, onclick: () => { const a = assetCache.get(p.asset); if (a) set((q) => { q.h = q.w / ratioOf(q, a); }); } }, 'Original proportions')),
       el('p', { class: 'note-line', text: p.locked ? 'Unlock the picture to move, resize or turn it.' : 'Width and height keep the proportions. On the sheet, drag a corner square to resize, or the round handle to turn (Ctrl for any angle).' })));
   } else {
     out.push(sec('Pictures', el('ul', { class: 'rel-list' }, pics.map((p) => el('li', { class: 'rel-row' }, svgUse('i-picture'), el('span', { class: 'rn', text: p.name }))))));
@@ -16577,7 +16605,163 @@ const CalibrateTool = {
   cancel() { app.ts = CalibrateTool.init(); app.hud = null; requestRender(); },
   busy: () => !!(app.ts && app.ts.pts && app.ts.pts.length),
 };
-Object.assign(TOOLS, { offset: OffsetTool, sheet: SheetTool, calibrate: CalibrateTool });
+/* ---------- crop ----------
+   The image stays whole in the drawing: p.crop says which part of it shows, and
+   the placement (x, y, w, h) is that of this part, so that all the rest of the
+   app sees a smaller picture. A crop can therefore be changed at any time. */
+const WHOLE = [0, 0, 1, 1];
+/* The one picture selected, when it can be cropped: not locked nor missing. */
+function cropTarget() {
+  const ids = selPictures(), p = ids.length === 1 && app.sel.length === 1 ? app.sk.pictures.get(ids[0]) : null;
+  const a = p && !p.locked && !p.hidden && !app.mathView ? assetCache.get(p.asset) : null;
+  return a && a.img ? p : null;
+}
+/* The part of an image that shows, in its own pixels. */
+function keptPx(a, crop) {
+  if (!crop) return { x: 0, y: 0, w: a.w, h: a.h };
+  const x = Math.min(Math.round(crop[0] * a.w), a.w - 1), y = Math.min(Math.round(crop[1] * a.h), a.h - 1);
+  return { x, y, w: Math.max(1, Math.round(crop[2] * a.w) - x), h: Math.max(1, Math.round(crop[3] * a.h) - y) };
+}
+/* Width over height of what shows, when it is not stretched. */
+function ratioOf(p, a) { const k = keptPx(a, p.crop); return k.w / k.h; }
+/* The image that an export holds for a picture: once cropped, only the part
+   that shows, as what was cut off may not be for everyone. It goes with its
+   crop, an array that is always replaced and never changed. */
+const cutImages = new WeakMap();
+function imageOf(p) {
+  const a = assetCache.get(p.asset);
+  if (!p.crop || !a || !a.img) return a;
+  let c = cutImages.get(p.crop);
+  if (!c) {
+    const k = keptPx(a, p.crop), cv = document.createElement('canvas');
+    cv.width = k.w; cv.height = k.h;
+    cv.getContext('2d').drawImage(a.img, k.x, k.y, k.w, k.h, 0, 0, k.w, k.h);
+    let url = null;
+    c = { img: cv, w: k.w, h: k.h, jpeg: null, get url() { return (url = url || (/^data:image\/jpeg/.test(a.url) ? cv.toDataURL('image/jpeg', 0.92) : cv.toDataURL('image/png'))); } };
+    cutImages.set(p.crop, c);
+  }
+  return c;
+}
+/* Where the whole image would be, as a picture. */
+function wholePicture(p) {
+  const [x0, y0, x1, y1] = p.crop || WHOLE, w = p.w / (x1 - x0), h = p.h / (y1 - y0);
+  const u = ((x0 + x1) / 2 - 0.5) * w, v = (0.5 - (y0 + y1) / 2) * h, c = Math.cos(p.rot * DEG), s = Math.sin(p.rot * DEG);
+  return { x: p.x - u * c + v * s, y: p.y - u * s - v * c, w, h, rot: p.rot };
+}
+/* Shows that part of the image, which stays where it is (W, its wholePicture). */
+function setCrop(p, W, crop) {
+  const [x0, y0, x1, y1] = crop, u = ((x0 + x1) / 2 - 0.5) * W.w, v = (0.5 - (y0 + y1) / 2) * W.h, c = Math.cos(W.rot * DEG), s = Math.sin(W.rot * DEG);
+  p.x = W.x + u * c - v * s; p.y = W.y + u * s + v * c;
+  p.w = W.w * (x1 - x0); p.h = W.h * (y1 - y0);
+  if (crop.every((n, i) => n === WHOLE[i])) delete p.crop; else p.crop = crop;
+}
+/* A place of the drawing as fractions of the image, like those of a crop. */
+function spotIn(W, x, y) {
+  const c = Math.cos(W.rot * DEG), s = Math.sin(W.rot * DEG), dx = x - W.x, dy = y - W.y;
+  return { x: (dx * c + dy * s) / W.w + 0.5, y: 0.5 - (dy * c - dx * s) / W.h };
+}
+const quadPath = (ctx, q) => { ctx.moveTo(q[0][0], q[0][1]); for (const c of q.slice(1)) ctx.lineTo(c[0], c[1]); ctx.closePath(); };
+const quadOf = (R, p) => { const q = pictureCorners(p); return [q.TL, q.TR, q.BR, q.BL].map((c) => R.toS(c.x, c.y)); };
+/* What is cut off still shows, faint, while the picture is being cropped. */
+function drawCutAway(R, p, a) {
+  const ctx = R.ctx, q = quadOf(R, wholePicture(p)), [TL, TR, , BL] = q;
+  ctx.save();
+  ctx.beginPath(); quadPath(ctx, q); quadPath(ctx, quadOf(R, p)); ctx.clip('evenodd');
+  ctx.globalAlpha = p.opacity * 0.4;
+  ctx.transform((TR[0] - TL[0]) / a.w, (TR[1] - TL[1]) / a.w, (BL[0] - TL[0]) / a.h, (BL[1] - TL[1]) / a.h, TL[0], TL[1]);
+  ctx.drawImage(a.img, 0, 0);
+  ctx.restore();
+}
+const CROP_ARM = 16; // px, the marks of the corners
+/* What a press there takes of the frame: { hx, hy }, -1 for its left or top
+   edge, 1 for the right or the bottom one, 0 and 0 for the frame as a whole.
+   Null when there is nothing to take. */
+function cropPart(p, x, y) {
+  const W = wholePicture(p), c = p.crop || WHOLE, f = spotIn(W, x, y), kx = W.w * app.V.s, ky = W.h * app.V.s, tol = app.touch ? 16 : 8;
+  const l = (f.x - c[0]) * kx, r = (c[2] - f.x) * kx, t = (f.y - c[1]) * ky, b = (c[3] - f.y) * ky; // px to each edge, from inside
+  if (Math.min(l, r, t, b) < -tol) return null;
+  const near = (m, n, d) => (Math.min(Math.abs(m), Math.abs(n)) > d ? 0 : Math.abs(m) < Math.abs(n) ? -1 : 1);
+  let hx = near(l, r, tol), hy = near(t, b, tol);
+  if (hx && !hy) hy = near(t, b, Math.min(CROP_ARM, (t + b) / 3));
+  else if (hy && !hx) hx = near(l, r, Math.min(CROP_ARM, (l + r) / 3));
+  return hx || hy || p.crop ? { hx, hy } : null;
+}
+function cropCursor(p, part) {
+  if (!part) return 'default';
+  if (!part.hx && !part.hy) return 'move';
+  const a = Math.atan2(part.hy, part.hx) / DEG - p.rot; // on the screen, where y goes down
+  return ['ew', 'nwse', 'ns', 'nesw'][Math.round(norm360(a) / 45) % 4] + '-resize';
+}
+const CropTool = {
+  name: 'crop',
+  init: () => ({}),
+  down(ev) {
+    const p = cropTarget();
+    if (!p) return;
+    const W = wholePicture(p), f = spotIn(W, ev.x, ev.y);
+    app.gesture = { kind: 'cropdrag', part: cropPart(p, ev.x, ev.y), W, f, c0: p.crop || WHOLE, out: f.x < 0 || f.x > 1 || f.y < 0 || f.y > 1, sx: ev.sx, sy: ev.sy, moved: false };
+  },
+  move(ev) {
+    const g = app.gesture, p = cropTarget();
+    if (!p) return;
+    if (!g) { app.cv.style.cursor = cropCursor(p, cropPart(p, ev.x, ev.y)); return; }
+    if (!g.moved && hyp(ev.sx - g.sx, ev.sy - g.sy) > 3) { g.moved = true; g.before = snapshot(); }
+    if (!g.moved || !g.part) return;
+    const a = assetCache.get(p.asset), f = spotIn(g.W, ev.x, ev.y), c = g.c0.slice(), { hx, hy } = g.part;
+    // Along each axis, by whole pixels of the image, n of them: an export cuts it there.
+    const pull = (i, h, d, n) => {
+      const j = i + 2, least = Math.min(1, 8 / n), px = (v) => Math.round(v * n) / n;
+      if (!hx && !hy) { const m = clamp(px(d), -c[i], 1 - c[j]); c[i] += m; c[j] += m; }
+      else if (h < 0) c[i] = clamp(px(c[i] + d), 0, Math.max(0, c[j] - least));
+      else if (h > 0) c[j] = clamp(px(c[j] + d), Math.min(1, c[i] + least), 1);
+    };
+    pull(0, hx, f.x - g.f.x, a.w);
+    pull(1, hy, f.y - g.f.y, a.h);
+    setCrop(p, g.W, c);
+    app.hud = fmtL(p.w) + ' × ' + fmtL(p.h) + ' ' + unitName();
+    requestRender();
+  },
+  up() {
+    const g = app.gesture, p = cropTarget();
+    if (!g) return;
+    // A click outside the picture ends the crop, a drag that comes back changes nothing.
+    if (!g.moved) { app.gesture = null; if (g.out && !g.part) setTool('select'); return; }
+    if (!p || !g.part || (p.crop || WHOLE).every((n, i) => n === g.c0[i])) { cancelGesture(); return; }
+    app.gesture = null; app.hud = null;
+    commit(g.before);
+  },
+  dbl() { setTool('select'); },
+  preview(R) {
+    const p = cropTarget();
+    if (!p) return;
+    const ctx = R.ctx, q = quadOf(R, p), line = (w, color) => { ctx.lineWidth = w; ctx.strokeStyle = color; ctx.stroke(); };
+    ctx.save();
+    if (p.crop) { ctx.setLineDash([4, 4]); ctx.beginPath(); quadPath(ctx, quadOf(R, wholePicture(p))); line(1, R.pal['ink-soft']); ctx.setLineDash([]); }
+    ctx.beginPath(); quadPath(ctx, q); line(3, R.pal.sheet); line(1.5, R.pal.select);
+    // An angle at each corner and a bar on each edge, edged so that they show on any picture.
+    ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
+    ctx.beginPath();
+    const arm = (i, j) => { const dx = q[j][0] - q[i][0], dy = q[j][1] - q[i][1], L = hyp(dx, dy) || 1, n = Math.min(CROP_ARM, L / 3) / L; return [dx * n, dy * n]; };
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = q[i], j = (i + 1) % 4, a = arm(i, j), b = arm(i, (i + 3) % 4), mx = (x + q[j][0]) / 2, my = (y + q[j][1]) / 2;
+      ctx.moveTo(x + a[0], y + a[1]); ctx.lineTo(x, y); ctx.lineTo(x + b[0], y + b[1]);
+      if (hyp(q[j][0] - x, q[j][1] - y) > 4 * CROP_ARM) { ctx.moveTo(mx - a[0] / 2, my - a[1] / 2); ctx.lineTo(mx + a[0] / 2, my + a[1] / 2); }
+    }
+    line(7, R.pal.sheet); line(4, R.pal.select);
+    ctx.restore();
+  },
+  cancel() { if (app.gesture) cancelGesture(); app.hud = null; requestRender(); },
+  busy: () => !!app.gesture,
+};
+function pmCrop(out) {
+  const p = cropTarget();
+  if (!p) return;
+  out.push(sec(null, el('div', { class: 'btn-row' }, el('button', {
+    class: 'btn', type: 'button', disabled: !p.crop, text: 'Show the whole picture', title: 'Brings back all that was cut off',
+    onclick: () => patchPictures([p.id], (q) => setCrop(q, wholePicture(q), WHOLE)),
+  }))));
+}
+Object.assign(TOOLS, { offset: OffsetTool, sheet: SheetTool, calibrate: CalibrateTool, crop: CropTool });
 /* The opacity of a picture in its row: a click makes it a field. */
 function pictureOpacity(p) {
   const pc = Math.round(p.opacity * 100) + '%';
@@ -16605,7 +16789,7 @@ function picturesSection() {
     if (isLost(p)) { row.classList.add('lost'); row.title = p.name + ': missing. Click to put it back.'; row.addEventListener('click', () => showPicture(p)); }
     list.append(row);
   }
-  box.append(list, el('p', { class: 'sb-empty', style: 'margin-top:6px', text: 'Pictures sit under the sketch for tracing: right-click one to bring it forward. Locked pictures can still be selected here.' }));
+  box.append(list, el('p', { class: 'sb-empty', style: 'margin-top:6px', text: 'Pictures sit under the sketch for tracing: right-click one to crop it, lock it or bring it forward. Locked pictures can still be selected here.' }));
   return box;
 }
 
@@ -16905,7 +17089,7 @@ function pdfBack(ctx) {
    drawing at full size (1:1) on a page that fits it. */
 async function buildPDFBytes() {
   const sk = app.sk;
-  for (const p of sk.pictures.values()) { const a = assetCache.get(p.asset); if (p.exp && !p.hidden && a && a.img) await jpegFor(a); }
+  for (const p of sk.pictures.values()) { const a = p.exp && !p.hidden ? imageOf(p) : null; if (a && a.img) await jpegFor(a); }
   let ctx, Wpt, Hpt;
   if (sheetShown()) {
     const P = K.sheetPaper(sk.sheet);
