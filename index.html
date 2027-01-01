@@ -657,16 +657,15 @@ body.shape-edit .topbar .doc, body.shape-edit #btnSave, body.shape-edit #btnExpo
 .fmt-row .opt { height: 26px; padding: 0 3px; }
 .fmt-row > .opt { flex: none; width: 26px; }
 .fmt-row .lab { font-size: 13px; color: var(--ink-soft); }
-.fmt-row input[type="range"] { flex: 1; min-width: 0; }
-.fmt-row input[type="range"] + .unit { min-width: 40px; text-align: right; } /* the slider must not move with the digits */
 .fmt-row > .sw { flex: none; width: 20px; height: 20px; }
 .bare { flex: none; width: 82px; }
-.tb-fields .bare { width: 60px; } /* three digits at most: the room goes to the slider */
 .bare .num, .two .num { padding: 3px 5px; font-size: 12.5px; }
 .fields.two { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px 6px; }
 /* A field with its unit inside, where several share a line. */
 .bare.unit-in { width: 47px; height: 26px; padding: 0 5px 0 6px; border: 1px solid var(--rule); border-radius: 5px; background: var(--field); }
 .bare.unit-in.long { flex: 0 1 70px; min-width: 50px; }
+.bare.unit-in.grow { flex: 1 1 0; width: auto; min-width: 0; }
+.bare.unit-in .pre { font-size: 12px; color: var(--ink-soft); }
 .bare.unit-in.full { padding: 0 4px; }
 .bare.unit-in.full .num { font-size: 11px; }
 .bare.unit-in:focus-within { border-color: var(--select); }
@@ -675,6 +674,24 @@ body.shape-edit .topbar .doc, body.shape-edit #btnSave, body.shape-edit #btnExpo
 .bare.unit-in .num::placeholder { font: 12px var(--font-ui); }
 .bare.unit-in .num:placeholder-shown + .unit, .bare.unit-in.full .unit { display: none; }
 .fmt-row .vr { flex: none; width: 1px; height: 18px; margin-left: auto; background: var(--rule); }
+/* The picture selected, between its width and its height. */
+.pic-view { display: grid; grid-template-columns: auto 9px minmax(0, 1fr); gap: 5px 6px; align-items: center; }
+.pic-view .pic { position: relative; box-sizing: border-box; display: grid; place-items: center; overflow: hidden; outline: 1px solid var(--rule); color: var(--ink-soft); }
+.pic-view .pic canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pic-view .cote { display: block; fill: none; stroke: var(--ink-soft); }
+.pic-view .bare.unit-in { width: 92px; }
+.pic-view > .bare:nth-of-type(n + 3) { justify-self: center; }
+.pic-view.slim > .pic, .pic-view.slim > .cote { justify-self: end; }
+.pic-view .btn { justify-self: start; height: 26px; padding: 0 12px; font-size: 13px; }
+.pic-view .tall { display: grid; gap: 4px; justify-items: start; }
+.pic-view .tall .reset { margin: 0; padding: 0; }
+.pic-look { justify-content: space-between; margin-top: 8px; }
+.pic-look > span { display: flex; align-items: center; gap: 5px; }
+.pic-look .sw { flex: none; width: 20px; height: 20px; }
+.pm-tools .tog.on { background: var(--active-bg); color: var(--select-ink); }
+.pm-head h2 .field-text { width: 100%; padding: 2px 5px; margin-left: -6px; border: 1px solid transparent; border-radius: 5px; background: transparent; font: inherit; text-overflow: ellipsis; }
+.pm-head h2 .field-text:hover { border-color: var(--rule); }
+.pm-head h2 .field-text:focus { border-color: var(--select); background: var(--field); outline: none; }
 /* The sample line: its two ends and its middle are buttons, under the drawing
    of the line. It has the background and the colors of the drawing. */
 .sample { position: relative; display: flex; height: 34px; margin-top: 5px; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
@@ -1832,7 +1849,9 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   function cleanPicture(o) {
     if (!o || typeof o !== 'object') return null;
     const id = o.id | 0;
-    const fin = (v) => Number.isFinite(+v), crop = cleanCrop(o.crop);
+    const fin = (v) => Number.isFinite(+v), crop = cleanCrop(o.crop), look = {};
+    for (const key of ['border', 'back']) if (cleanColor(o[key])) look[key] = cleanColor(o[key]);
+    if (posMm(o.round)) look.round = posMm(o.round);
     if (!id || typeof o.asset !== 'string' || !/^[\w-]{1,64}$/.test(o.asset)) return null;
     if (![o.x, o.y, o.w, o.h].every(fin) || !(+o.w > 0) || !(+o.h > 0)) return null;
     return Object.assign({
@@ -1840,7 +1859,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       x: +o.x, y: +o.y, w: +o.w, h: +o.h, rot: fin(o.rot) ? +o.rot : 0,
       opacity: fin(o.opacity) ? clamp(+o.opacity, 0.05, 1) : 0.5,
       locked: !!o.locked, hidden: !!o.hidden, exp: !!o.exp,
-    }, cleanZ(o.z) ? { z: cleanZ(o.z) } : {}, crop ? { crop } : {});
+    }, cleanZ(o.z) ? { z: cleanZ(o.z) } : {}, crop ? { crop } : {}, look);
   }
   /* crop, on a picture: the part of its image that shows, [left, top, right,
      bottom] as fractions of the image from its top left corner; absent when it
@@ -5171,7 +5190,7 @@ function viewK(s) {
 function keepSizes(k) {
   const sk = app.sk, q = sk.real = Object.assign({}, sk.real, { on: true });
   if (q.own) return;
-  if (sk.ents.size <= 1 && !sk.notes.size) delete q.k;
+  if (sk.ents.size <= 1 && !sk.notes.size && ![...sk.pictures.values()].some((p) => p.border)) delete q.k;
   else if (!(q.k > 0)) q.k = k || kFor(app.V.s);
 }
 /* mm to symbol pixels; figures in pixels keep them within what can be read. */
@@ -5431,7 +5450,7 @@ const fitZoom = (b) => clamp(Math.min((app.W - 120) / Math.max(b.x1 - b.x0, 1), 
    passes settle it. */
 function zoomFit() {
   sizeCanvas();
-  const geo = unionBox(app.sk.bbox(), app.mathView ? null : extraWorldBox());
+  const geo = unionBox(app.sk.bbox(), app.mathView ? picturesBox((p) => p.border) : extraWorldBox());
   let box = geo, s = geo ? fitZoom(geo) : 6;
   for (let pass = 0; pass < 2; pass++) {
     const nb = notesWorldBox(s);
@@ -5511,6 +5530,7 @@ function drawStack(R, { pictures = true, dims = true, notes = true, back = null 
     if (pictures && !mathOn(R)) drawPictures(R, z);
     if (z < first) continue;
     if (z === first && back) back();
+    if (z === first && pictures && mathOn(R)) drawMathContours(R);
     atRealSize(R, (Q) => {
       plan = plan || planEntities(Q);
       drawEntities(Q, plan, z);
@@ -7992,11 +8012,19 @@ function segmented(id, items, value, onPick) {
   return el('div', { class: 'seg', role: 'group', id },
     items.map(([v, label]) => el('button', { type: 'button', 'aria-pressed': String(v === value), text: label, onclick: () => onPick(v) })));
 }
-function numField(id, label, value, unit, disabled, onSet) {
+/* room: a length as the drawing shows it, with fewer decimals if it takes more
+   characters than that. The exact value is for the title. */
+function lengthIn(mm, room) {
+  let t = fmtL(mm);
+  for (let dp = 1; t.length > room && dp >= 0; dp--) t = fmtL(mm, dp);
+  return t;
+}
+function numField(id, label, value, unit, disabled, onSet, room) {
   const len = unit === 'mm', k = len ? unitK() : 1;
   if (len) { unit = unitName(); value /= k; }
   const inp = el('input', { id, class: 'num', type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false', disabled: !!disabled });
-  inp.value = fmt(value, 4);
+  const shown = len && room ? lengthIn(value * k, room) : fmt(value, 4);
+  inp.value = shown;
   let last = inp.value;
   const apply = () => {
     if (inp.value === last) return;
@@ -8009,7 +8037,7 @@ function numField(id, label, value, unit, disabled, onSet) {
   inp.addEventListener('keydown', (e) => {
     e.stopPropagation();
     if (e.key === 'Enter') { e.preventDefault(); apply(); }
-    else if (e.key === 'Escape') { inp.value = fmt(value, 4); last = inp.value; inp.classList.remove('bad'); inp.blur(); }
+    else if (e.key === 'Escape') { inp.value = shown; last = inp.value; inp.classList.remove('bad'); inp.blur(); }
   });
   inp.addEventListener('change', apply);
   app.pmFields.push({ inp, get: null });
@@ -8739,12 +8767,13 @@ function renderPM() {
   app.pmEntity = null;
   lineMenu = null;
   const frag = [];
-  let title = TOOL_META[app.tool][0], icon = TOOL_META[app.tool][1], tail = ''; // tail: what a long title must not push out
+  let title = TOOL_META[app.tool][0], icon = TOOL_META[app.tool][1], tail = '', name = null; // tail: what a long title must not push out; name: a field in its place
   if (app.tool !== 'select') pmTool(frag);
   else if (!app.sel.length) pmSketch(frag);
-  else { const t = pmSelection(frag); title = t.title; icon = t.icon; tail = t.tail || ''; if (shapeTab()) pmCopyChoice(frag); }
+  else { const t = pmSelection(frag); title = t.title; icon = t.icon; tail = t.tail || ''; name = t.field || null; if (shapeTab()) pmCopyChoice(frag); }
   if (shapeTab() && app.tool === 'select' && !app.sel.length) { title = 'Shape'; icon = 'i-template'; }
-  if (tail) $('pmTitle').replaceChildren(el('span', { class: 'cut', text: title, title }), ' ', el('span', { text: tail })); else $('pmTitle').textContent = title;
+  if (name) $('pmTitle').replaceChildren(name);
+  else if (tail) $('pmTitle').replaceChildren(el('span', { class: 'cut', text: title, title }), ' ', el('span', { text: tail })); else $('pmTitle').textContent = title;
   $('pmIcon').firstElementChild.setAttribute('href', '#' + icon);
   $('pmTools').replaceChildren(...(app.tool === 'select' ? pmActions() : []));
   const key = app.tool + ' ' + app.sel.join(), top = pmAbout.doc === app.doc && pmAbout.key === key ? body.scrollTop : 0;
@@ -8944,6 +8973,14 @@ function pmActions() {
     if (on !== undefined) b.setAttribute('aria-pressed', String(on));
     return b;
   };
+  const pics = selPictures();
+  if (pics.length === app.sel.length) {
+    const all = (key) => pics.every((id) => app.sk.pictures.get(id)[key]), exp = all('exp'), locked = all('locked');
+    const flip = (key, icon, title) => { const b = btn(icon, title, () => { const v = !all(key); patchPictures(pics, (p) => { p[key] = v; }); }, all(key)); b.classList.add('tog'); return b; };
+    return [flip('exp', 'i-export', exp ? 'In the PDF, SVG and PNG exports: click to leave it out' : 'Left out of the exports: click to put it in the PDF, SVG and PNG'),
+      flip('locked', locked ? 'i-lock' : 'i-unlock', locked ? 'Locked, so it cannot be picked on the drawing: click to unlock it' : 'Lock it in place, so that it cannot be picked on the drawing'),
+      btn('i-hide', 'Hide (H)', hideToggle)];
+  }
   const curves = selEnts().map((id) => app.sk.get(id)).filter((e) => e && !e.origin && !e.owner), cons = selCons();
   const hides = app.sel.length > cons.length || cons.some((id) => app.sk.cons.get(id).dim);
   const all = curves.length > 0 && curves.every((e) => e.construction);
@@ -9298,28 +9335,6 @@ function typedOpacity(pc, least = 5) {
   const v = clamp(Math.round(pc), least, 100);
   if (v !== Math.round(pc)) toast('The opacity goes from ' + least + ' to 100 %.');
   return v / 100;
-}
-/* A slider from 5 to 100 % and a field for its value: set(v) changes the
-   drawing while it moves, in one step of undo. */
-function opacitySlider(id, title, value, set) {
-  const pc = Math.round(value * 100), range = el('input', { id, type: 'range', min: '5', max: '100', step: '1', title, 'aria-label': title });
-  range.value = String(pc);
-  const field = bare(numField(id + 'V', title, pc, '%', false, (v) => { const b = snapshot(); set(typedOpacity(v)); commit(b); }));
-  let before = null;
-  range.addEventListener('input', () => {
-    if (!before) before = snapshot();
-    set(+range.value / 100);
-    field.querySelector('input').value = range.value;
-    requestRender();
-  });
-  range.addEventListener('change', () => {
-    if (!before) return;
-    const held = document.activeElement === range;
-    commit(before); before = null;
-    // The panel is new: the arrow keys go on with the new slider.
-    if (held && $(id)) $(id).focus();
-  });
-  return [range, field];
 }
 /* A field without its label, with its unit inside: several fit on a line. A
    long value takes the place of the unit, which the title gives. */
@@ -12686,7 +12701,7 @@ function selectGroupRow(gid, add) {
 
 /* ---------- hide and show ---------- */
 function hideTargets() {
-  const sk = app.sk, t = { groups: new Set(app.selGroups.map((g) => sk.groupOver(g))), ents: new Set(), dims: new Set(), notes: new Set() };
+  const sk = app.sk, t = { groups: new Set(app.selGroups.map((g) => sk.groupOver(g))), ents: new Set(), dims: new Set(), notes: new Set(), pics: new Set(selPictures()) };
   for (const k of app.sel) {
     const id = +k.slice(1);
     if (k[0] === 'e') {
@@ -12701,11 +12716,11 @@ function hideTargets() {
   }
   return t;
 }
-const targetCount = (t) => t.groups.size + t.ents.size + t.dims.size + t.notes.size;
+const targetCount = (t) => t.groups.size + t.ents.size + t.dims.size + t.notes.size + (t.pics ? t.pics.size : 0);
 function targetsAlive(t) {
   const sk = app.sk;
   return [...t.groups].some((g) => sk.groups.has(g)) || [...t.ents].some((id) => sk.ents.has(id))
-    || [...t.dims].some((id) => sk.cons.has(id)) || [...t.notes].some((id) => sk.notes.has(id));
+    || [...t.dims].some((id) => sk.cons.has(id)) || [...t.notes].some((id) => sk.notes.has(id)) || [...t.pics || []].some((id) => sk.pictures.has(id));
 }
 const sameSet = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
 /* H: hides what is selected (whole groups for grouped items). The hidden
@@ -12720,23 +12735,21 @@ function hideToggle() {
     if (app.hideMemo && targetsAlive(app.hideMemo)) t = app.hideMemo;
     else { toast('Select geometry, dimensions, notes or a group in the Browser, then press H.'); return; }
   }
-  const isHidden = (kind, id) => {
-    const o = kind === 'g' ? sk.groups.get(id) : kind === 'e' ? sk.get(id) : kind === 'c' ? sk.cons.get(id) : sk.notes.get(id);
-    return !o || !!o.hidden;
-  };
-  const all = [...[...t.groups].map((id) => ['g', id]), ...[...t.ents].map((id) => ['e', id]), ...[...t.dims].map((id) => ['c', id]), ...[...t.notes].map((id) => ['n', id])];
+  const itemOf = (kind, id) => (kind === 'g' ? sk.groups.get(id) : kind === 'e' ? sk.get(id) : kind === 'c' ? sk.cons.get(id) : kind === 'p' ? sk.pictures.get(id) : sk.notes.get(id));
+  const isHidden = (kind, id) => { const o = itemOf(kind, id); return !o || !!o.hidden; };
+  const all = [...[...t.groups].map((id) => ['g', id]), ...[...t.ents].map((id) => ['e', id]), ...[...t.dims].map((id) => ['c', id]), ...[...t.notes].map((id) => ['n', id]), ...[...t.pics || []].map((id) => ['p', id])];
   const hide = !all.every(([k, id]) => isHidden(k, id));
   const before = snapshot();
   for (const [k, id] of all) {
-    const o = k === 'g' ? sk.groups.get(id) : k === 'e' ? sk.get(id) : k === 'c' ? sk.cons.get(id) : sk.notes.get(id);
+    const o = itemOf(k, id);
     if (!o) continue;
     if (hide) o.hidden = true; else delete o.hidden;
-    if (k === 'g') o.hidden = hide;
+    if (k === 'g' || k === 'p') o.hidden = hide;
   }
-  app.hideMemo = { groups: new Set(t.groups), ents: new Set(t.ents), dims: new Set(t.dims), notes: new Set(t.notes) };
+  app.hideMemo = { groups: new Set(t.groups), ents: new Set(t.ents), dims: new Set(t.dims), notes: new Set(t.notes), pics: new Set(t.pics) };
   app.selGroups = [...t.groups].filter((g) => sk.groups.has(g));
   if (hide) app.sel = [];
-  else app.sel = [...groupMembers(app.selGroups), ...[...t.ents].map(keyE), ...[...t.dims].map(keyC), ...[...t.notes].map(keyN)];
+  else app.sel = [...groupMembers(app.selGroups), ...[...t.ents].map(keyE), ...[...t.dims].map(keyC), ...[...t.notes].map(keyN), ...[...t.pics || []].map((id) => 'p' + id)];
   commit(before);
   const n = all.length;
   toast(hide ? 'Hidden. Press H to show ' + (n === 1 ? 'it' : 'them') + ' again, Shift+H to show everything.' : 'Shown again.');
@@ -12744,7 +12757,7 @@ function hideToggle() {
 function hiddenCount() {
   const sk = app.sk;
   let n = sk.hideConstruction ? 1 : 0;
-  for (const all of [sk.groups, sk.ents, sk.notes, sk.layers]) for (const x of all.values()) if (x.hidden) n++;
+  for (const all of [sk.groups, sk.ents, sk.notes, sk.layers, sk.pictures]) for (const x of all.values()) if (x.hidden) n++;
   for (const c of sk.cons.values()) if (c.dim && c.hidden) n++;
   return n;
 }
@@ -12758,6 +12771,7 @@ function showAllHidden() {
   for (const x of sk.cons.values()) delete x.hidden;
   for (const x of sk.notes.values()) delete x.hidden;
   for (const x of sk.layers.values()) x.hidden = false;
+  for (const x of sk.pictures.values()) x.hidden = false;
   app.hideMemo = null;
   commit(before);
   toast('Showing everything that was hidden.');
@@ -15202,7 +15216,7 @@ function scaleSketch(sk, k) {
   for (const c of sk.cons.values()) mul(c.fmt, K.MM_KEYS);
   mul(sk.real, ['k', ...K.REAL_KEYS]);
   if (app.doc && app.doc.textMM > 0) app.doc.textMM *= k;
-  for (const p of sk.pictures.values()) mul(p, ['x', 'y', 'w', 'h']);
+  for (const p of sk.pictures.values()) mul(p, ['x', 'y', 'w', 'h', 'round']);
   mul(sk.sheet, ['cx', 'cy']);
 }
 function firstDimToast(k) {
@@ -15655,10 +15669,13 @@ function pictureCorners(p) {
 }
 /* Extent of what is not sketch geometry: the sheet and the pictures. */
 function extraWorldBox() {
+  const b = picturesBox();
+  return sheetShown() ? unionBox(b, sheetWorldBox(app.sk.sheet)) : b;
+}
+function picturesBox(which = () => true) {
   let b = null;
-  if (sheetShown()) b = sheetWorldBox(app.sk.sheet);
   for (const p of app.sk.pictures.values()) {
-    if (p.hidden) continue;
+    if (p.hidden || !which(p)) continue;
     const q = pictureCorners(p);
     for (const c of [q.TL, q.TR, q.BR, q.BL]) b = unionBox(b, { x0: c.x, y0: c.y, x1: c.x, y1: c.y });
   }
@@ -16420,6 +16437,42 @@ async function insertPictureFile(file, at) {
   else toast('Picture added at half opacity. Calibrate it to its real size in the panel, lock it, then trace over it.');
 }
 function selPictures() { return app.sel.filter((k) => k[0] === 'p').map((k) => +k.slice(1)).filter((id) => app.sk.pictures.has(id)); }
+/* The outline of a picture, from its corners on the page (TL, TR, BR, BL),
+   with corners rounded by r, as a path. */
+function tracePicture(ctx, q, r) {
+  ctx.beginPath();
+  if (!(r > 0)) { q.forEach((c, i) => (i ? ctx.lineTo(c.x, c.y) : ctx.moveTo(c.x, c.y))); ctx.closePath(); return; }
+  for (const a of cornerArcs(q, r)) ctx.arc(a.x, a.y, r, a.a0, a.a1);
+  ctx.closePath();
+}
+function cornerArcs(q, r) {
+  const to = (a, b) => { const L = hyp(b.x - a.x, b.y - a.y) || 1; return { x: (b.x - a.x) / L, y: (b.y - a.y) / L }; };
+  return q.map((c, i) => {
+    const d = to(q[(i + 3) % 4], c), e = to(c, q[(i + 1) % 4]);
+    return { x: c.x + (e.x - d.x) * r, y: c.y + (e.y - d.y) * r, a0: Math.atan2(-e.y, -e.x), a1: Math.atan2(d.y, d.x) };
+  });
+}
+/* The radius of its corners in mm: half of its shorter side at most. */
+const roundOf = (p) => Math.min(p.round || 0, p.w / 2, p.h / 2);
+function drawContour(ctx, q, r, width, color) {
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.setLineDash([]);
+  tracePicture(ctx, q, r); ctx.stroke();
+  ctx.restore();
+}
+/* In the mathematical view, a picture with a contour shows as a rectangle of
+   the drawing does: thin lines and dots, blue when it can move, black when it
+   is locked. The picture itself is left out. */
+function drawMathContours(R) {
+  for (const p of app.sk.pictures.values()) {
+    if (!p.border || p.hidden) continue;
+    const c = pictureCorners(p), q = [c.TL, c.TR, c.BR, c.BL].map((w) => { const [x, y] = R.toS(w.x, w.y); return { x, y }; });
+    const r = roundOf(p) * R.s, color = p.locked ? R.pal.ink : R.pal.under;
+    drawContour(R.ctx, q, r, SYMBOL.line, color);
+    const ends = r > 0 ? cornerArcs(q, r).flatMap((a) => [a.a0, a.a1].map((t) => ({ x: a.x + r * Math.cos(t), y: a.y + r * Math.sin(t) }))) : q;
+    for (const e of ends) drawMarker(R.ctx, e.x, e.y, 2.4, 'dot', color);
+  }
+}
 function drawPictures(R, z) {
   const sk = app.sk;
   if (!sk.pictures.size) return;
@@ -16429,8 +16482,12 @@ function drawPictures(R, z) {
     const q = pictureCorners(p), S = (w) => { const [x, y] = R.toS(w.x, w.y); return { x, y }; };
     const TL = S(q.TL), TR = S(q.TR), BL = S(q.BL), BR = S(q.BR);
     const a = assetCache.get(p.asset), cropping = !R.exp && app.tool === 'crop' && cropTarget() === p;
+    // The background is solid: the opacity is that of the image, which lies on it.
+    const edge = [TL, TR, BR, BL], r = cropping ? 0 : roundOf(p) * R.s, back = colorOf(p.back, R.dark);
     if (a && a.img) {
-      if (ctx.picture) ctx.picture(imageOf(p), { TL, TR, BL }, p.opacity);
+      if (back) { ctx.save(); ctx.fillStyle = back; tracePicture(ctx, edge, r); ctx.fill(); ctx.restore(); }
+      if (r > 0) { ctx.save(); tracePicture(ctx, edge, r); ctx.clip(); }
+      if (ctx.picture) ctx.picture(imageOf(p), { TL, TR, BL }, p.opacity, back);
       else if (ctx.drawImage) {
         if (cropping && p.crop) drawCutAway(R, p, a);
         const k = keptPx(a, p.crop);
@@ -16440,6 +16497,8 @@ function drawPictures(R, z) {
         if (p.crop) ctx.drawImage(a.img, k.x, k.y, k.w, k.h, 0, 0, k.w, k.h); else ctx.drawImage(a.img, 0, 0);
         ctx.restore();
       }
+      if (r > 0) ctx.restore();
+      if (p.border && !cropping) { const w = lineDef(R) * realK() * R.s; drawContour(ctx, edge, r, R.exp ? w : Math.max(w, 0.6), colorOf(p.border, R.dark) || R.pal.ink); }
     } else if (!R.exp) {
       ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = R.pal['ink-soft']; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(TL.x, TL.y); ctx.lineTo(TR.x, TR.y); ctx.lineTo(BR.x, BR.y); ctx.lineTo(BL.x, BL.y); ctx.closePath(); ctx.stroke();
@@ -16532,43 +16591,75 @@ function patchPictures(ids, fn) {
   for (const id of ids) { const p = app.sk.pictures.get(id); if (p) fn(p); }
   commit(before);
 }
+/* A field of the panel of a picture: its unit inside, or a letter before it. */
+function picField(id, title, value, unit, disabled, set, letter) {
+  const f = bare(numField(id, title, value, unit, disabled, set, letter ? 7 : 9)), inp = f.querySelector('input');
+  f.classList.add('unit-in', 'grow');
+  if (unit === 'mm') inp.title += ': ' + fmt(value / unitK(), 4) + ' ' + unitName();
+  if (letter) { f.querySelector('.unit').remove(); f.prepend(el('span', { class: 'pre', text: letter })); }
+  if (inp.value.length > (letter ? 6 : 7)) f.classList.add('full');
+  return f;
+}
+/* The picture as it is in the drawing, with its contour, its corners and its
+   background, between the dimensions of its sides. */
+function pictureView(p, width, height) {
+  const k = Math.min(132 / p.w, 88 / p.h), w = Math.max(16, Math.round(p.w * k)), h = Math.max(16, Math.round(p.h * k));
+  const a = assetCache.get(p.asset), edge = colorOf(p.border, DARK);
+  const pic = el('div', { class: 'pic', style: 'width:' + w + 'px;height:' + h + 'px;border-radius:' + roundOf(p) * k + 'px;background:' + (colorOf(p.back, DARK) || PAL.sheet)
+    + (edge ? ';border:' + clamp(toMm(symPx('line')) * k, 2, 4) + 'px solid ' + edge : ''),
+    title: p.locked ? 'Unlock the picture to move, resize or turn it' : 'On the drawing, drag a corner to resize the picture, or the round handle to turn it (Ctrl for any angle)' });
+  if (a && a.img) {
+    const c = keptPx(a, p.crop), d = Math.min(window.devicePixelRatio || 1, 3), cv = el('canvas', { style: 'opacity:' + p.opacity, role: 'img', 'aria-label': 'Preview of ' + p.name });
+    cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+    const ctx = cv.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(a.img, c.x, c.y, c.w, c.h, 0, 0, cv.width, cv.height);
+    pic.append(cv);
+  } else pic.append(svgUse('i-picture'));
+  const side = (W, H, d) => { const s = svgEl('svg', { class: 'cote', width: W, height: H, 'aria-hidden': 'true' }); s.append(svgEl('path', { d })); return s; };
+  const across = side(w, 9, 'M.5 0v9M' + (w - 0.5) + ' 0v9M1 4.5H' + (w - 1) + 'M6.5 2L1 4.5 6.5 7M' + (w - 6.5) + ' 2L' + (w - 1) + ' 4.5 ' + (w - 6.5) + ' 7');
+  const up = side(9, h, 'M0 .5h9M0 ' + (h - 0.5) + 'h9M4.5 1V' + (h - 1) + 'M2 6.5L4.5 1 7 6.5M2 ' + (h - 6.5) + 'L4.5 ' + (h - 1) + ' 7 ' + (h - 6.5));
+  return el('div', { class: 'pic-view' + (w < 92 ? ' slim' : '') }, pic, up, height, across, el('i'), el('i'), width, el('i'));
+}
 function pmPictures(out, ids) {
   const sk = app.sk, pics = ids.map((id) => sk.pictures.get(id)).filter(Boolean);
-  if (pics.length === 1) {
-    const p = pics[0];
-    if (isLost(p)) out.push(missingPicture(p));
-    const set = (fn) => patchPictures([p.id], fn);
-    const name = inputField('pmPicName', p.name, { text: true, label: 'Picture name', onCommit: (v) => set((q) => { q.name = (v || 'Picture').slice(0, 80); }) });
-    const op = fmtRow(...opacitySlider('pmPicOp', 'Opacity', p.opacity, (v) => { p.opacity = v; }));
-    out.push(sec('Picture', el('div', { class: 'tb-fields' }, el('label', { for: 'pmPicName', text: 'Name' }), name, el('label', { for: 'pmPicOp', text: 'Opacity' }), op),
-      el('div', { style: 'height:6px' }),
-      checkbox('pmPicLock', 'Lock (cannot be picked on the sheet)', p.locked, (v) => set((q) => { q.locked = v; })),
-      checkbox('pmPicExp', 'Include in PDF, SVG and PNG exports', p.exp, (v) => set((q) => { q.exp = v; })),
-      checkbox('pmPicHide', 'Hidden', p.hidden, (v) => set((q) => { q.hidden = v; }))));
-    const asp = p.w / p.h, turn = (a) => set((q) => { q.rot = norm360(a); });
-    const [rotLab, rotBox] = numField('pmPicR', 'Rotation', p.rot, '°', p.locked, turn);
-    const quarter = miniBtn('i-turn', 'Turn 90°', () => turn(p.rot + 90));
-    quarter.disabled = p.locked;
-    rotBox.append(quarter);
-    const rows = [
-      ...numField('pmPicX', 'Center X', p.x, 'mm', p.locked, (v) => set((q) => { q.x = v; })),
-      ...numField('pmPicY', 'Center Y', p.y, 'mm', p.locked, (v) => set((q) => { q.y = v; })),
-      ...numField('pmPicW', 'Width', p.w, 'mm', p.locked, (v) => { if (v > 0) set((q) => { q.w = v; q.h = v / asp; }); else toast('The width must be above zero.', 'err'); }),
-      ...numField('pmPicH', 'Height', p.h, 'mm', p.locked, (v) => { if (v > 0) set((q) => { q.h = v; q.w = v * asp; }); else toast('The height must be above zero.', 'err'); }),
-      rotLab, rotBox,
-    ];
-    app.pmPicture = p.id;
-    out.push(sec('Placement', el('div', { class: 'fields' }, ...rows),
-      el('div', { class: 'btn-row', style: 'margin-top:8px' },
-        el('button', { class: 'btn primary', type: 'button', disabled: p.locked, onclick: () => { app.calibrate = p.id; setTool('calibrate'); } }, 'Calibrate scale…'),
-        el('button', { class: 'btn', type: 'button', disabled: p.locked, onclick: () => { const a = assetCache.get(p.asset); if (a) set((q) => { q.h = q.w / ratioOf(q, a); }); } }, 'Original proportions')),
-      el('p', { class: 'note-line', text: p.locked ? 'Unlock the picture to move, resize or turn it.' : 'Width and height keep the proportions. On the sheet, drag a corner square to resize, or the round handle to turn (Ctrl for any angle).' })));
-  } else {
+  if (pics.length > 1) {
     out.push(sec('Pictures', el('ul', { class: 'rel-list' }, pics.map((p) => el('li', { class: 'rel-row' }, svgUse('i-picture'), el('span', { class: 'rn', text: p.name }))))));
+    return { title: pics.length + ' pictures', icon: 'i-picture' };
   }
-  out.push(sec(null, el('div', { class: 'btn-row' },
-    el('button', { class: 'btn', type: 'button', onclick: () => patchPictures(ids, (q) => { q.locked = !pics.every((x) => x.locked); }) }, svgUse('i-lock'), pics.every((x) => x.locked) ? 'Unlock' : 'Lock'))));
-  return { title: pics.length === 1 ? pics[0].name : pics.length + ' pictures', icon: 'i-picture' };
+  const p = pics[0], a = assetCache.get(p.asset), asp = p.w / p.h, off = p.locked;
+  if (isLost(p)) out.push(missingPicture(p));
+  const set = (fn) => patchPictures([p.id], fn);
+  const side = (name, fn) => (v) => { if (v > 0) set((q) => fn(q, v)); else { toast('The ' + name + ' must be above zero.', 'err'); renderPM(); } };
+  const width = picField('pmPicW', 'Width', p.w, 'mm', off, side('width', (q, v) => { q.w = v; q.h = v / asp; }));
+  const height = picField('pmPicH', 'Height', p.h, 'mm', off, side('height', (q, v) => { q.h = v; q.w = v * asp; }));
+  const view = pictureView(p, width, height);
+  view.append(el('button', { class: 'btn', type: 'button', disabled: off, text: 'Calibrate…', title: 'Gives the picture its real size: click two points on it, then type the distance between them', onclick: () => { app.calibrate = p.id; setTool('calibrate'); } }));
+  // Only for a picture that is stretched.
+  const own = a && a.img ? ratioOf(p, a) : asp;
+  if (Math.abs(own / asp - 1) > 0.005) {
+    const box = el('div', { class: 'tall' });
+    height.replaceWith(box);
+    box.append(height, el('button', { class: 'reset', type: 'button', disabled: off, text: 'Original proportions', title: 'The picture is stretched: this changes its height', onclick: () => set((q) => { q.h = q.w / own; }) }));
+  }
+  const place = fmtRow(
+    picField('pmPicX', 'Center X', p.x, 'mm', off, (v) => set((q) => { q.x = v; }), 'X'),
+    picField('pmPicY', 'Center Y', p.y, 'mm', off, (v) => set((q) => { q.y = v; }), 'Y'),
+    unitIn(numField('pmPicR', 'Rotation', p.rot, '°', off, (v) => set((q) => { q.rot = norm360(v); }))),
+    opacityField('pmPicOp', 'Opacity of the image', [p.opacity], (v) => set((q) => { q.opacity = v; })));
+  const paint = (key, title) => colorBtn(p[key] || null, title + ': ' + (p[key] ? colorName(p[key]) : 'none'), 'none', (v) => set((q) => { if (v) q[key] = v; else delete q[key]; }));
+  const most = Math.min(p.w, p.h) / 2;
+  const round = unitIn(numField('pmPicRound', 'Radius of the corners', p.round || 0, 'mm', false, (v) => {
+    if (v > most) toast('The corners are fully round at ' + fmtL(most) + ' ' + unitName() + '.');
+    set((q) => { if (v > 0) q.round = Math.min(v, most); else delete q.round; });
+  }, 5));
+  const said = (text, id) => el('label', { class: 'said', for: id, text });
+  const look = el('div', { class: 'fmt-row pic-look' }, el('span', {}, said('Contour'), paint('border', 'Contour')), el('span', {}, said('Corners', 'pmPicRound'), round),
+    el('span', {}, said('Background'), paint('back', 'Background')));
+  out.push(sec(null, view), sec(null, place, look));
+  const name = inputField('pmPicName', p.name, { text: true, label: 'Picture name', onCommit: (v) => set((q) => { q.name = (v || 'Picture').slice(0, 80); }) });
+  name.title = p.name + ': click to rename it';
+  return { title: p.name, icon: 'i-picture', field: name };
 }
 const CalibrateTool = {
   name: 'calibrate',
@@ -16587,7 +16678,7 @@ const CalibrateTool = {
     const real = await promptBox('Real distance', 'These two points are ' + fmtL(meas) + ' ' + unitName() + ' apart on the picture. What is the real distance between them?', fmtL(meas, 4), 'mm');
     if (!real) { requestRender(); return; }
     const f = real / meas;
-    patchPictures([p.id], (q) => { q.w *= f; q.h *= f; q.x = a.x + (q.x - a.x) * f; q.y = a.y + (q.y - a.y) * f; });
+    patchPictures([p.id], (q) => { q.w *= f; q.h *= f; if (q.round) q.round *= f; q.x = a.x + (q.x - a.x) * f; q.y = a.y + (q.y - a.y) * f; });
     setTool('select');
     setSel(['p' + p.id]);
     zoomFit();
@@ -17056,7 +17147,8 @@ class PdfCtx {
     if (marks.length) out.push(pn(fs * 0.075 * 0.75) + ' w 0 J [] 0 d ' + pdfColor(s.fillStyle) + ' RG ' + marks.join(' ') + ' S');
     this.ops.push(out.join('\n'));
   }
-  picture(a, c, alpha) {
+  picture(a, c, alpha, back) {
+    a = (back && a.on && a.on[back]) || a;
     if (!a.jpeg) return;
     let idx = this.images.indexOf(a);
     if (idx < 0) { this.images.push(a); idx = this.images.length - 1; }
@@ -17066,12 +17158,13 @@ class PdfCtx {
     this.ops.push('q /' + gs + ' gs ' + m.map(pn).join(' ') + ' cm /Im' + (idx + 1) + ' Do Q');
   }
 }
-async function jpegFor(a) {
+/* A JPEG has no transparency: under is the color that shows through. */
+async function jpegFor(a, under = '#ffffff') {
   if (a.jpeg) return;
   const cv = document.createElement('canvas');
   cv.width = a.w; cv.height = a.h;
   const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, a.w, a.h);
+  ctx.fillStyle = under; ctx.fillRect(0, 0, a.w, a.h);
   ctx.drawImage(a.img, 0, 0, a.w, a.h);
   const blob = await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.9));
   a.jpeg = new Uint8Array(await blob.arrayBuffer());
@@ -17089,7 +17182,14 @@ function pdfBack(ctx) {
    drawing at full size (1:1) on a page that fits it. */
 async function buildPDFBytes() {
   const sk = app.sk;
-  for (const p of sk.pictures.values()) { const a = p.exp && !p.hidden ? imageOf(p) : null; if (a && a.img) await jpegFor(a); }
+  const dark = isDark(printPalette().sheet);
+  for (const p of sk.pictures.values()) {
+    const a = p.exp && !p.hidden ? imageOf(p) : null, back = colorOf(p.back, dark);
+    if (!a || !a.img) continue;
+    if (!back || /^data:image\/jpeg/.test(assetCache.get(p.asset).url)) { await jpegFor(a); continue; }
+    a.on = a.on || {};
+    await jpegFor(a.on[back] = a.on[back] || { img: a.img, w: a.w, h: a.h, jpeg: null }, back);
+  }
   let ctx, Wpt, Hpt;
   if (sheetShown()) {
     const P = K.sheetPaper(sk.sheet);
