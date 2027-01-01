@@ -142,7 +142,6 @@ svg.i.sm { width: 18px; height: 18px; }
 .lcol .menu { left: 0; right: auto; }
 .drawings { display: flex; flex-direction: column; flex: none; max-height: 30vh; min-height: 0; padding: 4px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; }
 .dr-head { padding: 2px 6px 4px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); }
-.lcol > .credit { flex: none; align-self: center; font: 11.5px var(--font-ui); padding: 0 4px 2px; }
 .fview { flex: none; flex-wrap: wrap; justify-content: center; padding: 4px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; }
 .fview .zoom { flex-basis: 100%; min-width: 0; padding: 2px 0 0; text-align: center; font: 10px var(--font-num); letter-spacing: -0.02em; white-space: nowrap; color: var(--ink-soft); }
 .fview .funits { flex-basis: 100%; margin-bottom: 2px; }
@@ -228,8 +227,6 @@ body.embed .stage { border: 0; border-radius: 0; }
 }
 .embed-open:hover { border-color: var(--select); }
 .embed-open svg { width: 20px; height: 20px; }
-.credit { border: 0; background: transparent; padding: 0 2px; font: inherit; color: var(--ink-soft); text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
-.credit:hover { color: var(--ink); text-decoration-color: currentColor; }
 
 /* ---------- share, about and export dialogs ---------- */
 .share-out { display: grid; gap: 6px; margin-top: 12px; }
@@ -663,7 +660,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   .main { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "top top" "tools tools" "stage stage" "tabs view"; gap: 6px; }
   .lcol, .rcol { display: contents; }
   .topbar { grid-area: top; flex-direction: row; align-items: center; }
-  .topbar .doc, .lcol > .credit, .dr-head { display: none; }
+  .topbar .doc, .dr-head { display: none; }
   .tb-row .grow, #btnInstall { display: none; }
   .actions { flex: 1; justify-content: flex-end; }
   .drawings { grid-area: tabs; max-height: none; padding: 2px; }
@@ -691,7 +688,6 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   .pm-close { display: inline-flex; }
   .only-narrow { display: contents; }
   .brand .word { display: none; }
-  .credit { display: none; }
   .dtab { max-width: 160px; }
 
   .ab .lbl { display: none; }
@@ -906,7 +902,6 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         <div class="dr-head">Drawings</div>
         <div class="doctabs" id="docTabs" role="tablist" aria-label="Open drawings" aria-orientation="vertical"></div>
       </section>
-      <button class="credit" type="button" id="btnCredit" title="About Croquis, credits and license">Croquis · Stépane Binon</button>
     </div>
     <section class="stage" id="stage">
       <canvas id="cv" tabindex="0" aria-label="Sketch canvas"></canvas>
@@ -13661,7 +13656,6 @@ function wireExtras() {
 
   $('btnUnits').addEventListener('click', () => setUnits(unitK() === 1 ? 'in' : 'mm'));
   $('btnBrand').addEventListener('click', openAbout);
-  $('btnCredit').addEventListener('click', openAbout);
   $('btnHelp').addEventListener('click', (e) => {
     e.stopPropagation();
     const m = $('helpMenu'), open = m.hidden;
