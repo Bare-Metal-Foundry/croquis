@@ -543,7 +543,8 @@ body.shape-edit .topbar .doc, body.shape-edit #btnSave, body.shape-edit #btnExpo
 .mini svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .mini.on { color: var(--ink); }
 .mini:disabled { opacity: 0.4; cursor: default; background: transparent; }
-.sb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+/* minmax(0, …): a long name is cut, it must not widen the list and make the panel scroll sideways. */
+.sb-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
 .bi-row { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0 2px 6px; }
 .bi { display: flex; align-items: center; justify-content: center; height: 28px; padding: 0; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); color: var(--ink-soft); cursor: pointer; }
 .bi:hover { border-color: var(--select); }
@@ -562,6 +563,8 @@ body.shape-edit .topbar .doc, body.shape-edit #btnSave, body.shape-edit #btnExpo
 .sb-row.lost .sb-name { color: var(--over); }
 .sb-row.lost .sb-name::after { content: ' (missing)'; }
 .sb-name { flex: 1; min-width: 0; padding-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+/* The whole of a name cut by the panel, under the pointer. */
+.name-tip { position: fixed; z-index: 60; width: max-content; padding: 6px 9px; border: 1px solid var(--rule); border-radius: 6px; background: var(--field); color: var(--ink); box-shadow: 0 6px 18px var(--shadow); font-size: 13.5px; line-height: 1.4; overflow-wrap: anywhere; pointer-events: none; }
 .sb-name input { width: 100%; font: inherit; padding: 2px 5px; border: 1px solid var(--select); border-radius: 4px; background: var(--field); outline: none; }
 .sb-count { font: 11.5px var(--font-num); color: var(--ink-soft); min-width: 16px; text-align: right; padding-right: 2px; }
 .sb-pc { flex: none; padding: 3px 4px; border: 1px solid transparent; border-radius: 4px; background: transparent; cursor: text; }
@@ -12477,11 +12480,39 @@ function renderSide() {
   const f = document.activeElement;
   if (f && body.contains(f) && (f.tagName === 'INPUT' || f.tagName === 'TEXTAREA')) { sideDirty = true; return; }
   sideDirty = false;
+  hideNameTip();
   const top = body.scrollTop;
   body.replaceChildren(groupsSection(), layersSection(), varsSection(), ...(app.sk.pictures.size ? [picturesSection()] : []));
   body.scrollTop = top;
 }
+/* A name too long for the panel is shown whole when the pointer rests on it. */
+let nameTip = null, nameTipTimer = 0;
+function hideNameTip() {
+  clearTimeout(nameTipTimer);
+  if (nameTip) { nameTip.remove(); nameTip = null; }
+}
+function wireNameTip(body) {
+  body.addEventListener('mouseover', (e) => {
+    hideNameTip();
+    const name = e.target.closest('.sb-name, .vn');
+    if (!name || name.querySelector('input') || name.scrollWidth <= name.clientWidth) return;
+    const text = name.textContent, row = name.closest('li'), said = row ? row.title : '';
+    name.title = ''; // the browser's own tooltip would come over this one
+    nameTipTimer = setTimeout(() => {
+      if (!name.isConnected || name.querySelector('input')) return;
+      const at = name.getBoundingClientRect(), side = body.getBoundingClientRect();
+      nameTip = el('div', { class: 'name-tip', 'aria-hidden': 'true', text: said.includes(text) ? said : text });
+      nameTip.style.maxWidth = side.width - 16 + 'px';
+      document.body.append(nameTip);
+      const w = nameTip.offsetWidth, h = nameTip.offsetHeight;
+      nameTip.style.left = Math.max(side.left + 8, Math.min(at.left, side.right - 8 - w)) + 'px';
+      nameTip.style.top = (at.bottom + 6 + h > window.innerHeight ? at.top - 6 - h : at.bottom + 6) + 'px';
+    }, 500);
+  });
+  for (const t of ['mouseleave', 'pointerdown', 'scroll', 'keydown', 'dblclick']) body.addEventListener(t, hideNameTip);
+}
 function wireSide() {
+  wireNameTip($('sideBody'));
   document.addEventListener('pointerdown', (e) => {
     if (app.selLayer && !(e.target.closest && e.target.closest('[data-lid]'))) { app.selLayer = 0; renderSide(); }
   }, true);
