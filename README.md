@@ -40,7 +40,7 @@ Croquis can have its own window and icon, and open without a connection. It upda
 - **Format**: colors, thicknesses, opacity, fills, line ends (arrow, point or cross), point markers, and labels inside shapes. Sizes are real, so the drawing looks the same at any zoom and in every export.
 - **Organize**: groups, note layers, one-click hiding of relations, dimensions and construction geometry, and several drawings open in tabs. Right-click a shape, a text or a picture to bring it to the front or send it to the back.
 - **Trace**: paste a photo of a hand sketch, turn it straight, calibrate it with two points, and draw over it.
-- **Drawing sheets**: A4 to A0, Letter and Tabloid, with a frame, a title block and a standard scale.
+- **Drawing sheets**: a free whiteboard, or A4 to A0, Letter and Tabloid paper with a frame, a title block and a standard scale. For a figure in a report or a slide, a plain page of any size or in 16:9. The background color is yours to choose, and the exports keep it.
 
 ![The motor plate exported as a PDF on an A3 sheet, with its frame and title block](docs/drawing-sheet.png)
 

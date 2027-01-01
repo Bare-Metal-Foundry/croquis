@@ -46,7 +46,7 @@
 <style>
 /* Layout: CAD workspace. A CommandManager ribbon of sketch tools sits over a
    PropertyManager rail and a drafting sheet; status bar reports definition. */
-:root {
+:root, .pal-light {
   --chrome: #e7eaed;
   --panel: #f4f6f8;
   --sheet: #fbfcfd;
@@ -95,7 +95,7 @@
     color-scheme: dark;
   }
 }
-:root[data-theme="dark"] {
+:root[data-theme="dark"], .pal-dark {
   --chrome: #111519; --panel: #171c21; --sheet: #0d1114; --field: #0f1317;
   --ink: #e4e9ee; --ink-soft: #95a0ab; --rule: #29313a;
   --hover-bg: rgba(228, 233, 238, 0.07); --active-bg: #0e3940;
@@ -330,13 +330,13 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .hint kbd, .tips kbd { font: 11.5px var(--font-num); padding: 0 4px; border: 1px solid var(--rule); border-radius: 3px; background: var(--field); color: var(--ink); }
 .tips { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; font-size: 13.5px; color: var(--ink-soft); }
 .tips b { color: var(--ink); font-weight: 600; }
-.status-block { display: grid; gap: 3px; }
-.status-big { font-size: 20px; font-weight: 600; line-height: 1.1; }
-.status-big.under { color: var(--under); } .status-big.full { color: var(--ink); } .status-big.over { color: var(--over); }
-.status-sub { font: 12.5px var(--font-num); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-.legend { display: grid; gap: 4px; margin-top: 10px; font-size: 13px; }
-.legend span { display: flex; align-items: center; gap: 8px; }
-.legend i { width: 18px; height: 0; border-top: 2px solid; }
+.status-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; }
+.status-line b { font-size: 16px; font-weight: 600; }
+.status-line .under { color: var(--under); } .status-line .full { color: var(--ink); } .status-line .over { color: var(--over); }
+.status-line span, .status-line button { font: 12.5px var(--font-num); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.status-line button { padding: 2px 0; border: 0; background: transparent; color: var(--select-ink); }
+.status-line button:hover { text-decoration: underline; }
+.status-line .lab { font: 13px var(--font-ui); }
 
 .seg { display: flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; background: var(--field); }
 .seg button { flex: 1; padding: 6px 4px; border: 0; background: transparent; font-weight: 500; font-size: 13px; }
@@ -550,6 +550,7 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--select); }
 .sw.auto { background: linear-gradient(135deg, var(--under) 0 50%, var(--ink) 50% 100%); }
 .sw.none { background: linear-gradient(135deg, var(--field) 44%, var(--ink-soft) 45% 55%, var(--field) 56%); }
+.sw.paper { background: linear-gradient(135deg, #fbfcfd 0 50%, #0d1114 50% 100%); }
 .sw.layer { background: repeating-linear-gradient(45deg, var(--ink-soft) 0 2px, var(--field) 2px 5px); }
 .pop-menu { display: grid; gap: 1px; }
 .pop-menu button { display: flex; width: 100%; align-items: center; gap: 8px; padding: 6px 9px; border: 0; border-radius: 5px; background: transparent; text-align: left; font-size: 13.5px; }
@@ -577,6 +578,8 @@ body.no-help .help, body.no-help .sb-empty, body.no-help .note-line { display: n
 .pm-tools:empty { display: none; }
 .fmt-row { display: flex; align-items: center; gap: 5px; min-height: 26px; margin-top: 5px; }
 .tb-fields .fmt-row { margin-top: 0; }
+.tb-fields .page-size .bare { width: auto; flex: 1; }
+.fmt-row .said { font-size: 13px; color: var(--ink-soft); }
 .fmt-row .optgrid { flex: 1; min-width: 0; gap: 3px; }
 .fmt-row .opt { height: 26px; padding: 0 3px; }
 .fmt-row > .opt { flex: none; width: 26px; }
@@ -1127,6 +1130,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       this.templates = new Map();
       this.units = 'mm';
       this.hideConstruction = false;
+      this.background = null; // '#rrggbb', or null for the one of the theme
       this.nextId = 1;
       this.counters = defaultCounters();
       this.originId = 0;
@@ -1484,6 +1488,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         entities, constraints, groups, layers, notes, vars, activeLayer: this.activeLayer,
       };
       if (this.hideConstruction) out.hideConstruction = true;
+      if (this.background) out.background = this.background;
       if (typeof this.showRel === 'boolean') out.showRel = this.showRel;
       if (this.sheet) out.sheet = JSON.parse(JSON.stringify(this.sheet));
       if (cleanReal(this.real)) out.real = cleanReal(this.real);
@@ -1602,6 +1607,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       sk.real = cleanReal(j.real);
       sk.units = j.units === 'in' ? 'in' : 'mm';
       sk.hideConstruction = !!j.hideConstruction;
+      if (/^#[0-9a-f]{6}$/i.test(j.background)) sk.background = j.background.toLowerCase();
       if (typeof j.showRel === 'boolean') sk.showRel = j.showRel;
       for (const o of arr(j.pictures)) {
         const p = cleanPicture(o);
@@ -1618,7 +1624,11 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     A4: { w: 297, h: 210, name: 'A4' }, A3: { w: 420, h: 297, name: 'A3' }, A2: { w: 594, h: 420, name: 'A2' },
     A1: { w: 841, h: 594, name: 'A1' }, A0: { w: 1189, h: 841, name: 'A0' },
     Letter: { w: 279.4, h: 215.9, name: 'US Letter' }, Tabloid: { w: 431.8, h: 279.4, name: 'US Tabloid (ANSI B)' },
+    Wide: { w: 338.7, h: 190.5, name: '16:9 slide' },
   };
+  /* A slide or a page of any size (size 'Custom', with its own w and h) is for
+     a figure: it has no frame and no title block. */
+  const plainSheet = (sh) => sh.size === 'Wide' || sh.size === 'Custom';
   const SHEET_FIELDS = ['company', 'title', 'subtitle', 'number', 'rev', 'date', 'drawn', 'checked', 'approved', 'material', 'finish', 'tolerance', 'sheetNo'];
   function defaultSheet() {
     return {
@@ -1628,7 +1638,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   }
   /* Paper size in mm with the orientation applied. */
   function sheetPaper(sh) {
-    const z = SHEET_SIZES[sh.size] || SHEET_SIZES.A3;
+    const z = sh.size === 'Custom' ? sh : SHEET_SIZES[sh.size] || SHEET_SIZES.A3;
     const land = sh.orient !== 'portrait';
     return { w: land ? Math.max(z.w, z.h) : Math.min(z.w, z.h), h: land ? Math.min(z.w, z.h) : Math.max(z.w, z.h) };
   }
@@ -1647,6 +1657,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       projection: ['first', 'third', 'none'].includes(s.projection) ? s.projection : 'first',
       zones: s.zones !== false, show: s.show !== false, fields: {},
     };
+    // The size of a custom page is kept while another format is in use.
+    if (+s.w > 0 && +s.h > 0) { out.w = clamp(+s.w, 10, 5000); out.h = clamp(+s.h, 10, 5000); if (s.size === 'Custom') out.size = 'Custom'; }
     const f = s.fields && typeof s.fields === 'object' ? s.fields : {};
     for (const k of SHEET_FIELDS) out.fields[k] = typeof f[k] === 'string' ? f[k].slice(0, 200) : '';
     return out;
@@ -4535,7 +4547,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     curveOf, onArc, closestOnCurve, intersectCurves, curveParam, circumcenter,
     trimPlan, trimEntity, cornerAt, filletPreview, filletCorner, mirrorEntities,
     offsetChains, closedRegions, endNodes, loopThrough, chainPts, cleanLabel, cleanLook, cleanRuns, TEXT_FONTS, VALIGN_KEYS, ARROW_KEYS, planOffset, applyOffset, offRaw,
-    SHEET_SIZES, SHEET_FIELDS, defaultSheet, sheetPaper, sheetK, cleanSheet, cleanPicture, cleanTemplate,
+    SHEET_SIZES, SHEET_FIELDS, defaultSheet, sheetPaper, plainSheet, sheetK, cleanSheet, cleanPicture, cleanTemplate,
     buildExample,
 
     // equations, linked values and variables
@@ -4682,7 +4694,7 @@ const app = {
 let PAL = {};
 const PAL_KEYS = ['sheet', 'ink', 'ink-soft', 'under', 'over', 'driven', 'hover', 'select', 'rel-bg', 'rel-ink', 'rel-line',
   'infer-bg', 'infer-ink', 'grid-minor', 'grid-major', 'axis', 'guide', 'trim', 'box-win', 'box-cross', 'panel', 'rule', 'over-tint'];
-let DARK = false;
+let DARK = false, UI_DARK = false; // the background of the drawing, and the theme of the app
 function luminance(css) {
   let r = 1, g = 1, b = 1;
   const h = /^#([0-9a-f]{6})$/i.exec(css || '');
@@ -4691,17 +4703,40 @@ function luminance(css) {
   else if (m) { r = +m[1] / 255; g = +m[2] / 255; b = +m[3] / 255; }
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
-function readPalette() {
-  const cs = getComputedStyle(document.documentElement);
-  PAL = {};
-  for (const k of PAL_KEYS) PAL[k] = cs.getPropertyValue('--' + k).trim() || '#888888';
-  PAL.construct = PAL['ink-soft'];
-  DARK = luminance(PAL.sheet) < 0.4;
+const isDark = (css) => luminance(css) < 0.4;
+/* The colors to draw with on a background: those of the theme, or with one
+   chosen for the drawing, those of the theme that shows on it. */
+function paletteOn(bg) {
+  const probe = bg ? el('i', { class: isDark(bg) ? 'pal-dark' : 'pal-light', hidden: true }) : null;
+  if (probe) document.body.append(probe);
+  const cs = getComputedStyle(probe || document.documentElement), pal = {};
+  for (const k of PAL_KEYS) pal[k] = cs.getPropertyValue('--' + k).trim() || '#888888';
+  if (probe) { probe.remove(); pal.sheet = bg; pal.rule = isDark(bg) ? 'rgba(255, 255, 255, 0.35)' : 'rgba(0, 0, 0, 0.3)'; }
+  pal.construct = pal['ink-soft'];
+  return pal;
 }
+const backOf = (sk) => (sk && sk.background) || null;
+let palBack = null; // the background PAL was made for
+function readPalette() {
+  palBack = backOf(app.sk);
+  PAL = paletteOn(palBack);
+  DARK = isDark(PAL.sheet);
+  UI_DARK = isDark(getComputedStyle(document.documentElement).getPropertyValue('--sheet').trim());
+}
+/* After anything that can bring another background: a tab, an undo, a choice. */
+function syncPalette() { if (palBack !== backOf(app.sk)) readPalette(); }
+/* Exports are in black on white, or on the background of the drawing. Those
+   made for a page that has its own (plain: TikZ) leave it out. */
+function printPalette(plain) {
+  const bg = plain ? null : backOf(app.sk);
+  return bg ? Object.assign({}, PRINT, isDark(bg) ? PRINT_DARK : null, { sheet: bg }) : PRINT;
+}
+const PRINT_DARK = { ink: '#f4f6f8', 'ink-soft': '#a7b0ba', under: '#f4f6f8', over: '#f4f6f8', driven: '#a7b0ba', construct: '#98a2ad', select: '#f4f6f8', hover: '#f4f6f8' };
 const PRINT = { sheet: '#ffffff', ink: '#111418', 'ink-soft': '#6b7280', under: '#111418', over: '#111418', driven: '#6b7280', construct: '#8a9099', select: '#111418', hover: '#111418' };
 
 /* ---------- line formats ---------- */
-/* Named colors adapt to light and dark sheets; exports use the light one. */
+/* Named colors adapt to light and dark sheets; exports are on a light one
+   unless the drawing has a dark background. */
 const PALETTE = [
   { key: 'ink', name: 'Black', light: '#161a1f', dark: '#e4e9ee' },
   { key: 'grey', name: 'Grey', light: '#7a8591', dark: '#9aa5b1' },
@@ -4752,7 +4787,7 @@ function lookColor(R, e, src) {
   const g = src && src.group ? app.sk.groups.get(src.group) : null;
   const custom = st.color || (g && g.color) || null;
   const status = app.an ? app.an.entStatus.get(e.id) : 'under';
-  if (R.exp) return custom ? colorOf(custom, false) : (e.construction || (src && src.construction) ? R.pal.construct : R.pal.ink);
+  if (R.exp) return custom ? colorOf(custom, R.dark) : (e.construction || (src && src.construction) ? R.pal.construct : R.pal.ink);
   if (status === 'over') return R.pal.over;
   if (custom && app.colorMode !== 'status') return colorOf(custom, DARK) || R.pal.ink;
   return status === 'full' ? R.pal.ink : R.pal.under;
@@ -4772,7 +4807,6 @@ function penNear(v) {
   const p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p;
   return +(PENS.reduce((a, b) => (Math.abs(Math.log(b / m)) < Math.abs(Math.log(a / m)) ? b : a)) * p).toPrecision(6);
 }
-const penNext = (v, dir) => { let q = penNear(v); if (dir > 0 ? q <= v * 1.001 : q >= v * 0.999) q = penNear(q * (dir > 0 ? 1.41 : 1 / 1.41)); return q; };
 /* mm per symbol pixel that looks like s screen px per mm, with a usual pen
    for the lines. */
 const kFor = (s) => penNear(SYMBOL.line / s) / SYMBOL.line;
@@ -4818,7 +4852,7 @@ function atRealSize(R, draw) {
   if (!realOn() || R.z) { draw(R); return; }
   const z = R.s * realK(), page = R.exp && typeof R.ctx.scale !== 'function';
   const Q = makeRC(page ? scaledCtx(R.ctx, z) : R.ctx, { exp: R.exp, V: { cx: R.V.cx, cy: R.V.cy, s: R.s / z }, W: R.W / z, H: R.H / z });
-  Q.pal = R.pal; Q.record = R.record; Q.z = z;
+  Q.pal = R.pal; Q.dark = R.dark; Q.record = R.record; Q.z = z;
   if (page) { draw(Q); return; }
   R.ctx.save();
   R.ctx.scale(z, z);
@@ -4939,6 +4973,7 @@ function restoreSnap(s) {
 }
 function refresh() {
   hideCtx();
+  syncPalette();
   app.an = K.analyze(app.sk);
   pruneSel();
   renderPM();
@@ -4999,9 +5034,9 @@ function saveDraft() { saveTabDraft(); }
 const toS = (x, y) => [(x - app.V.cx) * app.V.s + app.W / 2, app.H / 2 - (y - app.V.cy) * app.V.s];
 const toW = (sx, sy) => [(sx - app.W / 2) / app.V.s + app.V.cx, app.V.cy - (sy - app.H / 2) / app.V.s];
 function makeRC(ctx, o = {}) {
-  const V = o.V || app.V, W = o.W || app.W, H = o.H || app.H;
+  const V = o.V || app.V, W = o.W || app.W, H = o.H || app.H, pal = o.exp ? printPalette(o.plain) : PAL;
   return {
-    ctx, exp: !!o.exp, pal: o.exp ? PRINT : PAL, s: V.s, W, H, V,
+    ctx, exp: !!o.exp, pal, dark: o.exp ? isDark(pal.sheet) : DARK, s: V.s, W, H, V,
     toS: (x, y) => [(x - V.cx) * V.s + W / 2, H / 2 - (y - V.cy) * V.s],
     toW: (sx, sy) => [(sx - W / 2) / V.s + V.cx, V.cy - (sy - H / 2) / V.s],
     record: !o.exp,
@@ -5063,6 +5098,7 @@ function requestRender() { if (!rq) { rq = true; requestAnimationFrame(render); 
 function render() {
   rq = false;
   if (!app.sk) return;
+  syncPalette();
   sizeCanvas();
   const ctx = app.ctx;
   ctx.setTransform(app.dpr, 0, 0, app.dpr, 0, 0);
@@ -5565,7 +5601,7 @@ function drawLabels(R, labels, z) {
 }
 /* Its own color, or what can be read on the fill of the shape. */
 function labelColor(R, e, label) {
-  const dark = R.exp ? false : DARK, st = e.style;
+  const dark = R.dark, st = e.style;
   if (label.color) return colorOf(label.color, dark) || R.pal.ink;
   const m = st.fill && (st.fillOp === undefined ? FILL_OPACITY : st.fillOp) >= 0.5 && /^#(..)(..)(..)$/.exec(colorOf(st.fill, dark) || '');
   if (!m) return R.pal.ink;
@@ -8306,33 +8342,91 @@ function pmTool(out) {
     el('p', { class: 'hint', html: undefined }, 'Hold ', el('kbd', { text: 'Ctrl' }), ' while sketching to skip automatic relations.')));
   out.push(sec(null, el('div', { class: 'btn-row' }, el('button', { class: 'btn', type: 'button', text: 'Done', onclick: () => setTool('select') }))));
 }
-function pmSketch(out) {
-  const an = app.an, sk = app.sk;
-  const stText = { under: 'Under Defined', full: 'Fully Defined', over: 'Over Defined' }[an.status];
-  const sub = an.status === 'over' ? (an.redundant.size + an.unsat.size) + ' conflicting relation or dimension' + (an.redundant.size + an.unsat.size === 1 ? '' : 's')
-    : an.dof ? an.dof + ' degree' + (an.dof === 1 ? '' : 's') + ' of freedom left' : 'Every entity is pinned down';
-  const n = { line: 0, circle: 0, arc: 0, point: 0 };
-  for (const e of sk.ents.values()) if (!e.owner && !e.origin) n[e.type]++;
-  let rels = 0, dims = 0;
-  for (const c of sk.cons.values()) { if (c.dim) dims++; else if (!c.implicit) rels++; }
-  const pl = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');
-  out.push(sec('Status',
-    el('div', { class: 'status-block' },
-      el('div', { class: 'status-big ' + an.status, text: stText }),
-      el('div', { class: 'status-sub', text: sub }),
-      el('div', { class: 'status-sub', text: [pl(n.line, 'line'), pl(n.arc, 'arc'), pl(n.circle, 'circle'), pl(n.point, 'point')].join(' · ') }),
-      el('div', { class: 'status-sub', text: pl(rels, 'relation') + ' · ' + pl(dims, 'dimension') })),
-    el('div', { class: 'legend' },
-      el('span', {}, el('i', { style: 'border-color:var(--under)' }), 'Under defined, free to drag'),
-      el('span', {}, el('i', { style: 'border-color:var(--ink)' }), 'Fully defined'),
-      el('span', {}, el('i', { style: 'border-color:var(--over)' }), 'Over defined, conflicting'))));
-  if (app.doc.example) out.push(helpSec('Example sketch', el('p', { class: 'hint', text: 'This motor plate is an example. Drag the blue slot, double-click a dimension to change it (the two fillets are linked), hide the holes from the Browser, or start your own with New.' })));
-  const hid = hiddenSummary();
-  if (hid.text) {
-    out.push(sec('Hidden', el('p', { class: 'hint', text: hid.text }), el('div', { style: 'height:8px' }),
-      el('div', { class: 'btn-row' }, el('button', { class: 'btn', type: 'button', onclick: showAllHidden }, svgUse('i-eye'), 'Show all (Shift+H)'))));
+/* Width × height of the shapes shown, without construction geometry. Centers do
+   not count: that of a flat arc is far from it. Null when there is no shape. */
+function overallSize() {
+  const sk = app.sk;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+  for (const e of sk.ents.values()) {
+    if (e.type === 'point' || e.construction || !sk.entVisible(e.id)) continue;
+    const g = e.type === 'arc' ? sk.arcGeom(e) : e.type === 'circle' ? { c: sk.P(e.c), r: sk.X[e.r], a1: 0, sweep: K.TAU } : null;
+    if (e.type !== 'circle') for (const id of [e.p1, e.p2]) { const p = sk.P(id); add(p.x, p.y); }
+    if (g) for (const [u, v] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (K.normAng(Math.atan2(v, u) - g.a1) <= g.sweep) add(g.c.x + g.r * u, g.c.y + g.r * v);
   }
-  pmReal(out);
+  return x0 <= x1 ? fmtL(x1 - x0) + ' × ' + fmtL(y1 - y0) + ' ' + unitName() : null;
+}
+/* The relations and dimensions in conflict. */
+const conflicts = () => [...new Set([...app.an.redundant, ...app.an.unsat])].filter((id) => app.sk.cons.has(id));
+/* Selects these items; what is hidden cannot be, and is counted. */
+function selectShown(keys) {
+  const shown = keys.filter(keyAlive), n = keys.length - shown.length;
+  if (shown.length) setSel(shown);
+  if (n) toast((shown.length ? n + ' more ' + (n === 1 ? 'is' : 'are') : n === 1 ? 'It is' : 'They are') + ' hidden: Shift+H shows everything.');
+}
+function selectFree() {
+  selectShown([...app.sk.ents.values()].filter((e) => !e.owner && !e.origin && app.an.entStatus.get(e.id) === 'under').map((e) => keyE(e.id)));
+}
+function selectConflicts() {
+  const ids = conflicts();
+  if (!app.showDims && ids.some((id) => app.sk.cons.get(id).dim)) setShowDims(true);
+  selectShown(ids.map(keyC));
+}
+function setBackground(v) { const before = snapshot(); app.sk.background = v; commit(before); }
+/* The drawing on a sheet of this size, or on a whiteboard ('') which keeps
+   the title block for the next sheet. */
+function setPaper(size) {
+  const sk = app.sk, before = snapshot(), same = sk.sheet && sk.sheet.size === size;
+  if (!size) sk.sheet.show = false;
+  else {
+    const s = sk.sheet = Object.assign(sk.sheet || K.defaultSheet(), { size, show: true });
+    if (size === 'Wide' && !same) s.orient = 'landscape';
+    if (size === 'Custom' && !(s.w > 0)) Object.assign(s, { w: 150, h: 100 });
+    if (!same) fitSheet(s);
+  }
+  commit(before);
+  zoomFit();
+}
+/* Width and height of a custom page, in mm. */
+function setPageSize(w, h) {
+  if (!(Math.min(w, h) >= 10 && Math.max(w, h) <= 5000)) { toast('A page is from 10 to 5000 mm wide and high.', 'err'); renderPM(); return; }
+  patchSheet((s) => { Object.assign(s, { w, h, orient: h > w ? 'portrait' : 'landscape' }); fitSheet(s); }, true);
+}
+/* The rows that choose the page: format, size of a custom one, orientation.
+   board: with the whiteboard, for the panel of the sketch. */
+function paperRows(id, board) {
+  const sh = board && !sheetShown() ? null : app.sk.sheet;
+  const sel = el('select', { class: 'select', id }, board ? el('option', { value: '', text: 'Whiteboard' }) : null,
+    Object.entries(K.SHEET_SIZES).map(([k, z]) => el('option', { value: k, text: z.name + '  ·  ' + fmt(z.w, 1) + ' × ' + fmt(z.h, 1) + ' mm' })),
+    el('option', { value: 'Custom', text: 'Custom size' }));
+  sel.value = sh ? sh.size : '';
+  sel.addEventListener('change', () => setPaper(sel.value));
+  const rows = [el('label', { for: id, text: 'Format' }), sel];
+  if (!sh) return rows;
+  const P = K.sheetPaper(sh);
+  if (sh.size === 'Custom') {
+    rows.push(el('label', { for: id + 'W', text: 'Size' }), el('div', { class: 'fmt-row page-size' },
+      bare(numField(id + 'W', 'Page width', P.w, 'mm', false, (v) => setPageSize(v, P.h))), el('span', { text: '×' }),
+      bare(numField(id + 'H', 'Page height', P.h, 'mm', false, (v) => setPageSize(P.w, v)))));
+  }
+  rows.push(el('label', { text: 'Orientation' }), segmented(id + 'Orient', [['landscape', 'Landscape'], ['portrait', 'Portrait']], sh.orient, (v) => { if (v !== sh.orient) patchSheet((s) => { s.orient = v; fitSheet(s); }, true); }));
+  return rows;
+}
+function pmSketch(out) {
+  const an = app.an, bad = conflicts().length, size = overallSize();
+  const name = { under: 'Under Defined', full: 'Fully Defined', over: 'Over Defined' }[an.status];
+  const about = { under: 'What is blue can still be dragged.', full: 'Nothing can move: every entity is held by its relations and dimensions.', over: 'The relations and dimensions in red repeat or contradict others.' }[an.status];
+  const act = (text, title, onclick) => el('button', { type: 'button', text, title, onclick });
+  out.push(sec(null,
+    el('div', { class: 'status-line' }, el('b', { class: an.status, text: name, title: about }),
+      an.status === 'over' ? (bad ? act(bad + ' conflict' + (bad === 1 ? '' : 's'), 'Select the relations and dimensions at fault', selectConflicts) : null)
+        : an.dof ? act(an.dof + ' degree' + (an.dof === 1 ? '' : 's') + ' left', 'Degrees of freedom left: select everything that can still move', selectFree) : null),
+    size ? el('div', { class: 'status-line', title: 'Width × height of the shapes shown, without construction geometry and notes' }, el('span', { class: 'lab', text: 'Overall size' }), el('span', { id: 'pmOverall', text: size })) : null));
+  if (app.doc.example) out.push(helpSec('Example sketch', el('p', { class: 'hint', text: 'This motor plate is an example. Drag the blue slot, double-click a dimension to change it (the two fillets are linked), hide the holes from the Browser, or start your own with New.' })));
+  const back = app.sk.background, known = PAPERS.find((p) => p.key === back), said = !back ? 'Automatic' : known ? known.name : back.toUpperCase();
+  out.push(sec('Sheet', el('div', { class: 'tb-fields' },
+    ...paperRows('pmPaper', true),
+    el('label', { text: 'Background' }), fmtRow(colorBtn(back, 'Background: ' + said, 'paper', setBackground), el('span', { class: 'said', text: said })))));
   out.push(sec('Display',
     checkbox('pmShowNames', 'Show dimension names', app.showNames, (v) => { app.showNames = v; savePrefs(); requestRender(); }),
     checkbox('pmStatus', 'Status colors (ignore line colors)', app.colorMode === 'status', (v) => { app.colorMode = v ? 'status' : 'style'; savePrefs(); requestRender(); }),
@@ -8370,16 +8464,16 @@ function relationsFor(ids) {
 function relRow(c) {
   const sk = app.sk, info = K.REL_INFO[c.type] || { name: c.type, glyph: 'coincident' };
   const bad = app.an.redundant.has(c.id) || app.an.unsat.has(c.id);
-  const name = relLabel(c.type) + (c.implicit ? ' (sketched)' : '');
+  const name = (c.dim ? K.DIM_INFO[c.type] + ' ' + fmtDim(c) : relLabel(c.type)) + (c.implicit ? ' (sketched)' : '');
   const refs = c.refs.map((r) => sk.nameOf(r)).join(', ');
   return el('li', {
     class: 'rel-row' + (bad ? ' bad' : ''),
     onmouseenter: () => { app.hoverCon = c.id; requestRender(); },
     onmouseleave: () => { app.hoverCon = null; requestRender(); },
   },
-  glyphIco(info.glyph || 'equalSweep'),
+  c.dim ? el('span', { class: 'glyph-ico' }, svgUse('i-dim')) : glyphIco(info.glyph || 'equalSweep'),
   el('span', { class: 'rn', title: name + ': ' + refs }, name + ' ', el('small', { text: refs })),
-  el('button', { class: 'x', type: 'button', title: 'Delete relation', 'aria-label': 'Delete ' + name, onclick: () => deleteCons([c.id]) }, svgUse('i-x')));
+  el('button', { class: 'x', type: 'button', title: c.dim ? 'Delete dimension' : 'Delete relation', 'aria-label': 'Delete ' + name, onclick: () => deleteCons([c.id]) }, svgUse('i-x')));
 }
 /* What can be done to the selection, next to its name: always in reach. */
 function pmActions() {
@@ -8426,7 +8520,7 @@ function pmSelection(out) {
     return { title: dims.length + ' dimensions', icon: 'i-dim' };
   }
   if (!ents.length) {
-    out.push(sec('Relations', el('ul', { class: 'rel-list' }, cons.map((id) => relRow(sk.cons.get(id))))));
+    out.push(sec(dims.length ? 'Relations and dimensions' : 'Relations', el('ul', { class: 'rel-list' }, cons.map((id) => relRow(sk.cons.get(id))))));
     return { title: cons.length === 1 ? relLabel(sk.cons.get(cons[0]).type) : total + ' items', icon: 'i-relation' };
   }
   const rels = relationsFor(ents);
@@ -8467,6 +8561,8 @@ function schedulePMValues() {
   if (pmValTimer) return;
   pmValTimer = setTimeout(() => {
     pmValTimer = 0;
+    const all = $('pmOverall');
+    if (all) all.textContent = overallSize() || '';
     const id = app.pmEntity, e = id && app.sk.get(id);
     if (!e || !app.pmFieldMap) return;
     for (const [fid, field] of app.pmFieldMap) {
@@ -8619,19 +8715,27 @@ function markerPreview(kind) {
   return s;
 }
 const optBtn = (content, pressed, title, onclick) => el('button', { class: 'opt', type: 'button', 'aria-pressed': String(!!pressed), title, 'aria-label': title, onclick }, content);
+/* Backgrounds for a drawing. */
+const PAPERS = [
+  { key: '#ffffff', name: 'White' }, { key: '#f7f1e1', name: 'Cream' }, { key: '#eceff2', name: 'Light grey' }, { key: '#e6eff8', name: 'Light blue' }, { key: '#e8f3ea', name: 'Light green' },
+  { key: '#1f3d63', name: 'Blueprint' }, { key: '#21443a', name: 'Blackboard' }, { key: '#2a3037', name: 'Dark grey' }, { key: '#000000', name: 'Black' },
+];
 /* Color swatches. current: palette key, #hex, or null. mode "auto" adds an
-   automatic swatch, "none" a no-color swatch; both stand for null. */
+   automatic swatch, "none" a no-color swatch; both stand for null. "paper"
+   offers the backgrounds, with an automatic one. */
 function swatchPicker(current, onPick, mode) {
+  const list = mode === 'paper' ? PAPERS : PALETTE;
   const wrap = el('div', { class: 'swatches', role: 'group', 'aria-label': 'Colors' });
   if (mode === 'auto') wrap.append(el('button', { class: 'sw auto', type: 'button', title: 'Automatic: group color, or the definition status', 'aria-label': 'Automatic color', 'aria-pressed': String(current === null), onclick: () => onPick(null) }));
   if (mode === 'none') wrap.append(el('button', { class: 'sw none', type: 'button', title: 'No color', 'aria-label': 'No color', 'aria-pressed': String(current === null), onclick: () => onPick(null) }));
   if (mode === 'layer') wrap.append(el('button', { class: 'sw layer', type: 'button', title: 'Layer color', 'aria-label': 'Use the layer color', 'aria-pressed': String(current === null), onclick: () => onPick(null) }));
-  for (const p of PALETTE) {
+  if (mode === 'paper') wrap.append(el('button', { class: 'sw paper', type: 'button', title: 'Automatic: follows the light or dark theme, white in the exports', 'aria-label': 'Automatic', 'aria-pressed': String(current === null), onclick: () => onPick(null) }));
+  for (const p of list) {
     const b = el('button', { class: 'sw', type: 'button', title: p.name, 'aria-label': p.name, 'aria-pressed': String(current === p.key), onclick: () => onPick(p.key) });
     b.style.setProperty('--c', colorOf(p.key, DARK));
     wrap.append(b);
   }
-  const isHex = typeof current === 'string' && current[0] === '#';
+  const isHex = typeof current === 'string' && current[0] === '#' && !list.some((p) => p.key === current);
   const inp = el('input', { type: 'color', 'aria-label': 'Custom color' });
   inp.value = isHex ? current : '#3a7bd5';
   inp.addEventListener('change', () => onPick(inp.value.toLowerCase()));
@@ -8857,8 +8961,6 @@ function updateStatus() {
   if (!an) return;
   updateUnitsUI();
   updateSheetInfo();
-  const hid = hiddenSummary().count;
-  void hid;
 }
 const setPressed = (id, v) => { const b = $(id); if (b) b.setAttribute('aria-pressed', String(!!v)); };
 /* Relation badges: the choice made in this drawing (sk.showRel, saved with
@@ -9318,8 +9420,8 @@ function loadExample() { loadSketch(K.buildExample(), { name: 'Example · motor 
 function drawThumb(cv, json) {
   let sk;
   try { sk = K.Sketch.fromJSON(json); } catch (e) { return; }
-  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
-  ctx.fillStyle = PAL.sheet; ctx.fillRect(0, 0, W, H);
+  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, pal = paletteOn(sk.background);
+  ctx.fillStyle = pal.sheet; ctx.fillRect(0, 0, W, H);
   const bb = sk.bbox();
   if (!bb) return;
   const s = Math.min((W - 28) / Math.max(bb.x1 - bb.x0, 1e-6), (H - 28) / Math.max(bb.y1 - bb.y0, 1e-6));
@@ -9332,7 +9434,7 @@ function drawThumb(cv, json) {
       if (e.type === 'point') continue;
       ctx.beginPath(); tracePath(R, e);
       ctx.setLineDash(e.construction ? [6, 3, 1.5, 3] : []);
-      ctx.strokeStyle = e.construction ? PAL['ink-soft'] : PAL.ink; ctx.lineWidth = 2;
+      ctx.strokeStyle = e.construction ? pal['ink-soft'] : pal.ink; ctx.lineWidth = 2;
       ctx.stroke();
     }
   } finally { app.sk = prev; }
@@ -9544,7 +9646,7 @@ function buildSVG(scale) {
   const [x0, y0, x1, y1] = ctx.ext, m = 10;
   if (!Number.isFinite(x0)) return null;
   const vx = x0 - m, vy = y0 - m, w = x1 - x0 + 2 * m, h = y1 - y0 + 2 * m;
-  return '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + nf(w / s) + 'mm" height="' + nf(h / s) + 'mm" viewBox="' + nf(vx) + ' ' + nf(vy) + ' ' + nf(w) + ' ' + nf(h) + '">\n<title>' + esc(app.doc.name) + '</title>\n<rect x="' + nf(vx) + '" y="' + nf(vy) + '" width="' + nf(w) + '" height="' + nf(h) + '" fill="#ffffff"/>\n' + ctx.parts.join('\n') + '\n</svg>\n';
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + nf(w / s) + 'mm" height="' + nf(h / s) + 'mm" viewBox="' + nf(vx) + ' ' + nf(vy) + ' ' + nf(w) + ' ' + nf(h) + '">\n<title>' + esc(app.doc.name) + '</title>\n<rect x="' + nf(vx) + '" y="' + nf(vy) + '" width="' + nf(w) + '" height="' + nf(h) + '" fill="' + printPalette().sheet + '"/>\n' + ctx.parts.join('\n') + '\n</svg>\n';
 }
 function buildPNG() {
   if (sheetShown()) return buildSheetPNG();
@@ -9565,7 +9667,7 @@ function buildPNG() {
   const cv = document.createElement('canvas');
   cv.width = Math.min(W, 8000); cv.height = Math.min(H, 8000);
   const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = printPalette().sheet; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(k, 0, 0, k, -(x0 - m) * k, -(y0 - m) * k);
   drawExport(ctx, vw);
   return new Promise((res) => cv.toBlob((b) => res(b), 'image/png'));
@@ -10157,7 +10259,7 @@ function noteHasText(n) { return !!n && n.type !== 'support'; }
 function noteColor(R, n) {
   const l = noteLayerOf(n);
   const key = n.color || (l && l.color) || 'magenta';
-  return colorOf(key, R.exp ? false : DARK) || (R.exp ? '#111418' : PAL.ink);
+  return colorOf(key, R.dark) || R.pal.ink;
 }
 function noteWidth(n) { return n.widthMm ? toPx(n.widthMm) : n.w || (app.sk.real && app.sk.real.line ? symPx('line') / SYMBOL.line : 1) * (n.type === 'text' ? 1.2 : n.type === 'support' || n.type === 'mass' || n.type === 'frame' ? 1.4 : 1.8); }
 
@@ -10308,7 +10410,7 @@ const emTop = (ctx) => ctx.emTop || 5 / 6;
 function rowParts(R, p, px, col, tint) {
   return p.map((q) => {
     const em = px * q.st.k, size = px * q.k;
-    return { t: q.t, font: cssFont(q.st, size.toFixed(3)), size, em, sh: q.sh, up: q.sh < 0 ? -0.18 * em : q.sh > 0 ? 0.36 * em : 0, underline: q.st.underline, color: (!tint && q.st.color && colorOf(q.st.color, R.exp ? false : DARK)) || col };
+    return { t: q.t, font: cssFont(q.st, size.toFixed(3)), size, em, sh: q.sh, up: q.sh < 0 ? -0.18 * em : q.sh > 0 ? 0.36 * em : 0, underline: q.st.underline, color: (!tint && q.st.color && colorOf(q.st.color, R.dark)) || col };
   });
 }
 function partsWidth(ctx, parts) {
@@ -11316,7 +11418,7 @@ function textEditor(node, value, o) {
   let past = [], future = [], composing = false, typed = -1;
   try { node.contentEditable = 'plaintext-only'; } catch (e) { node.contentEditable = 'true'; }
   const words = () => ed.chars.map((q) => q.c).join('');
-  const css = (s) => 'font-weight:' + (s.bold ? 600 : 500) + (s.italic ? ';font-style:italic' : '') + (s.underline ? ';text-decoration:underline' : '') + ';font-family:' + (FONT_STACKS[s.font] || FONT_UI).replace(/"/g, "'") + ';font-size:' + o.px(s.mm, ed.base) + 'px' + (s.color || ed.base.color ? ';color:' + colorOf(s.color || ed.base.color, DARK) : '');
+  const css = (s) => 'font-weight:' + (s.bold ? 600 : 500) + (s.italic ? ';font-style:italic' : '') + (s.underline ? ';text-decoration:underline' : '') + ';font-family:' + (FONT_STACKS[s.font] || FONT_UI).replace(/"/g, "'") + ';font-size:' + o.px(s.mm, ed.base) + 'px' + (s.color || ed.base.color ? ';color:' + colorOf(s.color || ed.base.color, UI_DARK) : '');
   const caret = (i) => {
     const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
     let last = null;
@@ -11975,31 +12077,16 @@ function hideToggle() {
   const n = all.length;
   toast(hide ? 'Hidden. Press H to show ' + (n === 1 ? 'it' : 'them') + ' again, Shift+H to show everything.' : 'Shown again.');
 }
-function hiddenSummary() {
+function hiddenCount() {
   const sk = app.sk;
-  if (!sk) return { count: 0, text: '' };
-  let g = 0, e = 0, d = 0, n = 0, l = 0;
-  for (const x of sk.groups.values()) if (x.hidden) g++;
-  for (const x of sk.ents.values()) if (x.hidden) e++;
-  for (const x of sk.cons.values()) if (x.dim && x.hidden) d++;
-  for (const x of sk.notes.values()) if (x.hidden) n++;
-  for (const x of sk.layers.values()) if (x.hidden) l++;
-  const pl = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');
-  const parts = [];
-  if (g) parts.push(pl(g, 'group'));
-  if (e) parts.push(pl(e, 'sketch entity').replace('entitys', 'entities'));
-  if (d) parts.push(pl(d, 'dimension'));
-  if (n) parts.push(pl(n, 'note'));
-  if (l) parts.push(pl(l, 'note layer'));
-  const c = sk.hideConstruction ? 1 : 0;
-  if (c) parts.push(parts.length ? 'the construction geometry' : 'Construction geometry');
-  const count = g + e + d + n + l + c;
-  const text = parts.length ? (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0]) + (count === 1 ? ' is hidden.' : ' are hidden.') : '';
-  return { count, text };
+  let n = sk.hideConstruction ? 1 : 0;
+  for (const all of [sk.groups, sk.ents, sk.notes, sk.layers]) for (const x of all.values()) if (x.hidden) n++;
+  for (const c of sk.cons.values()) if (c.dim && c.hidden) n++;
+  return n;
 }
 function showAllHidden() {
-  const sk = app.sk, { count } = hiddenSummary();
-  if (!count) { toast('Nothing is hidden.'); return; }
+  const sk = app.sk;
+  if (!hiddenCount()) { toast('Nothing is hidden.'); return; }
   const before = snapshot();
   sk.hideConstruction = false;
   for (const x of sk.groups.values()) x.hidden = false;
@@ -13548,28 +13635,6 @@ function setShowPoints(v) { app.showPoints = !!v; $('btnPoints').setAttribute('a
 
 /* ---------- real sizes of the drawing ---------- */
 const sizeText = (mm) => fmt(+(mm / unitK()).toPrecision(2), 5) + ' ' + unitName();
-/* Changes the sizes of the whole drawing: patch gives those of what has none
-   of its own, in mm; by multiplies every one of them. */
-function setRealSizes(patch, by) {
-  const sk = app.sk;
-  const before = snapshot(), q = sk.real;
-  if (by) { q.k = realK() * by; q.own = true; for (const k of K.REAL_KEYS) if (q[k]) q[k] *= by; }
-  else if (patch) Object.assign(q, patch);
-  else { delete q.own; for (const k of K.REAL_KEYS) delete q[k]; q.k = viewK(app.V.s); }
-  commit(before);
-}
-function pmReal(out) {
-  const q = app.sk.real || {}, def = (key) => q[key] || toMm(SYMBOL[key]), one = [0];
-  const row = (id, label, key) => sizeField(id, label, one, () => def(key), (v) => setRealSizes({ [key]: v }));
-  const line = def('line'), step = (dir) => setRealSizes(null, penNext(line, dir) / line);
-  out.push(sec('Sizes',
-    el('div', { class: 'fields' }, ...row('pmRealLine', 'Line thickness', 'line'), ...row('pmRealText', 'Text size', 'text'), ...row('pmRealArrow', 'Arrow length', 'arrow'), ...row('pmRealPoint', 'Point diameter', 'point')),
-    el('p', { class: 'note-line', text: 'Real sizes, the same at any zoom and in the exports, for everything that has none of its own.' + (sheetShown() ? ' Printed on the ' + scaleText(app.sk.sheet) + ' sheet: lines ' + sizeText(line / K.sheetK(app.sk.sheet)) + ', texts ' + sizeText(def('text') / K.sheetK(app.sk.sheet)) + '.' : '') }),
-    el('div', { class: 'btn-row', style: 'margin-top:6px' },
-      el('button', { class: 'btn', type: 'button', text: 'All smaller', onclick: () => step(-1) }),
-      el('button', { class: 'btn', type: 'button', text: 'All larger', onclick: () => step(1) }),
-      q.own || K.REAL_KEYS.some((k) => q[k]) ? el('button', { class: 'btn', type: 'button', text: 'Automatic', title: sheetShown() ? 'The usual print sizes at the scale of the sheet' : 'Sizes that suit the drawing as it is in view', onclick: () => setRealSizes() }) : null)));
-}
 /* ---- fields for sizes in mm ---- */
 const toMm = (px) => +(px * realK()).toPrecision(3);
 function sizeField(id, label, list, get, set) {
@@ -13742,9 +13807,9 @@ function unionBox(a, b) {
    the frame sits 20 mm from the left edge (binding) and 10 mm from the
    others, as in ISO 5457; the title block sits in the lower-right corner. */
 function sheetGeom(sh) {
-  const P = K.sheetPaper(sh), k = K.sheetK(sh);
-  const frame = { x0: 20, y0: 10, x1: P.w - 10, y1: P.h - 10 };
-  const tbW = Math.min(180, frame.x1 - frame.x0), tbH = 36;
+  const P = K.sheetPaper(sh), k = K.sheetK(sh), plain = K.plainSheet(sh);
+  const frame = plain ? { x0: 0, y0: 0, x1: P.w, y1: P.h } : { x0: 20, y0: 10, x1: P.w - 10, y1: P.h - 10 };
+  const tbW = Math.min(180, frame.x1 - frame.x0), tbH = plain ? 0 : 36;
   const tb = { x0: frame.x1 - tbW, y0: frame.y0, x1: frame.x1, y1: frame.y0 + tbH, f: tbW / 180 };
   const W = (u, v) => ({ x: sh.cx + (u - P.w / 2) * k, y: sh.cy + (v - P.h / 2) * k });
   return { P, k, frame, tb, W };
@@ -13783,8 +13848,7 @@ function drawSheet(R) {
   const sh = app.sk.sheet, ctx = R.ctx, g = sheetGeom(sh), F = sh.fields || {};
   const m = g.k * R.s; // pixels per paper millimetre
   const S = (u, v) => { const w = g.W(u, v); return R.toS(w.x, w.y); };
-  const ink = R.exp ? '#111418' : R.pal['ink-soft'];
-  const faint = R.exp ? '#111418' : R.pal['ink-soft'];
+  const ink = R.exp ? R.pal.ink : R.pal['ink-soft'], faint = ink;
   const lw = (mm) => (R.exp ? mm * m : Math.max(mm * m, 0.5));
   ctx.save();
   ctx.setLineDash([]);
@@ -13793,11 +13857,12 @@ function drawSheet(R) {
     ctx.beginPath();
     ctx.rect(0, 0, R.W, R.H);
     ctx.moveTo(ax, ay); ctx.lineTo(ax, by); ctx.lineTo(bx, by); ctx.lineTo(bx, ay); ctx.closePath();
-    ctx.fillStyle = DARK ? 'rgba(0, 0, 0, 0.32)' : 'rgba(28, 52, 84, 0.075)';
+    ctx.fillStyle = R.dark ? 'rgba(0, 0, 0, 0.32)' : 'rgba(28, 52, 84, 0.075)';
     ctx.fill('evenodd');
     ctx.strokeStyle = R.pal.rule; ctx.lineWidth = 1;
     ctx.strokeRect(Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay));
   }
+  if (K.plainSheet(sh)) { ctx.restore(); return; }
   const seg = (u0, v0, u1, v1, w) => { const [x0, y0] = S(u0, v0), [x1, y1] = S(u1, v1); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineWidth = lw(w); ctx.strokeStyle = ink; ctx.stroke(); };
   const box = (b, w) => { seg(b.x0, b.y0, b.x1, b.y0, w); seg(b.x1, b.y0, b.x1, b.y1, w); seg(b.x1, b.y1, b.x0, b.y1, w); seg(b.x0, b.y1, b.x0, b.y0, w); };
   const textOK = R.exp || 1.6 * m >= 3;
@@ -13894,7 +13959,8 @@ function fitSheet(sh, forced) {
   for (const p of sk.pictures.values()) if (!p.hidden) { const q = pictureCorners(p); for (const c of [q.TL, q.TR, q.BR, q.BL]) bb = unionBox(bb, { x0: c.x, y0: c.y, x1: c.x, y1: c.y }); }
   const g0 = sheetGeom(Object.assign({}, sh, { scale: { n: 1, d: 1 } }));
   const fr = g0.frame, tb = g0.tb;
-  const aw = fr.x1 - fr.x0 - 24, ah = fr.y1 - tb.y1 - 20;
+  const pad = K.plainSheet(sh) ? Math.min(20, 0.1 * Math.min(g0.P.w, g0.P.h)) : 0;
+  const aw = fr.x1 - fr.x0 - (pad || 24), ah = fr.y1 - tb.y1 - (pad || 20);
   let pick = [1, 1], need = 0;
   if (bb) need = Math.max((bb.x1 - bb.x0) / Math.max(aw, 1), (bb.y1 - bb.y0) / Math.max(ah, 1));
   if (forced && forced.n > 0 && forced.d > 0) pick = [forced.n, forced.d];
@@ -13947,10 +14013,7 @@ const SheetTool = {
 function pmSheet(out) {
   const sk = app.sk, sh = sk.sheet;
   if (!sh) { out.push(sec('Sheet', el('p', { class: 'hint', text: 'No sheet yet.' }))); return; }
-  const sizeSel = el('select', { class: 'select', id: 'pmSheetSize', 'aria-label': 'Paper format' });
-  for (const [k, z] of Object.entries(K.SHEET_SIZES)) sizeSel.append(el('option', { value: k, text: z.name + '  ·  ' + fmt(Math.max(z.w, z.h), 1) + ' × ' + fmt(Math.min(z.w, z.h), 1) + ' mm' }));
-  sizeSel.value = sh.size;
-  sizeSel.addEventListener('change', () => patchSheet((s) => { s.size = sizeSel.value; fitSheet(s); }, true));
+  const plain = K.plainSheet(sh);
   const scaleSel = el('select', { class: 'select', id: 'pmSheetScale', 'aria-label': 'Drawing scale' });
   const cur = scaleText(sh);
   let known = false;
@@ -13974,16 +14037,15 @@ function pmSheet(out) {
   projSel.addEventListener('change', () => patchSheet((s) => { s.projection = projSel.value; }));
   out.push(sec('Paper',
     el('div', { class: 'tb-fields' },
-      el('label', { for: 'pmSheetSize', text: 'Format' }), sizeSel,
-      el('label', { text: 'Orientation' }), segmented('segOrient', [['landscape', 'Landscape'], ['portrait', 'Portrait']], sh.orient, (v) => patchSheet((s) => { s.orient = v; fitSheet(s); }, true)),
+      ...paperRows('pmSheetSize'),
       el('label', { for: 'pmSheetScale', text: 'Scale' }), scaleSel,
-      el('label', { for: 'pmSheetProj', text: 'Projection' }), projSel),
+      ...(plain ? [] : [el('label', { for: 'pmSheetProj', text: 'Projection' }), projSel])),
     el('div', { style: 'height:8px' }),
-    checkbox('pmSheetZones', 'Grid reference zones in the border', sh.zones, (v) => patchSheet((s) => { s.zones = v; })),
+    plain ? null : checkbox('pmSheetZones', 'Grid reference zones in the border', sh.zones, (v) => patchSheet((s) => { s.zones = v; })),
     checkbox('pmSheetShow', 'Show the sheet', sh.show, (v) => patchSheet((s) => { s.show = v; }, true)),
     el('div', { style: 'height:8px' }),
     el('div', { class: 'btn-row' },
-      el('button', { class: 'btn', type: 'button', title: 'Choose the largest standard scale that fits, and center the drawing above the title block', onclick: () => patchSheet((s) => fitSheet(s), true) }, svgUse('i-fit'), 'Fit drawing'),
+      el('button', { class: 'btn', type: 'button', title: 'Choose the largest standard scale that fits, and center the drawing', onclick: () => patchSheet((s) => fitSheet(s), true) }, svgUse('i-fit'), 'Fit drawing'),
       el('button', { class: 'btn', type: 'button', onclick: () => doExport('pdf') }, svgUse('i-pdf'), 'Export PDF'))));
   const fields = [['company', 'Company'], ['title', 'Title'], ['subtitle', 'Subtitle'], ['number', 'Drawing no.'], ['rev', 'Revision'], ['date', 'Date'],
     ['drawn', 'Drawn by'], ['checked', 'Checked by'], ['approved', 'Approved by'], ['material', 'Material'], ['tolerance', 'Gen. tolerances'], ['sheetNo', 'Sheet']];
@@ -13995,7 +14057,7 @@ function pmSheet(out) {
       onCommit: (v) => patchSheet((s) => { s.fields[k] = v.slice(0, 200); }),
     }));
   }
-  out.push(sec('Title block', el('div', { class: 'tb-fields' }, ...rows),
+  if (!plain) out.push(sec('Title block', el('div', { class: 'tb-fields' }, ...rows),
     el('div', { class: 'btn-row', style: 'margin-top:8px' }, el('button', { class: 'btn', type: 'button', text: 'Today', title: 'Set the date to today', onclick: () => patchSheet((s) => { s.fields.date = new Date().toISOString().slice(0, 10); }) }))));
   out.push(sec(null, el('div', { class: 'btn-row' }, el('button', {
     class: 'btn danger', type: 'button', onclick: () => { const before = snapshot(); app.sk.sheet = null; commit(before); setTool('select'); zoomFit(); toast('Sheet removed. Undo brings it back.'); },
@@ -14077,7 +14139,7 @@ function drawFills(R, groups, level) {
       const c = sk.P(e.c), [x, y] = R.toS(c.x, c.y), r = Math.max(sk.X[e.r] * R.s, 0.01);
       ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); ctx.closePath();
     }
-    ctx.fillStyle = colorOf(st.fill, R.exp ? false : DARK) || '#888888';
+    ctx.fillStyle = colorOf(st.fill, R.dark) || '#888888';
     ctx.globalAlpha = st.fillOp === undefined ? FILL_OPACITY : st.fillOp;
     ctx.fill('evenodd');
     ctx.restore();
@@ -14741,9 +14803,9 @@ function picturesSection() {
 /* One CSS pixel is 1/96 inch, so text and arrow sizes that are pixels on
    screen come out at their usual print size (13 px dimension text is
    2.5 mm capital height). */
-function sheetRC(ctx) {
+function sheetRC(ctx, plain) {
   const sh = app.sk.sheet, P = K.sheetPaper(sh);
-  return makeRC(ctx, { exp: true, V: { cx: sh.cx, cy: sh.cy, s: PX_PER_MM / K.sheetK(sh) }, W: P.w * PX_PER_MM, H: P.h * PX_PER_MM });
+  return makeRC(ctx, { exp: true, plain, V: { cx: sh.cx, cy: sh.cy, s: PX_PER_MM / K.sheetK(sh) }, W: P.w * PX_PER_MM, H: P.h * PX_PER_MM });
 }
 function drawPage(R, o = {}) {
   const ctx = R.ctx, saved = app.hot;
@@ -14795,7 +14857,7 @@ function buildSheetSVG() {
   const R = sheetRC(ctx);
   drawPage(R, { sheet: true });
   const P = K.sheetPaper(app.sk.sheet);
-  return '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + nf(P.w) + 'mm" height="' + nf(P.h) + 'mm" viewBox="0 0 ' + nf(R.W) + ' ' + nf(R.H) + '">\n<title>' + esc(app.doc.name) + '</title>\n<rect width="' + nf(R.W) + '" height="' + nf(R.H) + '" fill="#ffffff"/>\n' + ctx.parts.join('\n') + '\n</svg>\n';
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + nf(P.w) + 'mm" height="' + nf(P.h) + 'mm" viewBox="0 0 ' + nf(R.W) + ' ' + nf(R.H) + '">\n<title>' + esc(app.doc.name) + '</title>\n<rect width="' + nf(R.W) + '" height="' + nf(R.H) + '" fill="' + R.pal.sheet + '"/>\n' + ctx.parts.join('\n') + '\n</svg>\n';
 }
 function buildSheetPNG() {
   const P = K.sheetPaper(app.sk.sheet);
@@ -14805,7 +14867,7 @@ function buildSheetPNG() {
   const cv = document.createElement('canvas');
   cv.width = Math.round(P.w * PX_PER_MM * f); cv.height = Math.round(P.h * PX_PER_MM * f);
   const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = printPalette().sheet; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(f, 0, 0, f, 0, 0);
   drawPage(sheetRC(ctx), { sheet: true });
   return new Promise((res) => cv.toBlob((b) => res(b), 'image/png'));
@@ -15007,6 +15069,14 @@ async function jpegFor(a) {
   a.jpeg = new Uint8Array(await blob.arrayBuffer());
 }
 const pdfText16 = (s) => '<FEFF' + [...String(s)].map((ch) => { const c = ch.codePointAt(0); if (c < 0x10000) return c.toString(16).padStart(4, '0'); const v = c - 0x10000; return ((v >> 10) + 0xd800).toString(16) + ((v & 0x3ff) + 0xdc00).toString(16); }).join('').toUpperCase() + '>';
+/* A page is white without being painted. */
+function pdfBack(ctx) {
+  if (!app.sk.background) return;
+  ctx.save();
+  ctx.fillStyle = app.sk.background;
+  ctx.fillRect(ctx.ox, ctx.oy, ctx.W, ctx.H);
+  ctx.restore();
+}
 /* Builds the PDF: the sheet at its scale when one is shown, otherwise the
    drawing at full size (1:1) on a page that fits it. */
 async function buildPDFBytes() {
@@ -15016,6 +15086,7 @@ async function buildPDFBytes() {
   if (sheetShown()) {
     const P = K.sheetPaper(sk.sheet);
     ctx = new PdfCtx(P.w * PX_PER_MM, P.h * PX_PER_MM);
+    pdfBack(ctx);
     drawPage(sheetRC(ctx), { sheet: true });
     Wpt = P.w * 72 / 25.4; Hpt = P.h * 72 / 25.4;
   } else {
@@ -15033,6 +15104,7 @@ async function buildPDFBytes() {
     const m = 10 * PX_PER_MM;
     const W = x1 - x0 + 2 * m, H = y1 - y0 + 2 * m;
     ctx = new PdfCtx(W, H, x0 - m, y0 - m);
+    pdfBack(ctx);
     drawPage(makeRC(ctx, { exp: true, V: vw.V, W: vw.W, H: vw.H }));
     Wpt = W * 0.75; Hpt = H * 0.75;
   }
@@ -15205,7 +15277,7 @@ function buildTikz(o) {
   if (o.size === 'sheet' && sheetShown()) {
     const P = K.sheetPaper(sk.sheet);
     ctx = new TikzCtx(P.w * PX_PER_MM, P.h * PX_PER_MM);
-    R = sheetRC(ctx);
+    R = sheetRC(ctx, true);
     drawPage(R, { sheet: true, dims: o.dims, notes: o.notes, pictures: false });
   } else {
     const bb = sk.bbox(false) || sk.bbox(true);
@@ -15214,7 +15286,7 @@ function buildTikz(o) {
     const s = o.size === 'real' ? PX_PER_MM : clamp((o.width * 10 * PX_PER_MM) / span, 1e-3, 1e4);
     const vw = exportView(s);
     ctx = new TikzCtx(vw.W, vw.H);
-    R = makeRC(ctx, { exp: true, V: vw.V, W: vw.W, H: vw.H });
+    R = makeRC(ctx, { exp: true, plain: true, V: vw.V, W: vw.W, H: vw.H });
     drawPage(R, { dims: o.dims, notes: o.notes, pictures: false });
   }
   const colors = [...ctx.colors.entries()].map(([hex, name]) => '  \\definecolor{' + name + '}{HTML}{' + hex + '}');
