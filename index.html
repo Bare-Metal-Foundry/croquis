@@ -4285,13 +4285,18 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     for (const x of back.reverse()) items.push({ e: x.e, rev: x.role === 'p2' });
     return { items, closed: true };
   }
+  /* The copy of a library shape that an edge belongs to (its group), or 0. */
+  const copyOf = (sk, e) => { const g = e.group && sk.groups.get(e.group); return g && g.tpl ? g.id : 0; };
   /* The regions that lines and arcs of one fill enclose, however many meet at
-     a corner: closed loops to paint together with the even-odd rule, and the
-     ids of the edges they account for. Edges that lead nowhere are left out.
-     - Where an even number of edges meets at every corner, any way of walking
-       them all in loops paints the same thing.
+     a corner: closed loops, and the ids of the edges they account for. Edges
+     that lead nowhere are left out. Among edges that hold together:
+     - The copies of library shapes are apart, when each is closed by itself.
+     - Where an even number of edges meets at every corner, several outlines may
+       share corners: edges made one after the other that close are one of them.
+       A loop walks all its edges, even if it goes by some corners twice: the
+       even-odd rule then paints what it encloses, whichever way it takes.
      - Otherwise some edges divide a region (a line across a rectangle): the
-       outer boundary is painted. */
+       outer boundary is the loop. */
   function closedRegions(sk, ids) {
     const { ends, at } = endNodes(sk, ids.map((id) => sk.get(id)));
     const loops = [], edges = new Set();
@@ -4305,18 +4310,42 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       loose.push(far);
     }
     const item = (x) => ({ e: x.e, rev: x.role === 'p2' });
+    const walk = (run) => {
+      const left = new Map();
+      for (const x of run) for (const y of [x, x.other]) { if (!left.has(y.node)) left.set(y.node, []); left.get(y.node).push(y); }
+      for (const first of left.keys()) {
+        const way = [{ n: first }], items = [];
+        while (way.length) {
+          const { n, x } = way[way.length - 1], y = left.get(n).shift();
+          if (!y) { way.pop(); if (x) items.unshift(item(x)); continue; }
+          const l = left.get(y.other.node);
+          l.splice(l.indexOf(y.other), 1);
+          way.push({ n: y.other.node, x: y });
+        }
+        if (items.length) loops.push({ items, closed: true });
+      }
+    };
     const seen = new Set();
     for (const first of at.keys()) {
       if (seen.has(first) || !at.get(first).length) continue;
       const comp = [first];
       seen.add(first);
-      for (const n of comp) for (const x of at.get(n)) { edges.add(x.e.id); if (!seen.has(x.other.node)) { seen.add(x.other.node); comp.push(x.other.node); } }
+      const mine = new Set();
+      for (const n of comp) for (const x of at.get(n)) { mine.add(x.e); if (!seen.has(x.other.node)) { seen.add(x.other.node); comp.push(x.other.node); } }
+      for (const e of mine) edges.add(e.id);
+      const copies = new Map();
+      for (const e of mine) { const c = copyOf(sk, e); if (!copies.has(c)) copies.set(c, []); copies.get(c).push(e.id); }
+      if (copies.size > 1) {
+        const parts = [...copies.values()].map((l) => closedRegions(sk, l));
+        if (parts.reduce((n, q) => n + q.edges.size, 0) === mine.size) { for (const q of parts) loops.push(...q.loops); continue; }
+      }
       if (comp.every((n) => at.get(n).length % 2 === 0)) {
-        for (const n of comp) while (at.get(n).length) {
-          const items = [];
-          let x = at.get(n)[0];
-          for (;;) { items.push(item(x)); drop(x); if (x.other.node === n) break; x = at.get(x.other.node)[0]; }
-          loops.push({ items, closed: true });
+        let run = [];
+        const odd = new Set();
+        for (const x of ends.filter((y) => y.role === 'p1' && mine.has(y.e)).sort((p, q) => p.e.id - q.e.id)) {
+          run.push(x);
+          for (const n of [x.node, x.other.node]) if (!odd.delete(n)) odd.add(n);
+          if (!odd.size) { walk(run); run = []; }
         }
         continue;
       }
@@ -4346,6 +4375,99 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       loops.push(outer);
     }
     return { loops, edges };
+  }
+  /* A closed outline (a chain, or a circle alone) as curves, for lies(). Each
+     arc has its ends too, a and b, as a line has. */
+  function outlineOf(sk, ch) {
+    const curves = ch.items.map(({ e }) => {
+      const C = curveOf(sk, e);
+      if (e.type === 'arc') { const a = sk.P(e.p1), b = sk.P(e.p2); Object.assign(C, { ax: a.x, ay: a.y, bx: b.x, by: b.y }); }
+      return C;
+    });
+    const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    for (const C of curves) {
+      const [x0, y0, x1, y1] = C.k === 'circ' ? [C.cx - C.r, C.cy - C.r, C.cx + C.r, C.cy + C.r] : [Math.min(C.ax, C.bx), Math.min(C.ay, C.by), Math.max(C.ax, C.bx), Math.max(C.ay, C.by)];
+      box.x0 = Math.min(box.x0, x0); box.y0 = Math.min(box.y0, y0); box.x1 = Math.max(box.x1, x1); box.y1 = Math.max(box.y1, y1);
+    }
+    const of = copyOf(sk, ch.items[0].e);
+    return { curves, box, of: ch.items.every((it) => copyOf(sk, it.e) === of) ? of : 0 };
+  }
+  /* Where the outline A runs: 1 inside B, 2 outside, 3 both, 0 along it all the
+     way. Each curve is cut where it meets B, so a middle tells for a piece. */
+  function lies(A, B) {
+    const tol = 1e-6 * Math.max(1, ...[A.box, B.box].flatMap((b) => [b.x0, b.y0, b.x1, b.y1]).map(Math.abs));
+    const inside = (x, y) => {
+      let odd = false;
+      for (const C of B.curves) {
+        const within = C.k === 'circ' && hyp(x - C.cx, y - C.cy) < C.r;
+        if (C.full) { if (within) odd = !odd; continue; }
+        if (C.ay > y !== C.by > y && x < C.ax + (y - C.ay) * (C.bx - C.ax) / (C.by - C.ay)) odd = !odd;
+        // Between an arc and its chord: on the right of it, as arcs turn counter-clockwise.
+        if (within && (C.bx - C.ax) * (y - C.ay) < (C.by - C.ay) * (x - C.ax)) odd = !odd;
+      }
+      return odd;
+    };
+    let got = 0;
+    for (const C of A.curves) {
+      const end = C.k === 'seg' ? 1 : C.full ? TAU : C.sweep, ts = [0, end];
+      const cut = (x, y) => { const t = curveParam(C, x, y); if (t > 0 && t < end) ts.push(t); };
+      for (const D of B.curves) {
+        for (const p of intersectCurves(C, D)) cut(p.x, p.y);
+        // Curves that run along each other part at a corner.
+        if (!D.full) for (const [x, y] of [[D.ax, D.ay], [D.bx, D.by]]) if (closestOnCurve(C, x, y).d < tol) cut(x, y);
+      }
+      ts.sort((a, b) => a - b);
+      for (let i = 1; i < ts.length; i++) {
+        if (ts[i] - ts[i - 1] < 1e-9) continue;
+        const t = (ts[i - 1] + ts[i]) / 2;
+        const x = C.k === 'seg' ? C.ax + t * (C.bx - C.ax) : C.cx + C.r * Math.cos((C.full ? 0 : C.a1) + t), y = C.k === 'seg' ? C.ay + t * (C.by - C.ay) : C.cy + C.r * Math.sin((C.full ? 0 : C.a1) + t);
+        if (B.curves.some((D) => closestOnCurve(D, x, y).d < tol)) continue;
+        // A little aside, never in line with a corner or a chord of B.
+        got |= inside(x + 0.31 * tol, y + 0.17 * tol) ? 1 : 2;
+        if (got === 3) return 3;
+      }
+    }
+    return got;
+  }
+  /* How to paint closed outlines that have the same fill. One that is all inside
+     another is a hole in it, an island when that one is a hole, and so on; but
+     a copy of a library shape is an object of its own, never a hole in what it
+     lies on. Outlines that only overlap are both painted in full.
+     - layers: [{ shapes, cuts }], each to paint at once with the even-odd rule,
+       outside the cuts (holes that overlap other holes).
+     - within: for each outline, the indices of those it is a hole or an island
+       of, the nearest first. */
+  function fillLayers(sk, shapes) {
+    const O = shapes.map((ch) => outlineOf(sk, ch)), all = shapes.map((_, i) => i);
+    const holders = all.map(() => []), over = all.map(() => new Set());
+    for (const i of all) for (let j = i + 1; j < O.length; j++) {
+      const a = O[i].box, b = O[j].box;
+      if (a.x0 >= b.x1 || b.x0 >= a.x1 || a.y0 >= b.y1 || b.y0 >= a.y1) continue;
+      const u = lies(O[i], O[j]), v = lies(O[j], O[i]), same = O[i].of === O[j].of;
+      if (u === 2 && v === 2) continue;
+      if (same && u === 1) holders[i].push(j);
+      else if (same && v === 1) holders[j].push(i);
+      else { over[i].add(j); over[j].add(i); }
+    }
+    // The nearest holder is the one that has the most itself.
+    const within = all.map(() => []), holes = all.map(() => []);
+    for (const i of all.slice().sort((a, b) => holders[a].length - holders[b].length)) {
+      let p = -1;
+      for (const j of holders[i]) if (holders[j].length < holders[i].length && (p < 0 || holders[j].length >= holders[p].length)) p = j;
+      if (p >= 0) within[i] = [p, ...within[p]];
+      if (within[i].length % 2) holes[p].push(i);
+    }
+    const layers = [], covers = (a, b) => holders[a].includes(b) && !within[a].includes(b);
+    for (const i of all) {
+      if (within[i].length % 2) continue;
+      const kept = [], cuts = [];
+      for (const h of holes[i].sort((a, b) => a - b)) (kept.some((k) => over[k].has(h)) ? cuts : kept).push(h);
+      let l = cuts.length ? null : layers.find((m) => !m.cuts.length && m.plates.every((q) => !over[q].has(i) && !covers(q, i) && !covers(i, q)));
+      if (!l) layers.push(l = { plates: [], shapes: [], cuts });
+      l.plates.push(i);
+      l.shapes.push(i, ...kept);
+    }
+    return { layers: layers.map((l) => ({ shapes: l.shapes.sort((a, b) => a - b).map((i) => shapes[i]), cuts: l.cuts.map((i) => shapes[i]) })), within };
   }
   /* Groups the selection into chains (open or closed) of lines and arcs
      joined end to end, plus standalone circles. */
@@ -4629,7 +4751,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     makeRect, makeCenterRect, make3ptRect, makeSlot, makePolygon, linkChain,
     curveOf, onArc, closestOnCurve, intersectCurves, curveParam, circumcenter,
     trimPlan, trimEntity, cornerAt, filletPreview, filletCorner, mirrorEntities,
-    offsetChains, closedRegions, endNodes, loopThrough, chainPts, cleanLabel, cleanLook, cleanRuns, TEXT_FONTS, VALIGN_KEYS, ARROW_KEYS, planOffset, applyOffset, offRaw,
+    offsetChains, closedRegions, fillLayers, endNodes, loopThrough, chainPts, cleanLabel, cleanLook, cleanRuns, TEXT_FONTS, VALIGN_KEYS, ARROW_KEYS, planOffset, applyOffset, offRaw,
     SHEET_SIZES, SHEET_FIELDS, defaultSheet, sheetPaper, plainSheet, sheetK, cleanSheet, cleanPicture, cleanTemplate,
     buildExample,
 
@@ -5869,14 +5991,16 @@ function silentCtx(ctx) {
 }
 /* Clips what follows to everything but the polygon `pts` (screen points):
    an outline round the page one way, the polygon the other way, which
-   leaves a hole under the nonzero rule that every context uses. */
-function clipOut(R, pts) {
+   leaves a hole under the nonzero rule that every context uses. With trace(),
+   that draws the hole itself, the polygon only tells which way it turns. */
+function clipOut(R, pts, trace) {
   const ctx = R.ctx, m = 1000, outline = [[-m, -m], [R.W + m, -m], [R.W + m, R.H + m], [-m, R.H + m]];
   const turn = (P) => P.reduce((sum, [x, y], i) => { const [u, v] = P[(i + 1) % P.length]; return sum + x * v - u * y; }, 0);
-  const hole = Math.sign(turn(pts)) === Math.sign(turn(outline)) ? pts.slice().reverse() : pts;
+  const same = Math.sign(turn(pts)) === Math.sign(turn(outline)), flip = (P) => (same ? P.slice().reverse() : P);
   const ext = ctx.ext ? ctx.ext.slice() : null;
   ctx.beginPath();
-  for (const P of [outline, hole]) { P.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); }
+  for (const P of trace ? [flip(outline)] : [outline, flip(pts)]) { P.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); }
+  if (trace) trace();
   ctx.clip();
   // The outline is not part of the drawing: exports measure the page from what is drawn.
   if (ext) ctx.ext = ext;
@@ -14822,10 +14946,10 @@ function pmSheet(out) {
 
 /* ---------- fills: circles and closed outlines ---------- */
 /* A fill is a style of the curves that bound a region. A circle fills on
-   its own; lines and arcs fill when they close a loop. Regions with the
-   same color and opacity are painted together with the even-odd rule, so
-   a filled hole inside a filled plate stays empty. Outlines that meet at a
-   corner or share an edge are told apart by their fill (K.closedRegions). */
+   its own; lines and arcs fill when they close a loop. Among regions with the
+   same color and opacity, a filled hole inside a filled plate stays empty,
+   and those that overlap are both painted (K.fillLayers). Outlines that meet
+   at a corner or share an edge are told apart by their fill (K.closedRegions). */
 const FILL_OPACITY = 0.25;
 const fillKey = (st) => st.fill + '|' + (st.fillOp === undefined ? FILL_OPACITY : st.fillOp);
 function filledLoops(sk) {
@@ -14857,7 +14981,12 @@ function unfilledEdges(sk) {
   return [...sk.ents.values()].filter((e) => (e.type === 'line' || e.type === 'arc') && !e.construction && e.style && e.style.fill && sk.entVisible(e.id) && !shown.has(e.id)).map((e) => e.id);
 }
 function traceLoop(R, ch) {
-  const sk = app.sk, ctx = R.ctx;
+  const sk = app.sk, ctx = R.ctx, o = ch.items[0].e;
+  if (o.type === 'circle') {
+    const c = sk.P(o.c), [x, y] = R.toS(c.x, c.y), r = Math.max(sk.X[o.r] * R.s, 0.01);
+    ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); ctx.closePath();
+    return;
+  }
   ch.items.forEach((it, i) => {
     const e = it.e;
     if (e.type === 'line') {
@@ -14871,9 +15000,17 @@ function traceLoop(R, ch) {
   });
   ctx.closePath();
 }
-/* The fills to paint, in order: those of the same level and look are painted
-   at once. A shape is a chain of lines and arcs, or a circle alone. The level
-   of a chain is that of most of its edges: it can share some with another. */
+/* Keeps what follows out of a closed outline. */
+function cutLoop(R, ch) {
+  const sk = app.sk, o = ch.items[0].e, c = o.type === 'circle' && sk.P(o.c);
+  // A circle is traced clockwise on the screen.
+  const pts = c ? [0, 1, 2].map((i) => ({ x: c.x + sk.X[o.r] * Math.cos(i * TAU / 3), y: c.y - sk.X[o.r] * Math.sin(i * TAU / 3) })) : K.chainPts(sk, ch);
+  clipOut(R, pts.map((p) => R.toS(p.x, p.y)), () => traceLoop(R, ch));
+}
+/* The fills to paint, in order: those of the same level and look go together,
+   in layers (K.fillLayers). A shape is a chain of lines and arcs, or a circle
+   alone. The level of a chain is that of most of its edges: it can share some
+   with another. */
 function fillGroups(sk) {
   const { loops, circles } = filledLoops(sk), groups = new Map();
   for (const ch of [...loops, ...circles.map((e) => ({ items: [{ e }] }))]) {
@@ -14881,20 +15018,15 @@ function fillGroups(sk) {
     if (!groups.has(k)) groups.set(k, { z, st, shapes: [] });
     groups.get(k).shapes.push(ch);
   }
-  return [...groups.values()];
+  return [...groups.values()].map((g) => Object.assign(g, K.fillLayers(sk, g.shapes)));
 }
 function drawFills(R, groups, level) {
-  const sk = app.sk, ctx = R.ctx;
-  for (const { z, st, shapes } of groups) {
-    if (z !== level) continue;
+  const ctx = R.ctx;
+  for (const { z, st, layers } of groups) for (const { shapes, cuts } of z === level ? layers : []) {
     ctx.save();
+    for (const ch of cuts) cutLoop(R, ch);
     ctx.beginPath();
-    for (const ch of shapes) {
-      const e = ch.items[0].e;
-      if (e.type !== 'circle') { traceLoop(R, ch); continue; }
-      const c = sk.P(e.c), [x, y] = R.toS(c.x, c.y), r = Math.max(sk.X[e.r] * R.s, 0.01);
-      ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); ctx.closePath();
-    }
+    for (const ch of shapes) traceLoop(R, ch);
     ctx.fillStyle = colorOf(st.fill, R.dark) || '#888888';
     ctx.globalAlpha = st.fillOp === undefined ? FILL_OPACITY : st.fillOp;
     ctx.fill('evenodd');
@@ -14995,10 +15127,9 @@ function stackState() {
     const id = +k.slice(1), o = k[0] === 'p' ? sk.pictures.get(id) : k[0] === 'n' ? sk.notes.get(id) : k[0] === 'e' ? sk.itemOf(id) : null;
     if (o && !o.origin) picks.add(o);
   }
-  const fills = fillGroups(sk).flatMap((g, n) => g.shapes.map((ch) => {
-    const edges = ch.items.map((it) => it.e), e = edges[0], c = e.type === 'circle' && sk.P(e.c);
-    const pts = c ? Array.from({ length: 24 }, (_, i) => ({ x: c.x + sk.X[e.r] * Math.cos(i * TAU / 24), y: c.y + sk.X[e.r] * Math.sin(i * TAU / 24) })) : K.chainPts(sk, ch);
-    return { g, n, edges, flat: pts.flatMap((p) => [p.x, p.y]), box: drawnBox(edges.map((x) => keyE(x.id))) };
+  const fills = fillGroups(sk).flatMap((g, n) => g.shapes.map((ch, i) => {
+    const edges = ch.items.map((it) => it.e);
+    return { g, n, edges, within: g.within[i].map((j) => g.shapes[j]), ch, box: drawnBox(edges.map((x) => keyE(x.id))) };
   }));
   const taken = (f) => f.edges.every((e) => picks.has(e)), add = (es) => es.forEach((e) => picks.add(e));
   const segs = segsOf([...picks]), whole = fills.filter(taken);
@@ -15006,9 +15137,7 @@ function stackState() {
   const more = segs.flatMap((e) => (whole.some((f) => f.edges.includes(e)) ? [] : fills.filter((f) => f.edges.includes(e))));
   for (const f of more) add(f.edges);
   add(fillTargets(segs.filter((e) => !whole.some((f) => f.edges.includes(e)))));
-  const inside = (a, b) => { let n = 0; for (let i = 0; i < a.flat.length; i += 2) if (inPoly(b.flat, a.flat[i], a.flat[i + 1])) n++; return n > a.flat.length / 4; };
-  const within = (a, b) => a.x0 >= b.x0 && a.y0 >= b.y0 && a.x1 <= b.x1 && a.y1 <= b.y1;
-  for (const f of fills.filter(taken)) for (const h of fills) if (h !== f && h.g === f.g && within(h.box, f.box) && inside(h, f)) add(h.edges);
+  for (const f of fills.filter(taken)) for (const h of fills) if (h.within.includes(f.ch)) add(h.edges);
   const drawn = (kind, z, items, mine) => ({
     items,
     areas: kind === 'p' ? items.filter((p) => !p.hidden).map((p) => ({ n: 0, box: drawnBox(['p' + p.id]) })) : kind === 'e' ? fills.filter((f) => f.g.z === z && taken(f) === mine) : [],
