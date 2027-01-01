@@ -1344,18 +1344,16 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       if (e.owner) {
         const n = this.notes.get(e.owner);
         if (!n) return this.entVisible(e.owner);
-        const g = this.groups.get(n.group), l = this.layers.get(n.layer);
-        return !n.hidden && !(g && g.hidden) && !(l && l.hidden);
+        const l = this.layers.get(n.layer);
+        return !n.hidden && !this.groupHidden(n.group) && !(l && l.hidden);
       }
       if (e.hidden || e.off || (this.hideConstruction && e.construction)) return false;
-      if (e.group) { const g = this.groups.get(e.group); if (g && g.hidden) return false; }
-      return true;
+      return !(e.group && this.groupHidden(e.group));
     }
     conVisible(c) {
       if (c.off) return false;
       if (c.dim) {
-        if (c.hidden) return false;
-        if (c.group) { const g = this.groups.get(c.group); if (g && g.hidden) return false; }
+        if (c.hidden || (c.group && this.groupHidden(c.group))) return false;
       }
       for (const r of c.refs) if (!this.entVisible(r)) return false;
       return true;
@@ -1381,7 +1379,18 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       return null;
     }
 
-    /* ---- groups and note layers ---- */
+    /* ---- groups and note layers ----
+       A copy of a shape is a group with tpl. It can be in a group of the user
+       (its own group field), which then hides and colors it too. */
+    groupOver(id) { const g = this.groups.get(id); return (g && g.group) || id; }
+    groupHidden(id) {
+      const g = this.groups.get(id);
+      return !!g && (g.hidden || (!!g.group && this.groups.get(g.group).hidden));
+    }
+    groupColor(id) {
+      const g = this.groups.get(id);
+      return (g && (g.color || (g.group && this.groups.get(g.group).color))) || null;
+    }
     addGroup(name, color) {
       const id = this._id();
       if (!name) { this.counters.group = (this.counters.group || 0) + 1; name = 'Group ' + this.counters.group; }
@@ -1559,7 +1568,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         }
         constraints.push(o);
       }
-      const groups = [...this.groups.values()].map((g) => Object.assign({ id: g.id, name: g.name, color: g.color || null, hidden: !!g.hidden }, g.tpl ? { tpl: g.tpl } : {}, g.tpl && g.size ? { size: g.size.slice() } : {}, g.tpl && g.fill ? { fill: g.fill } : {}));
+      const groups = [...this.groups.values()].map((g) => Object.assign({ id: g.id, name: g.name, color: g.color || null, hidden: !!g.hidden }, g.tpl ? { tpl: g.tpl } : {}, g.group ? { group: g.group } : {}, g.tpl && g.size ? { size: g.size.slice() } : {}, g.tpl && g.fill ? { fill: g.fill } : {}));
       const layers = [...this.layers.values()].map((l) => ({ id: l.id, name: l.name, color: l.color || null, hidden: !!l.hidden, locked: !!l.locked }));
       const notes = [...this.notes.values()].map((n) => {
         const o = JSON.parse(JSON.stringify(n));
@@ -1602,10 +1611,13 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
           G.tpl = g.tpl | 0;
           if (Array.isArray(g.size) && g.size.length === 2 && g.size.every((v) => v > 0 && Number.isFinite(v))) G.size = g.size.map(Number);
           if (cleanColor(g.fill)) G.fill = g.fill;
+          if (g.group | 0) G.group = g.group | 0;
         }
       }
       for (const o of arr(j.templates)) { const t = cleanTemplate(o); if (t) sk.templates.set(t.id, t); }
       for (const g of sk.groups.values()) if (g.tpl && !sk.templates.has(g.tpl)) delete g.tpl;
+      // Only a copy can be in a group, and not in another copy.
+      for (const g of sk.groups.values()) if (g.group) { const o = sk.groups.get(g.group); if (!g.tpl || !o || o.tpl) delete g.group; }
       const grp = (v) => (sk.groups.has(v | 0) ? v | 0 : 0);
       const mk = (pj, owner, role) => {
         const id = pj.id | 0;
@@ -5005,8 +5017,7 @@ function dashPattern(key, w) {
    status (blue under defined, black fully defined). */
 function lookColor(R, e, src) {
   const st = (src && src.style) || {};
-  const g = src && src.group ? app.sk.groups.get(src.group) : null;
-  const custom = st.color || (g && g.color) || null;
+  const custom = st.color || (src && src.group && app.sk.groupColor(src.group)) || null;
   const status = app.an ? app.an.entStatus.get(e.id) : 'under';
   if (R.exp) return custom ? colorOf(custom, R.dark) : (e.construction || (src && src.construction) ? R.pal.construct : R.pal.ink);
   if (status === 'over') return R.pal.over;
@@ -5343,7 +5354,7 @@ function hotSet() {
   if (app.hoverCon) { const c = app.sk.cons.get(app.hoverCon); if (c) c.refs.forEach((r) => s.add(r)); }
   if (app.hoverGroup) {
     for (const e of app.sk.ents.values()) {
-      if (app.hoverGroup === 'construction' ? !e.construction : e.group !== app.hoverGroup) continue;
+      if (app.hoverGroup === 'construction' ? !e.construction : !e.group || app.sk.groupOver(e.group) !== app.hoverGroup) continue;
       s.add(e.id);
       for (const p of app.sk.ownedPoints(e.id)) s.add(p);
     }
@@ -8018,6 +8029,7 @@ function deleteCons(ids) {
   commit(before);
 }
 function deleteSelection() {
+  if (!app.sel.length && !ownGroups().some((g) => app.selGroups.includes(g.id)) && app.selGroups.length) { toast('The selected copy is hidden. Press H to show it before deleting it.'); return; }
   if (!app.sel.length && app.selGroups.length) { toast('The selected group is hidden. Press H to show it before deleting what is in it, or use Ungroup from its menu.'); return; }
   if (!app.sel.length) { toast('Select something to delete first.'); return; }
   const part = partOfCopy(app.sel);
@@ -8064,6 +8076,7 @@ function clipFragment(keys) {
   const constraints = j.constraints.filter((c) => c.type !== 'fix' && c.refs.every((r) => inside.has(r)));
   const notes = j.notes.filter((n) => noteIds.has(n.id));
   const groupIds = new Set([...entities, ...constraints, ...notes].map((o) => o.group).filter(Boolean));
+  for (const g of j.groups) if (g.group && groupIds.has(g.id)) groupIds.add(g.group);
   const layerIds = new Set(notes.map((n) => n.layer));
   const groups = j.groups.filter((g) => groupIds.has(g.id));
   // The templates of copied instances go along, with the values they share,
@@ -8160,7 +8173,7 @@ function pasteClip(text, at, by) {
     if (!gid) return 0;
     if (!groups.has(gid)) {
       const g = F.groups.get(gid), mine = sk.groups.get(gid);
-      if (g && g.tpl && tplMap.has(g.tpl)) { const ng = sk.addGroup(g.name, g.color); Object.assign(sk.groups.get(ng), { tpl: tplMap.get(g.tpl) }, g.size ? { size: g.size.slice() } : null, g.fill ? { fill: g.fill } : null); groups.set(gid, ng); }
+      if (g && g.tpl && tplMap.has(g.tpl)) { const ng = sk.addGroup(g.name, g.color); Object.assign(sk.groups.get(ng), { tpl: tplMap.get(g.tpl) }, g.size ? { size: g.size.slice() } : null, g.fill ? { fill: g.fill } : null, g.group ? { group: groupOf(g.group) } : null); groups.set(gid, ng); }
       else groups.set(gid, !g ? 0 : mine && mine.name === g.name && !mine.tpl ? gid : sk.addGroup(g.name, g.color));
     }
     return groups.get(gid);
@@ -9216,22 +9229,15 @@ function pmLabelOf(out, curves) {
   }
   out.push(sec('Label', ...kids));
 }
-function itemOf(key) {
-  const id = +key.slice(1);
-  if (key[0] === 'e') { const e = app.sk.get(id); return e ? app.sk.get(app.sk.topOf(id)) : null; }
-  if (key[0] === 'c') { const c = app.sk.cons.get(id); return c && c.dim ? c : null; }
-  return null;
-}
 function pmOrganize(out, keys) {
-  const sk = app.sk;
-  const items = keys.map(itemOf).filter((it) => it && !it.origin);
+  const items = keysToItems(keys);
   if (!items.length) return;
   const gs = items.map((it) => it.group || 0);
   const same = gs.every((g) => g === gs[0]);
   const sel = el('select', { class: 'select', id: 'pmGroup' });
   if (!same) sel.append(el('option', { value: '', text: 'Several groups', disabled: true }));
   sel.append(el('option', { value: '0', text: 'No group' }));
-  for (const g of sk.groups.values()) sel.append(el('option', { value: String(g.id), text: g.name }));
+  for (const g of ownGroups()) sel.append(el('option', { value: String(g.id), text: g.name }));
   sel.append(el('option', { value: 'new', text: 'New group…' }));
   sel.value = same ? String(gs[0]) : '';
   sel.addEventListener('change', () => { if (sel.value === 'new') groupSelection(keys); else setItemsGroup(keys, +sel.value); });
@@ -10003,7 +10009,8 @@ function buildDXF() {
   for (const g of sk.groups.values()) {
     const nm = dxfName(g.name, used);
     groupLayer.set(g.id, nm);
-    layers.set(nm, g.color ? aciOf(colorOf(g.color, false)) : 7);
+    const color = sk.groupColor(g.id);
+    layers.set(nm, color ? aciOf(colorOf(color, false)) : 7);
   }
   const props = (e) => {
     const out = ['8', e.group && groupLayer.has(e.group) ? groupLayer.get(e.group) : '0'];
@@ -10538,7 +10545,7 @@ function isNoteTool(name) { return Object.prototype.hasOwnProperty.call(NOTE_TOO
 function noteLayerOf(n) { return app.sk.layers.get(n.layer) || null; }
 function noteVisible(n) {
   if (n.hidden) return false;
-  if (n.group) { const g = app.sk.groups.get(n.group); if (g && g.hidden) return false; }
+  if (n.group && app.sk.groupHidden(n.group)) return false;
   const l = noteLayerOf(n);
   return !l || !l.hidden;
 }
@@ -12222,11 +12229,15 @@ function renameInline(span, value, onCommit, label = 'Name') {
 }
 
 /* ---------- groups ---------- */
+/* What can be put in a group, among these keys. A copy of a shape goes in
+   whole: its item is the copy itself (its own group), whatever is selected in it. */
 function keysToItems(keys) {
   const sk = app.sk, out = [], seen = new Set();
   for (const k of keys) {
-    const id = +k.slice(1);
-    if (k[0] === 'e') {
+    const id = +k.slice(1), copy = instOf(k);
+    if (copy) {
+      if (!seen.has('g' + copy)) { seen.add('g' + copy); out.push(sk.groups.get(copy)); }
+    } else if (k[0] === 'e') {
       const top = sk.topOf(id), e = sk.get(top);
       if (!e || e.origin || seen.has('e' + top)) continue;
       seen.add('e' + top); out.push(e);
@@ -12239,6 +12250,7 @@ function keysToItems(keys) {
 }
 function groupMembers(gids) {
   const sk = app.sk, set = new Set(gids), keys = [];
+  for (const g of sk.groups.values()) if (g.group && set.has(g.group)) set.add(g.id); // the copies in them
   for (const e of sk.ents.values()) if (e.group && set.has(e.group) && !(e.type === 'point' && e.owner)) keys.push(keyE(e.id));
   for (const c of sk.cons.values()) if (c.dim && c.group && set.has(c.group)) keys.push(keyC(c.id));
   for (const n of sk.notes.values()) if (n.group && set.has(n.group)) keys.push(keyN(n.id));
@@ -12270,7 +12282,7 @@ function ungroupGroups(gids) {
   const sk = app.sk, set = new Set(gids);
   if (!set.size) return;
   const before = snapshot();
-  for (const g of set) detachInstance(g);
+  for (const g of sk.groups.values()) if (set.has(g.group)) delete g.group; // the copies in them stay copies
   for (const e of sk.ents.values()) if (e.group && set.has(e.group)) delete e.group;
   for (const c of sk.cons.values()) if (c.group && set.has(c.group)) delete c.group;
   for (const n of sk.notes.values()) if (n.group && set.has(n.group)) delete n.group;
@@ -12286,7 +12298,10 @@ function ungroupSelection() {
     for (const it of items) delete it.group;
     commit(before);
     toast('Removed ' + items.length + ' item' + (items.length === 1 ? '' : 's') + ' from their groups.');
-  } else if (app.selGroups.length) ungroupGroups(app.selGroups.slice());
+    return;
+  }
+  const own = ownGroups().map((g) => g.id).filter((g) => app.selGroups.includes(g));
+  if (own.length) ungroupGroups(own);
   else toast('Select grouped items, or a group in the Browser, to ungroup.');
 }
 function renameGroup(gid, name) {
@@ -12314,18 +12329,18 @@ function selectGroupRow(gid, add) {
 
 /* ---------- hide and show ---------- */
 function hideTargets() {
-  const sk = app.sk, t = { groups: new Set(app.selGroups), ents: new Set(), dims: new Set(), notes: new Set() };
+  const sk = app.sk, t = { groups: new Set(app.selGroups.map((g) => sk.groupOver(g))), ents: new Set(), dims: new Set(), notes: new Set() };
   for (const k of app.sel) {
     const id = +k.slice(1);
     if (k[0] === 'e') {
       const top = sk.itemOf(id);
       if (!top || top.origin) continue;
-      if (top.group) t.groups.add(top.group); else (sk.notes.has(top.id) ? t.notes : t.ents).add(top.id);
+      if (top.group) t.groups.add(sk.groupOver(top.group)); else (sk.notes.has(top.id) ? t.notes : t.ents).add(top.id);
     } else if (k[0] === 'c') {
       const c = sk.cons.get(id);
       if (!c || !c.dim) continue;
-      if (c.group) t.groups.add(c.group); else t.dims.add(c.id);
-    } else if (k[0] === 'n') { const n = sk.notes.get(id); if (n && n.group && sk.groups.has(n.group)) t.groups.add(n.group); else t.notes.add(id); }
+      if (c.group) t.groups.add(sk.groupOver(c.group)); else t.dims.add(c.id);
+    } else if (k[0] === 'n') { const n = sk.notes.get(id); if (n && n.group && sk.groups.has(n.group)) t.groups.add(sk.groupOver(n.group)); else t.notes.add(id); }
   }
   return t;
 }
@@ -12566,31 +12581,34 @@ function builtinRow() {
     btn('i-relation', 'Relations', relShown(), setShowRel, 'The badges of the relations (horizontal, tangent…). The drawing remembers it.', 'Shift+R'),
     btn('i-dim', 'Dimensions', app.showDims, setShowDims, 'All the dimensions and their values.', 'Shift+D'), cons);
 }
+/* The groups the user made. A copy of a shape is a group too, but for the user
+   it is one element: it is not listed with them. */
+const ownGroups = () => [...app.sk.groups.values()].filter((g) => !g.tpl);
 function groupsSection() {
-  const sk = app.sk;
+  const sk = app.sk, own = ownGroups();
   const counts = new Map();
   for (const e of sk.ents.values()) if (e.group && !(e.type === 'point' && e.owner)) counts.set(e.group, (counts.get(e.group) || 0) + 1);
   for (const c of sk.cons.values()) if (c.dim && c.group) counts.set(c.group, (counts.get(c.group) || 0) + 1);
+  for (const g of sk.groups.values()) if (g.group) counts.set(g.group, (counts.get(g.group) || 0) + 1); // a copy counts for one
   const box = el('section', { class: 'sb-sec', 'aria-label': 'Groups' },
     sectionHead('Groups', miniBtn('i-plus', 'Group the selection (Ctrl+G)', () => groupSelection(app.sel.slice()))));
   const list = el('ul', { class: 'sb-list', role: 'listbox', 'aria-multiselectable': 'true', 'aria-label': 'Groups' });
   box.append(builtinRow(), list);
-  if (!sk.groups.size) {
+  if (!own.length) {
     box.append(el('p', { class: 'sb-empty' }, 'Select geometry or dimensions and press ', el('kbd', { text: 'Ctrl+G' }), ' to group them. Groups can be colored and hidden together.'));
     return box;
   }
-  for (const g of sk.groups.values()) list.append(groupRow(g, counts.get(g.id) || 0));
+  for (const g of own) list.append(groupRow(g, counts.get(g.id) || 0));
   box.append(el('p', { class: 'sb-empty', style: 'margin-top:6px' }, 'Click a group to select it. ', el('kbd', { text: 'H' }), ' hides the selected groups and shows them again.'));
   return box;
 }
 function groupRow(g, count) {
-  const sk = app.sk;
   const row = el('li', { class: 'sb-row' + (g.hidden ? ' off' : ''), role: 'option', 'aria-selected': String(app.selGroups.includes(g.id)), 'data-gid': String(g.id), title: g.name });
   const eye = miniBtn(g.hidden ? 'i-hide' : 'i-eye', g.hidden ? 'Show group' : 'Hide group', (e) => { e.stopPropagation(); setGroupHidden([g.id], !g.hidden); }, g.hidden ? '' : 'on');
   const chip = el('button', { class: 'chip' + (g.color ? '' : ' none'), type: 'button', title: 'Group color: ' + (g.color ? colorName(g.color) : 'none'), 'aria-label': 'Group color' });
   if (g.color) chip.style.setProperty('--c', colorOf(g.color, DARK));
   chip.addEventListener('click', (e) => { e.stopPropagation(); openColorPop(chip, g.color || null, 'none', (v) => setGroupColor(g.id, v), 'Group color'); });
-  const name = el('span', { class: 'sb-name', text: g.tpl ? instLabel(g) : g.name });
+  const name = el('span', { class: 'sb-name', text: g.name });
   name.addEventListener('dblclick', (e) => { e.stopPropagation(); renameInline(name, g.name, (v) => renameGroup(g.id, v)); });
   const more = miniBtn('i-more', 'More', (e) => {
     e.stopPropagation();
@@ -12599,7 +12617,6 @@ function groupRow(g, count) {
       ['Select its members', () => selectGroupRow(g.id, false)],
       ['Add the selection to it', () => { const keys = app.sel.slice(); if (!keysToItems(keys).length) toast('Select geometry or dimensions first.'); else setItemsGroup(keys, g.id); }],
       ['Remove the selection from it', () => setItemsGroup(app.sel.filter((k) => { const it = keysToItems([k])[0]; return it && it.group === g.id; }), 0)],
-      ...(g.tpl ? [[sk.templates.get(g.tpl).lib ? 'Detach from the library' : 'Detach from its template', () => detachInstanceUI(g.id)]] : []),
       '-',
       ['Ungroup', () => ungroupGroups([g.id]), true],
     ]);
@@ -12905,13 +12922,6 @@ function withUnseen(keys) {
   for (const g of new Set(keys.map(instOf).filter(Boolean))) if (instMembers(g).every((k) => all.has(k))) for (const k of groupMembers([g])) all.add(k);
   return [...all];
 }
-/* "J123 · JST-GH 4pin": an instance by its own texts, then its group name. */
-function instLabel(g) {
-  const sk = app.sk, t = sk.templates.get(g.tpl);
-  const own = new Set(t ? t.params.filter((p) => p.kind === 'text' && !p.shared).map((p) => p.key) : []);
-  const texts = [...sk.notes.values()].filter((n) => n.group === g.id && own.has(n.tk) && n.text).map((n) => n.text);
-  return texts.length ? texts.join(', ') + ' · ' + g.name : g.name;
-}
 const instancesOf = (tid) => [...app.sk.groups.values()].filter((g) => g.tpl === tid);
 /* A click on a member of an instance selects the whole instance; another
    click, with the instance selected, selects that member alone (to edit a
@@ -12995,8 +13005,9 @@ function syncTemplateTexts() {
     for (const n of [fn, ...list]) if (n !== changed) sameText(n, changed);
   }
 }
-/* An instance left as plain geometry: its sizes stay, no longer linked. */
-function detachInstance(gid, keepGroup) {
+/* An instance left as plain geometry: its sizes stay, no longer linked. It
+   stays together as a group, or joins the one that the copy was in. */
+function detachInstance(gid) {
   const sk = app.sk, g = sk.groups.get(gid);
   if (!g || !g.tpl) return;
   const t = sk.templates.get(g.tpl), vars = new Set(t ? t.params.filter((p) => p.v).map((p) => p.v.toLowerCase()) : []);
@@ -13005,12 +13016,15 @@ function detachInstance(gid, keepGroup) {
   const plain = (o, hide) => { delete o.tk; if (o.off && hide) o.hidden = true; delete o.off; };
   for (const e of sk.ents.values()) if (e.group === gid) plain(e, true);
   for (const c of sk.cons.values()) if (c.tk && c.refs.some((r) => { const e = sk.itemOf(r); return e && e.group === gid; })) plain(c, c.dim);
-  for (const n of sk.notes.values()) if (n.group === gid) { delete n.tk; if (!keepGroup) delete n.group; }
+  for (const n of sk.notes.values()) if (n.group === gid) delete n.tk;
   delete g.tpl; delete g.size; delete g.fill;
+  if (!g.group) return;
+  for (const all of [sk.ents, sk.cons, sk.notes]) for (const o of all.values()) if (o.group === gid) o.group = g.group;
+  sk.groups.delete(gid);
 }
 function detachInstanceUI(gid) {
   const before = snapshot();
-  detachInstance(gid, true);
+  detachInstance(gid);
   commit(before);
   toast('This copy is plain geometry now: you can change any part of it.');
 }
@@ -13756,8 +13770,7 @@ function unseenParts(S) {
   const rel = relShown(), ties = [], top = (id) => S.topOf(id);
   const off = [...S.ents.values()].filter((e) => !e.origin && !(e.type === 'point' && e.owner) && !S.entVisible(e.id));
   for (const c of S.cons.values()) {
-    const g = c.dim && c.group && S.groups.get(c.group);
-    if (c.dim ? c.hidden || !app.showDims || (g && g.hidden) : !rel) c.off = true;
+    if (c.dim ? c.hidden || !app.showDims || (c.group && S.groupHidden(c.group)) : !rel) c.off = true;
     delete c.hidden;
     ties.push(c.refs.map(top));
   }
@@ -13775,8 +13788,8 @@ function shapeParts(t) {
   return withSketch(S, () => {
     const kin = unseenParts(S);
     for (const e of S.ents.values()) {
-      const g = e.group && S.groups.get(e.group);
-      if (g && g.color && !(e.style && e.style.color)) e.style = Object.assign({}, e.style, { color: g.color }); // groups stay behind
+      const color = e.group && S.groupColor(e.group);
+      if (color && !(e.style && e.style.color)) e.style = Object.assign({}, e.style, { color }); // groups stay behind
     }
     const keys = [...S.ents.values()].filter((e) => !e.origin && !(e.type === 'point' && e.owner) && (!e.off || kin.has(e.id))).map((e) => keyE(e.id))
       .concat([...S.notes.values()].filter(noteVisible).map((n) => keyN(n.id)));
