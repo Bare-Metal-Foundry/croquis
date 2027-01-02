@@ -1858,8 +1858,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       id, asset: o.asset, name: String(o.name || 'Picture').slice(0, 80),
       x: +o.x, y: +o.y, w: +o.w, h: +o.h, rot: fin(o.rot) ? +o.rot : 0,
       opacity: fin(o.opacity) ? clamp(+o.opacity, 0.05, 1) : 0.5,
-      locked: !!o.locked, hidden: !!o.hidden, exp: !!o.exp,
-    }, cleanZ(o.z) ? { z: cleanZ(o.z) } : {}, crop ? { crop } : {}, look);
+      locked: !!o.locked, hidden: !!o.hidden,
+    }, cleanZ(o.z) ? { z: cleanZ(o.z) } : {}, crop ? { crop } : {}, o.noExp ? { noExp: true } : {}, look);
   }
   /* crop, on a picture: the part of its image that shows, [left, top, right,
      bottom] as fractions of the image from its top left corner; absent when it
@@ -8975,10 +8975,10 @@ function pmActions() {
   };
   const pics = selPictures();
   if (pics.length === app.sel.length) {
-    const all = (key) => pics.every((id) => app.sk.pictures.get(id)[key]), exp = all('exp'), locked = all('locked');
-    const flip = (key, icon, title) => { const b = btn(icon, title, () => { const v = !all(key); patchPictures(pics, (p) => { p[key] = v; }); }, all(key)); b.classList.add('tog'); return b; };
-    return [flip('exp', 'i-export', exp ? 'In the PDF, SVG and PNG exports: click to leave it out' : 'Left out of the exports: click to put it in the PDF, SVG and PNG'),
-      flip('locked', locked ? 'i-lock' : 'i-unlock', locked ? 'Locked, so it cannot be picked on the drawing: click to unlock it' : 'Lock it in place, so that it cannot be picked on the drawing'),
+    const all = (key) => pics.every((id) => app.sk.pictures.get(id)[key]), left = all('noExp'), locked = all('locked');
+    const flip = (icon, title, on, change) => { const b = btn(icon, title, () => patchPictures(pics, change), on); b.classList.add('tog'); return b; };
+    return [flip('i-export', left ? 'Left out of the exports: click to put it in the PDF, SVG and PNG' : 'In the PDF, SVG and PNG exports: click to leave it out', !left, (p) => { if (left) delete p.noExp; else p.noExp = true; }),
+      flip(locked ? 'i-lock' : 'i-unlock', locked ? 'Locked, so it cannot be picked on the drawing: click to unlock it' : 'Lock it in place, so that it cannot be picked on the drawing', locked, (p) => { p.locked = !locked; }),
       btn('i-hide', 'Hide (H)', hideToggle)];
   }
   const curves = selEnts().map((id) => app.sk.get(id)).filter((e) => e && !e.origin && !e.owner), cons = selCons();
@@ -10260,8 +10260,14 @@ class SvgCtx {
     this._pt(x + l, y - top); this._pt(x + l + w, y + low);
   }
 }
+/* What an export shows, pictures included: in a drawing without geometry, the
+   box of the sketch is its origin alone. */
+function exportBox() {
+  const sk = app.sk, geo = sk.bbox(false) || sk.bbox(true), pics = picturesBox((p) => !p.noExp);
+  return pics && sk.ents.size <= 1 ? pics : unionBox(geo, pics);
+}
 function exportView(scale) {
-  const bb = app.sk.bbox(false) || app.sk.bbox(true) || { x0: 0, y0: 0, x1: 100, y1: 100 };
+  const bb = exportBox() || { x0: 0, y0: 0, x1: 100, y1: 100 };
   const pad = 90;
   return { V: { cx: (bb.x0 + bb.x1) / 2, cy: (bb.y0 + bb.y1) / 2, s: scale }, W: Math.max((bb.x1 - bb.x0) * scale + pad * 2, 200), H: Math.max((bb.y1 - bb.y0) * scale + pad * 2, 200) };
 }
@@ -10295,8 +10301,7 @@ function buildSVG(scale) {
 }
 function buildPNG() {
   if (sheetShown()) return buildSheetPNG();
-  const bb = app.sk.bbox(false) || app.sk.bbox(true);
-
+  const bb = exportBox();
   if (!bb) return Promise.resolve(null);
   const real = realOn(), span = Math.max(bb.x1 - bb.x0, bb.y1 - bb.y0, real ? 1e-6 : 1);
   const s0 = real ? 1100 / span : clamp(1100 / span, 0.5, 40), s = real ? 1 / realK() : s0;
@@ -16427,7 +16432,7 @@ async function insertPictureFile(file, at) {
   const c = at || { x: app.V.cx, y: app.V.cy };
   const before = snapshot(), sk = app.sk, pid = sk._id();
   const name = String(file.name || 'Pasted picture').replace(/\.[^.]+$/, '').slice(0, 80) || 'Picture';
-  sk.pictures.set(pid, { id: pid, asset: id, name, x: c.x, y: c.y, w, h, rot: 0, opacity: 0.5, locked: false, hidden: false, exp: false });
+  sk.pictures.set(pid, { id: pid, asset: id, name, x: c.x, y: c.y, w, h, rot: 0, opacity: 0.5, locked: false, hidden: false });
   commit(before);
   if (app.tool !== 'select') setTool('select');
   setMathView(false);
@@ -16478,7 +16483,7 @@ function drawPictures(R, z) {
   if (!sk.pictures.size) return;
   const ctx = R.ctx;
   for (const p of sk.pictures.values()) {
-    if (zOf(p) !== z || p.hidden || (R.exp && !p.exp)) continue;
+    if (zOf(p) !== z || p.hidden || (R.exp && p.noExp)) continue;
     const q = pictureCorners(p), S = (w) => { const [x, y] = R.toS(w.x, w.y); return { x, y }; };
     const TL = S(q.TL), TR = S(q.TR), BL = S(q.BL), BR = S(q.BR);
     const a = assetCache.get(p.asset), cropping = !R.exp && app.tool === 'crop' && cropTarget() === p;
@@ -17184,7 +17189,7 @@ async function buildPDFBytes() {
   const sk = app.sk;
   const dark = isDark(printPalette().sheet);
   for (const p of sk.pictures.values()) {
-    const a = p.exp && !p.hidden ? imageOf(p) : null, back = colorOf(p.back, dark);
+    const a = !p.noExp && !p.hidden ? imageOf(p) : null, back = colorOf(p.back, dark);
     if (!a || !a.img) continue;
     if (!back || /^data:image\/jpeg/.test(assetCache.get(p.asset).url)) { await jpegFor(a); continue; }
     a.on = a.on || {};
@@ -17198,9 +17203,9 @@ async function buildPDFBytes() {
     drawPage(sheetRC(ctx), { sheet: true });
     Wpt = P.w * 72 / 25.4; Hpt = P.h * 72 / 25.4;
   } else {
-    if (!sk.bbox(true) && !sk.notes.size) return null;
     let s = PX_PER_MM;
-    const bb = sk.bbox(true);
+    const bb = unionBox(sk.bbox(true), picturesBox((p) => !p.noExp));
+    if (!bb && !sk.notes.size) return null;
     if (bb) s = Math.min(s, (4800 * PX_PER_MM) / Math.max(bb.x1 - bb.x0, bb.y1 - bb.y0, 1));
     const vw = exportView(s), probe = new SvgCtx();
     // Measured in the font of the PDF, so that the page is cut to what it shows.
