@@ -1210,6 +1210,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     symmetric: { name: 'Symmetric', glyph: 'symmetric' },
     intersection: { name: 'Intersection', glyph: 'intersection' },
     polygon: { name: 'Polygon', glyph: 'polygon' },
+    heading: { name: 'Rotation', glyph: null }, // of a picture, when it is not a multiple of 90°
     equalSweep: { name: 'Mirrored sweep', glyph: null },
     offsetEqual: { name: 'Equal offset', glyph: 'offset' },
   };
@@ -1262,6 +1263,31 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     get(id) { const e = super.get(id); return e === undefined ? this.sides.get(id) : e; }
     has(id) { return super.has(id) || this.sides.has(id); }
     delete(id) { return super.delete(id) || this.sides.delete(id); }
+  }
+  /* ---- the frame of a picture ----
+     A picture is a rectangle for the solver: p.frame has its four corners
+     (points) and its four sides (lines between them), owned by the picture
+     and kept in sk.ents.sides as those of a text, so found by id and never
+     listed. Its place (x and y of its middle, w, h, rot) is read from the
+     corners, and writing one of these moves the corners. p.was has its size,
+     its proportions and the direction of its top side after its last change.
+     Neither is enumerable: Object.assign({}, p) gives a plain record. */
+  const FRAME_ROLES = ['tl', 'tr', 'br', 'bl'], PLACE_KEYS = ['x', 'y', 'w', 'h', 'rot'];
+  const frameIds = (p) => (p && p.frame ? [...FRAME_ROLES, ...SIDE_ROLES].map((r) => p.frame[r]) : []);
+  const near9 = (v) => Math.round(v * 1e9) / 1e9 + 0;
+  function readFrame(sk, p) {
+    const A = sk.P(p.frame.tl), B = sk.P(p.frame.tr), C = sk.P(p.frame.br), D = sk.P(p.frame.bl), ux = B.x - A.x, uy = B.y - A.y;
+    return { x: near9((A.x + C.x) / 2), y: near9((A.y + C.y) / 2), w: near9(hyp(ux, uy)), h: near9(hyp(D.x - A.x, D.y - A.y)), rot: near9(normAng(Math.atan2(uy, ux)) / DEG) % 360 };
+  }
+  function writeFrame(sk, p, g) {
+    const a = ((g.rot % 360) + 360) % 360, q = a % 90 === 0 ? a / 90 : -1;
+    const c = q < 0 ? Math.cos(a * DEG) : [1, 0, -1, 0][q], s = q < 0 ? Math.sin(a * DEG) : [0, 1, 0, -1][q];
+    for (const r of FRAME_ROLES) { const u = BOX_PTS[r][0] * g.w, v = BOX_PTS[r][1] * g.h; sk.setP(p.frame[r], g.x + u * c - v * s, g.y + u * s + v * c); }
+    noteFrame(sk, p);
+  }
+  function noteFrame(sk, p) {
+    const A = sk.P(p.frame.tl), B = sk.P(p.frame.tr), D = sk.P(p.frame.bl), w = hyp(B.x - A.x, B.y - A.y), h = hyp(D.x - A.x, D.y - A.y);
+    p.was = { w, h, k: w / (h || 1e-12), x: (B.x - A.x) / (w || 1e-12), y: (B.y - A.y) / (w || 1e-12) };
   }
   const boxOff = (b, role) => ({ x: BOX_PTS[role][0] * b.w, y: BOX_PTS[role][1] * b.h });
   const defaultCounters = () => ({ point: 0, line: 0, circle: 0, arc: 0, dim: 0, group: 0, layer: 0, link: 0, var: 0, F: 0, M: 0, q: 0, k: 0, c: 0, m: 0, B: 0 });
@@ -1348,7 +1374,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     }
     ownedPoints(id) {
       const e = this.ents.get(id);
-      if (!e) { const n = this.notes.get(id); return [...boxIds(n), ...sideIds(n)]; }
+      if (!e) { const n = this.notes.get(id); return n ? [...boxIds(n), ...sideIds(n)] : frameIds(this.pictures.get(id)); }
       if (e.type === 'line') return [e.p1, e.p2];
       if (e.type === 'circle') return [e.c];
       if (e.type === 'arc') return [e.c, e.p1, e.p2];
@@ -1369,8 +1395,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       const e = this.ents.get(id);
       if (!e) return '?';
       if (e.owner) {
-        const o = this.ents.get(e.owner), n = o ? null : this.notes.get(e.owner);
-        if (n) { const t = String(n.text || '').split('\n')[0]; return 'Text “' + (t.length > 18 ? t.slice(0, 17) + '…' : t) + '” ' + (BOX_NAMES[e.role] || e.role + ' side'); }
+        const o = this.ents.get(e.owner), n = o ? null : this.notes.get(e.owner), p = o || n ? null : this.pictures.get(e.owner);
+        if (n || p) { const t = n ? String(n.text || '').split('\n')[0] : p.name; return (n ? 'Text “' : 'Picture “') + (t.length > 18 ? t.slice(0, 17) + '…' : t) + '” ' + (BOX_NAMES[e.role] || e.role + ' side'); }
         const role = { p1: 'start', p2: 'end', c: 'center' }[e.role] || '';
         return (o ? o.name : '?') + ' ' + role;
       }
@@ -1389,7 +1415,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     removeEnt(id) {
       const e = this.ents.get(id);
       if (!e || e.origin) return;
-      if (e.owner) return this.notes.has(e.owner) ? this.removeNote(e.owner) : this.removeEnt(e.owner);
+      if (e.owner) return this.notes.has(e.owner) ? this.removeNote(e.owner) : this.pictures.has(e.owner) ? this.removePicture(e.owner) : this.removeEnt(e.owner);
       const kill = new Set([id, ...this.ownedPoints(id)]);
       this._freeNoteRefs(kill);
       for (const c of [...this.cons.values()]) if (c.refs.some((r) => kill.has(r))) this.removeCon(c.id);
@@ -1409,8 +1435,10 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     topOf(id) { const e = this.ents.get(id); return e && e.owner ? e.owner : id; }
     /* The text note a point or a side belongs to, or null. */
     textOf(id) { const e = this.ents.get(id); return (e && e.owner && this.notes.get(e.owner)) || null; }
-    /* The entity, or the text note, that an entity id belongs to. */
-    itemOf(id) { const t = this.topOf(id); return this.ents.get(t) || this.notes.get(t) || null; }
+    /* The picture whose frame a point or a line is part of, or null. */
+    picOf(id) { const e = this.ents.get(id); return (e && e.owner && this.pictures.get(e.owner)) || null; }
+    /* The entity, the text note or the picture that an entity id belongs to. */
+    itemOf(id) { const t = this.topOf(id); return this.ents.get(t) || this.notes.get(t) || this.pictures.get(t) || null; }
 
     /* ---- visibility ----
        off: a part of a copy that was hidden when its shape was saved in the
@@ -1419,7 +1447,9 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       const e = this.ents.get(id);
       if (!e) return false;
       if (e.owner) {
-        const n = this.notes.get(e.owner);
+        const n = this.notes.get(e.owner), p = n ? null : this.pictures.get(e.owner);
+        // Without a contour, the frame of a picture is construction geometry.
+        if (p) return !p.hidden && !(this.hideConstruction && !p.border);
         if (!n) return this.entVisible(e.owner);
         const l = this.layers.get(n.layer);
         return !n.hidden && !this.groupHidden(n.group) && !(l && l.hidden);
@@ -1431,7 +1461,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       if (c.off) return false;
       if (c.dim) {
         if (c.hidden || (c.group && this.groupHidden(c.group))) return false;
-      }
+      } else if (c.refs.every((r) => { const p = this.picOf(r); return p && p.locked; })) return false; // a locked picture needs none
       for (const r of c.refs) if (!this.entVisible(r)) return false;
       return true;
     }
@@ -1524,6 +1554,41 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         for (const k of kill) this.ents.delete(k);
       }
       this.notes.delete(id);
+    }
+    /* ---- pictures ----
+       o: a plain record (see cleanPicture). saved: the points and the sides
+       of its frame in a file, as toJSON writes them. */
+    addPicture(o, saved = null) {
+      const sk = this, p = Object.assign({}, o), f = {}, at = { x: +o.x, y: +o.y, w: +o.w, h: +o.h, rot: +o.rot || 0 };
+      for (const r of FRAME_ROLES) {
+        const z = saved ? saved[r] : { id: this._id(), x: 0, y: 0 };
+        this.ents.sides.set(z.id, { id: z.id, type: 'point', x: this._param(z.x), y: this._param(z.y), owner: p.id, role: r, construction: false, origin: false, name: '' });
+        f[r] = z.id;
+      }
+      for (const r of SIDE_ROLES) {
+        const id = f[r] = saved ? saved[r] : this._id(), [a, b] = BOX_SIDES[r];
+        this.ents.sides.set(id, { id, type: 'line', p1: f[a], p2: f[b], owner: p.id, role: r, get construction() { return !p.border; }, name: '' });
+      }
+      Object.defineProperties(p, { frame: { value: f }, was: { value: null, writable: true } });
+      for (const key of PLACE_KEYS) {
+        Object.defineProperty(p, key, {
+          enumerable: true, configurable: true, get: () => readFrame(sk, p)[key],
+          set(v) { const g = readFrame(sk, p); if (g[key] !== +v) { g[key] = +v; writeFrame(sk, p, g); } },
+        });
+      }
+      this.pictures.set(p.id, p);
+      const now = readFrame(this, p), eps = 1e-6 * Math.max(1, at.w, at.h);
+      if (saved && ['x', 'y', 'w', 'h'].every((k) => Math.abs(now[k] - at[k]) < eps) && Math.abs(wrapPi((now.rot - at.rot) * DEG)) < 1e-6) noteFrame(this, p); else writeFrame(this, p, at);
+      return p;
+    }
+    removePicture(id) {
+      const p = this.pictures.get(id);
+      if (!p) return;
+      const kill = new Set(frameIds(p));
+      this._freeNoteRefs(kill);
+      for (const c of [...this.cons.values()]) if (c.refs.some((r) => kill.has(r))) this.removeCon(c.id);
+      for (const k of kill) this.ents.delete(k);
+      this.pictures.delete(id);
     }
     nextNoteLabel(type) {
       const p = NOTE_PREFIX[type];
@@ -1662,7 +1727,10 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       if (typeof this.showRel === 'boolean') out.showRel = this.showRel;
       if (this.sheet) out.sheet = JSON.parse(JSON.stringify(this.sheet));
       if (cleanReal(this.real)) out.real = cleanReal(this.real);
-      if (this.pictures.size) out.pictures = [...this.pictures.values()].map((p) => Object.assign({}, p));
+      if (this.pictures.size) {
+        out.pictures = [...this.pictures.values()].map((p) => Object.assign({}, p, { frame: Object.assign(
+          Object.fromEntries(FRAME_ROLES.map((r) => [r, Object.assign({ id: p.frame[r] }, this.P(p.frame[r]))])), Object.fromEntries(SIDE_ROLES.map((r) => [r, p.frame[r]]))) }));
+      }
       if (this.templates.size) out.templates = [...this.templates.values()].map((t) => JSON.parse(JSON.stringify(t)));
       return out;
     }
@@ -1677,6 +1745,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       for (const o of j.entities) { scan(o); if (o) { scan(o.p1); scan(o.p2); scan(o.c); } }
       for (const list of [j.constraints, j.groups, j.layers, j.notes, j.pictures, j.templates]) arr(list).forEach(scan);
       for (const o of arr(j.notes)) if (o && o.box && typeof o.box === 'object') for (const r of [...BOX_ROLES, ...SIDE_ROLES]) scan({ id: o.box[r] });
+      for (const o of arr(j.pictures)) if (o && o.frame && typeof o.frame === 'object') { for (const r of FRAME_ROLES) scan(o.frame[r]); for (const r of SIDE_ROLES) scan({ id: o.frame[r] }); }
       sk.nextId = Math.max(j.nextId | 0, maxId + 1);
       sk.counters = Object.assign(defaultCounters(), j.counters && typeof j.counters === 'object' ? j.counters : {});
       for (const g of arr(j.groups)) {
@@ -1742,6 +1811,14 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         for (const r of BOX_ROLES) { const d = boxOff(b, r); mk({ id: b[r], x: num(o.box.x) + d.x, y: num(o.box.y) + d.y }, o.id | 0, r); }
         sk._boxSides(o.id | 0, b);
       }
+      // So do the frames of the pictures.
+      const unframed = [];
+      for (const o of arr(j.pictures)) {
+        const p = cleanPicture(o);
+        if (!p || sk.pictures.has(p.id)) continue;
+        const f = cleanFrame(sk, o.frame), q = sk.addPicture(p, f);
+        if (!f) unframed.push(q);
+      }
       const names = new Set();
       for (const o of arr(j.constraints)) {
         const id = o && o.id | 0;
@@ -1760,6 +1837,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         }
         sk.cons.set(id, c);
       }
+      // A file made before pictures had a frame: they keep their rotation.
+      for (const p of unframed) holdTurn(sk, p);
       for (const v of arr(j.vars)) {
         if (!v || typeof v.name !== 'string' || !isIdent(v.name) || reservedName(v.name) || names.has(lc(v.name))) continue;
         names.add(lc(v.name));
@@ -1792,10 +1871,6 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       sk.hideConstruction = !!j.hideConstruction;
       if (/^#[0-9a-f]{6}$/i.test(j.background)) sk.background = j.background.toLowerCase();
       if (typeof j.showRel === 'boolean') sk.showRel = j.showRel;
-      for (const o of arr(j.pictures)) {
-        const p = cleanPicture(o);
-        if (p) sk.pictures.set(p.id, p);
-      }
       sk.nextId = Math.max(sk.nextId, maxId + 1);
       return sk;
     }
@@ -1851,7 +1926,6 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     const id = o.id | 0;
     const fin = (v) => Number.isFinite(+v), crop = cleanCrop(o.crop), look = {};
     for (const key of ['border', 'back']) if (cleanColor(o[key])) look[key] = cleanColor(o[key]);
-    if (posMm(o.round)) look.round = posMm(o.round);
     if (!id || typeof o.asset !== 'string' || !/^[\w-]{1,64}$/.test(o.asset)) return null;
     if (![o.x, o.y, o.w, o.h].every(fin) || !(+o.w > 0) || !(+o.h > 0)) return null;
     return Object.assign({
@@ -1860,6 +1934,14 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       opacity: fin(o.opacity) ? clamp(+o.opacity, 0.05, 1) : 0.5,
       locked: !!o.locked, hidden: !!o.hidden,
     }, cleanZ(o.z) ? { z: cleanZ(o.z) } : {}, crop ? { crop } : {}, o.noExp ? { noExp: true } : {}, look);
+  }
+  /* The frame of a picture in a file, or null when it is not whole. */
+  function cleanFrame(sk, f) {
+    if (!f || typeof f !== 'object') return null;
+    const out = {}, ids = new Set(), ok = (id) => id > 0 && !sk.ents.has(id) && !ids.has(id) && !!ids.add(id);
+    for (const r of FRAME_ROLES) { const q = f[r]; if (!q || !ok(q.id | 0) || !Number.isFinite(q.x) || !Number.isFinite(q.y)) return null; out[r] = { id: q.id | 0, x: q.x, y: q.y }; }
+    for (const r of SIDE_ROLES) { if (!ok(f[r] | 0)) return null; out[r] = f[r] | 0; }
+    return out;
   }
   /* crop, on a picture: the part of its image that shows, [left, top, right,
      bottom] as fractions of the image from its top left corner; absent when it
@@ -2231,6 +2313,11 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         const q = mk(); const i = q.s(a[key]), j = q.s(b[key]); q.f = (v) => v[i] - v[j];
         break;
       }
+      case 'heading': { // the line points at d.a degrees
+        const q = mk(), L = slotLine(q, sk, R[0]), co = Math.cos((d.a || 0) * DEG), si = Math.sin((d.a || 0) * DEG);
+        q.f = (v) => { const ux = v[L[2]] - v[L[0]], uy = v[L[3]] - v[L[1]]; return Math.atan2(uy * co - ux * si, ux * co + uy * si); };
+        break;
+      }
       case 'parallel': case 'perpendicular': {
         const q = mk(); const A = slotLine(q, sk, R[0]), B = slotLine(q, sk, R[1]);
         const s = d.s || 1, par = c.type === 'parallel';
@@ -2483,6 +2570,79 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     return true;
   }
 
+  /* ---- pictures in the solver ----
+     The corners of a picture stay those of a rectangle, whatever holds them:
+     this is not a relation that another could take over. Its rotation is one,
+     on its top side: Horizontal, Vertical, or heading at any other angle. */
+  function frameEquations(sk, out) {
+    for (const p of sk.pictures.values()) {
+      const [A, B, C, D] = FRAME_ROLES.map((r) => sk.ents.get(p.frame[r]));
+      for (const k of ['x', 'y']) { const q = new Eq(0, p.id), [a, b, c, d] = [A, B, C, D].map((e) => q.s(e[k])); q.f = (v) => v[a] - v[b] + v[c] - v[d]; out.push(q); }
+      const q = new Eq(0, p.id), a = slotPt(q, A), b = slotPt(q, B), d = slotPt(q, D);
+      q.f = (v) => { const ux = v[b[0]] - v[a[0]], uy = v[b[1]] - v[a[1]]; return (ux * (v[d[0]] - v[a[0]]) + uy * (v[d[1]] - v[a[1]])) / (hyp(ux, uy) || 1e-12); };
+      out.push(q);
+    }
+  }
+  /* They keep their size too, or else their proportions, when they can: see
+     solve(). keep: 'size' (after their last change), 'now' (the present one)
+     or 'ratio'. */
+  function sizeEquations(sk, keep) {
+    const out = [], len = (v, a, b) => hyp(v[b[0]] - v[a[0]], v[b[1]] - v[a[1]]);
+    for (const p of sk.pictures.values()) {
+      const eq = (fn) => { const q = new Eq(0, p.id), [a, b, d] = ['tl', 'tr', 'bl'].map((r) => slotPt(q, sk.ents.get(p.frame[r]))); q.f = (v) => fn(v, a, b, d); out.push(q); };
+      if (keep === 'ratio') { const k = p.was.k; eq((v, a, b, d) => len(v, a, b) - k * len(v, a, d)); continue; }
+      const { w, h } = keep === 'now' ? readFrame(sk, p) : p.was;
+      eq((v, a, b) => len(v, a, b) - w); eq((v, a, b, d) => len(v, a, d) - h);
+    }
+    return out;
+  }
+  const holdsTurn = (sk, c, p) => ['horizontal', 'vertical', 'heading'].includes(c.type) && c.refs.every((r) => sk.picOf(r) === p);
+  /* Holds the rotation of a picture as it is. */
+  function holdTurn(sk, p, check) {
+    const a = p.rot, type = a % 180 === 0 ? 'horizontal' : a % 180 === 90 ? 'vertical' : 'heading', o = { data: type === 'heading' ? { a } : {} };
+    const id = check ? addRel(sk, type, [p.frame.top], o) : sk.addCon(type, [p.frame.top], o);
+    if (id && type === 'heading') sk.cons.get(id).off = true;
+  }
+  /* What the pictures look like now is what the next changes start from. */
+  function settlePictures(sk) { for (const p of sk.pictures.values()) noteFrame(sk, p); }
+  /* Puts a picture at `to` (some of x, y, w, h, rot), and what is tied to it
+     follows. Returns 'there', 'near' when its relations keep it from being
+     quite there (its size and its rotation are those asked for), or '' when they
+     do not allow it: nothing has changed then. exact: only 'there' will do. */
+  function placePicture(sk, p, to, exact) {
+    const X0 = sk.X.slice(), was = [...sk.cons.values()], kept = p.was, fixed = fixedParams(sk), degen = degenerateSet(sk);
+    const mine = FRAME_ROLES.flatMap((r) => sk.paramsOf(p.frame[r])), put = (X) => { for (let i = 0; i < X.length; i++) sk.X[i] = X[i]; };
+    if (to.rot !== undefined) for (const c of was) if (holdsTurn(sk, c, p)) sk.cons.delete(c.id);
+    for (const key of PLACE_KEYS) if (to[key] !== undefined) p[key] = to[key];
+    for (const i of mine) if (fixed.has(i)) sk.X[i] = X0[i];
+    if (to.rot !== undefined) holdTurn(sk, p, true);
+    const want = sk.X.slice(), all = systems(sk), o = { focus: new Set(mine), tol: 1e-8 };
+    const sized = () => ['w', 'h'].every((k) => to[k] === undefined || Math.abs(p[k] - to[k]) < 1e-6 * Math.max(1, to[k]));
+    let r;
+    for (const sys of all) {
+      put(want);
+      r = solve(sk, Object.assign({ fixed: new Set([...fixed, ...mine]), maxIter: 25, trial: true, sys }, o));
+      if (r.ok && !collapsed(sk, degen)) return 'there';
+    }
+    if (!exact) {
+      for (const sys of all) {
+        put(want);
+        r = solve(sk, Object.assign({ weights: new Map(mine.map((i) => [i, 0.01])), maxIter: 60, sys }, o));
+        if (r.ok && sized() && !collapsed(sk, degen)) return 'near';
+      }
+      if (to.w !== undefined || to.h !== undefined) {
+        // From where it was, as two dimensions would do it.
+        put(X0);
+        const f = p.frame, ids = [[f.tr, to.w], [f.bl, to.h]].filter((q) => q[1] !== undefined).map(([q, value]) => sk.addCon('distance', [f.tl, q], { value }));
+        r = solve(sk);
+        for (const id of ids) sk.cons.delete(id);
+        if (r.ok && sized() && !collapsed(sk, degen)) return 'near';
+      }
+    }
+    put(X0); setCons(sk, was); p.was = kept;
+    return '';
+  }
+
   function buildEquations(sk, held = heldTexts(sk)) {
     const out = [];
     for (const e of sk.ents.values()) {
@@ -2493,6 +2653,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       out.push(q);
     }
     boxEquations(sk, held, out);
+    frameEquations(sk, out);
     const topo = buildTopo(sk);
     for (const c of sk.cons.values()) {
       if (c.dim && c.driven) continue;
@@ -2501,8 +2662,10 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     return out;
   }
 
-  function fixedParams(sk) {
-    const s = new Set();
+  /* A locked picture stays where it is, as what is fixed does. */
+  const lockedParams = (sk) => [...sk.pictures.values()].filter((p) => p.locked).flatMap((p) => FRAME_ROLES.flatMap((r) => sk.paramsOf(p.frame[r])));
+  function fixedParams(sk, unlocked) {
+    const s = new Set(unlocked ? [] : lockedParams(sk));
     const o = sk.ents.get(sk.originId);
     if (o) { s.add(o.x); s.add(o.y); }
     for (const c of sk.cons.values()) if (c.type === 'fix') for (const id of c.refs) for (const p of sk.paramsOf(id)) s.add(p);
@@ -2515,6 +2678,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       if (e.type === 'point') { s.add(e.x); s.add(e.y); }
       else if (e.type === 'circle') s.add(e.r);
     }
+    for (const p of sk.pictures.values()) for (const r of FRAME_ROLES) for (const i of sk.paramsOf(p.frame[r])) s.add(i);
     return s;
   }
   function evalEq(X, q) {
@@ -2699,11 +2863,25 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
 
   /* What solve() reads besides the positions; the same for several solves in
      a row as long as no relation, dimension or text changes. */
-  function system(sk) { const held = heldTexts(sk); return { held, eqs: buildEquations(sk, held) }; }
+  function system(sk, keep) { const held = heldTexts(sk), eqs = buildEquations(sk, held); return { held, eqs: keep ? eqs.concat(sizeEquations(sk, keep)) : eqs }; }
+  /* The same with the pictures at their size, then with their proportions alone. */
+  const systems = (sk) => (sk.pictures.size ? ['size', 'ratio'] : [null]).map((keep) => system(sk, keep));
   /* opt.sys: a system() made before. opt.trial: the caller puts everything
      back if it fails, so the texts are not tried when the geometry alone has
-     no solution: more equations cannot give it one. */
+     no solution: more equations cannot give it one.
+     A picture moves rather than change size, and is stretched only when nothing
+     else will do: two dimensions that ask for other proportions. In a drag it
+     never is, as these are then part of opt.sys. */
   function solve(sk, opt = {}) {
+    if (!opt.sys && sk.pictures.size) {
+      const X0 = sk.X.slice(), degen = degenerateSet(sk);
+      for (const keep of ['now', 'ratio']) {
+        const r = solve(sk, Object.assign({}, opt, { sys: system(sk, keep), maxIter: Math.min(opt.maxIter || 80, keep === 'now' ? 40 : 80) }));
+        if (r.ok && !collapsed(sk, degen)) return r;
+        for (let i = 0; i < X0.length; i++) sk.X[i] = X0[i];
+      }
+      opt = Object.assign({}, opt, { sys: system(sk) });
+    }
     const { held, eqs } = opt.sys || system(sk);
     const fixed = opt.fixed || fixedParams(sk);
     let r = null;
@@ -2753,6 +2931,11 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
         const c = sk.P(e.c), a = sk.P(e.p1), b = sk.P(e.p2);
         if (!(hyp(a.x - c.x, a.y - c.y) > 1e-6) || !(hyp(b.x - a.x, b.y - a.y) > 1e-9)) s.add(e.id);
       }
+    }
+    // A picture turned over, or upside down at once, is no better.
+    for (const p of sk.pictures.values()) {
+      const A = sk.P(p.frame.tl), B = sk.P(p.frame.tr), D = sk.P(p.frame.bl), ux = B.x - A.x, uy = B.y - A.y, vx = D.x - A.x, vy = D.y - A.y;
+      if (!(hyp(ux, uy) > 1e-6) || !(hyp(vx, vy) > 1e-6) || ux * vy - uy * vx > 0 || ux * p.was.x + uy * p.was.y < -1e-9) s.add(p.id);
     }
     return s;
   }
@@ -2904,7 +3087,9 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
 
   function analyze(sk) {
     const eqs = buildEquations(sk);
-    const fixed = fixedParams(sk);
+    const fixed = fixedParams(sk, true);
+    // The lock of a picture comes last: what it repeats is not at fault.
+    for (const i of lockedParams(sk)) if (!fixed.has(i)) { const q = new Eq(0), k = q.s(i), x0 = sk.X[i]; q.f = (v) => v[k] - x0; eqs.push(q); }
     const live = liveParams(sk);
     const X = sk.X;
     const { clusters, fixedOnly } = groupEquations(eqs, fixed, X.length);
@@ -2980,7 +3165,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   /* The equations, Fix included ("this parameter stays"), so that it can be
      compared with the others. Fix `cid` comes last: what others hold is theirs. */
   function rowsWithFix(sk, cid) {
-    const o = sk.ents.get(sk.originId), fixed = new Set(o ? [o.x, o.y] : []), held = new Set(fixed), rows = [];
+    const o = sk.ents.get(sk.originId), fixed = new Set(lockedParams(sk).concat(o ? [o.x, o.y] : [])), held = new Set(fixed), rows = [];
     for (const c of [...sk.cons.values()].filter((f) => f.type === 'fix').sort((a, b) => (a.id === cid) - (b.id === cid))) {
       for (const id of c.refs) for (const p of sk.paramsOf(id)) {
         if (held.has(p)) continue;
@@ -3290,7 +3475,20 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     if (!r.ok || collapsed(sk, degen)) { sk.X = snap; sk.cons.delete(id); return { status: 'failed', collapse: r.ok }; }
     return { status: 'ok', id };
   }
+  /* What holds a picture at an odd angle does not show, so it is never in the
+     way of a relation. */
   function takeOver(sk, type, refs, opts) {
+    const r = takePlace(sk, type, refs, opts), pics = new Set(refs.map((k) => sk.picOf(k)));
+    if (r.status === 'ok' || !sk.pictures.size) return r;
+    const was = [...sk.cons.values()], hid = was.filter((c) => c.type === 'heading' && pics.has(sk.picOf(c.refs[0])));
+    if (!hid.length) return r;
+    setCons(sk, was.filter((c) => !hid.includes(c)));
+    const q = takePlace(sk, type, refs, opts);
+    if (q.status === 'ok') return q;
+    setCons(sk, was);
+    return r;
+  }
+  function takePlace(sk, type, refs, opts) {
     const X0 = sk.X.slice(), was = [...sk.cons.values()], degen = degenerateSet(sk);
     const go = () => { const r = solve(sk, { weights: keepWeights(sk, opts.keep) }); return { ok: r.ok && !collapsed(sk, degen), collapse: r.ok }; };
     const undo = (o) => { sk.X = X0; setCons(sk, was); return o; };
@@ -3843,7 +4041,8 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
   }
   /* One drag frame: set target values, then project back onto the
      constraints while keeping the dragged parameters stiff. */
-  function dragTo(sk, targets, keepParams, fixedSet) {
+  /* resize: a picture may change size at once, and not only when it cannot move. */
+  function dragTo(sk, targets, keepParams, fixedSet, resize) {
     const fixed = fixedSet || fixedParams(sk);
     const focus = new Set();
     const X0 = sk.X.slice(), degen = degenerateSet(sk);
@@ -3852,11 +4051,14 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     // Stage 1: hold the dragged parameters exactly at the cursor.
     const hard = new Set(fixed);
     for (const p of focus) hard.add(p);
-    const sys = system(sk), r = solve(sk, { fixed: hard, focus, tol: 1e-8, maxIter: 25, sys, trial: true });
-    if (r.ok && !collapsed(sk, degen)) return r;
+    let sys;
+    for (sys of resize ? [system(sk, 'ratio')] : systems(sk)) {
+      const r = solve(sk, { fixed: hard, focus, tol: 1e-8, maxIter: 25, sys, trial: true });
+      if (r.ok && !collapsed(sk, degen)) return r;
+      for (let i = 0; i < X0.length; i++) sk.X[i] = X0[i];
+      for (const [p, v] of targets) if (focus.has(p)) sk.X[p] = v;
+    }
     // Stage 2: the cursor is out of reach; follow it as closely as allowed.
-    for (let i = 0; i < X0.length; i++) sk.X[i] = X0[i];
-    for (const [p, v] of targets) if (focus.has(p)) sk.X[p] = v;
     const W = new Map();
     for (const p of keepParams || focus) W.set(p, 0.01);
     const r2 = solve(sk, { weights: W, focus, tol: 1e-8, maxIter: 40, sys });
@@ -3873,11 +4075,16 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
      line slides along it. Returns the shift of each body; the sketch is left
      as it was when there is no solution. */
   function moveBodies(sk, bodies, hold, dx, dy) {
+    let r = null;
+    for (const sys of systems(sk)) if ((r = shiftBodies(sk, bodies, hold, dx, dy, sys)).ok) break;
+    return r;
+  }
+  function shiftBodies(sk, bodies, hold, dx, dy, sys) {
     const fixed = fixedParams(sk), X0 = sk.X.slice(), N = X0.length, degen = degenerateSet(sk);
     const own = new Map();
     bodies.forEach((b, i) => { for (const p of b) { own.set(p.x, { t: N + 2 * i, v: p.x0 }); own.set(p.y, { t: N + 2 * i + 1, v: p.y0 }); } });
     const hard = new Set([...fixed, ...hold, ...own.keys()]), back = () => { for (let i = 0; i < N; i++) sk.X[i] = X0[i]; };
-    const sys = system(sk), o = { fixed: hard, focus: new Set([...own.keys(), ...hold]), tol: 1e-8, maxIter: 25, sys, trial: true };
+    const o = { fixed: hard, focus: new Set([...own.keys(), ...hold]), tol: 1e-8, maxIter: 25, sys, trial: true };
     if (![...own.keys()].some((p) => fixed.has(p))) {
       for (const b of bodies) for (const p of b) { sk.X[p.x] = p.x0 + dx; sk.X[p.y] = p.y0 + dy; }
       if (solve(sk, o).ok && !collapsed(sk, degen)) return { ok: true, shift: bodies.map(() => ({ x: dx, y: dy })) };
@@ -3962,7 +4169,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
       add('equal', rest.map((c) => ['equal', [c0.id, c.id]]));
     }
     if (n === 3 && lines.length >= 1) {
-      const cons = lines.filter((l) => l.construction);
+      const cons = lines.filter((l) => l.construction && !sk.picOf(l.id));
       const axis = cons.length === 1 ? cons[0] : lines[lines.length - 1];
       const rest = ents.filter((e) => e !== axis);
       const kind = (e) => (e.type === 'arc' || e.type === 'circle' ? 'curve' : e.type);
@@ -4908,7 +5115,7 @@ textarea.field-text { resize: vertical; min-height: 56px; line-height: 1.35; }
     evaluateEquations, propagate, retarget, linkSource, setDimExpr, addVar, setVar, renameVar, renameDim, deleteVar,
     linkDims, unlinkDims, usersOf, nameError, freeName, dimValueError, EXPR_FUNCS,
     // notes and styles
-    NOTE_TYPES, NOTE_DEFAULTS, NOTE_PREFIX, NOTE_ANCHORS, BOX_PTS, BOX_ROLES, BOX_NAMES, BOX_SIDES, SIDE_ROLES, boxIds, sideIds, heldTexts, putBox, syncTexts, moveText, resizeText, DASH_KEYS, MARKER_KEYS, cleanStyle, styleEnds, putEnds, cleanColor, MM_KEYS, REAL_KEYS, sizesMm, cleanReal,
+    NOTE_TYPES, NOTE_DEFAULTS, NOTE_PREFIX, NOTE_ANCHORS, BOX_PTS, BOX_ROLES, BOX_NAMES, BOX_SIDES, SIDE_ROLES, boxIds, sideIds, FRAME_ROLES, frameIds, holdTurn, placePicture, settlePictures, heldTexts, putBox, syncTexts, moveText, resizeText, DASH_KEYS, MARKER_KEYS, cleanStyle, styleEnds, putEnds, cleanColor, MM_KEYS, REAL_KEYS, sizesMm, cleanReal,
   };
 });
 
@@ -5190,7 +5397,7 @@ function viewK(s) {
 function keepSizes(k) {
   const sk = app.sk, q = sk.real = Object.assign({}, sk.real, { on: true });
   if (q.own) return;
-  if (sk.ents.size <= 1 && !sk.notes.size && ![...sk.pictures.values()].some((p) => p.border)) delete q.k;
+  if (sk.ents.size <= 1 && !sk.notes.size && ![...sk.pictures.values()].some((p) => p.border) && ![...sk.cons.values()].some((c) => c.dim)) delete q.k;
   else if (!(q.k > 0)) q.k = k || kFor(app.V.s);
 }
 /* mm to symbol pixels; figures in pixels keep them within what can be read. */
@@ -5260,8 +5467,8 @@ function layoutRC(V, W, H) {
    The drawing as the solver sees it, to find what is held and what is not: on
    screen, every curve is a thin line and every point a dot, in the color of
    its definition status. Formats, fills, labels, pictures, the sheet and the
-   annotations are left out, and so they cannot be picked; construction lines
-   stay dashed, and texts stay as plain words, since relations can hold them.
+   annotations are left out, and so they cannot be picked; a picture shows by
+   its frame alone. Construction lines stay dashed, and texts stay as plain words, since relations can hold them.
    Lines and points keep their size on screen at any zoom. Exports never
    follow this view: ask mathOn(R) in code that they share. */
 const mathOn = (R) => app.mathView && !R.exp;
@@ -5310,7 +5517,7 @@ function selNotes() { return app.sel.filter((k) => k[0] === 'n').map((k) => +k.s
 /* A selection key stays valid while its item exists and is on screen. */
 function keyAlive(k) {
   const sk = app.sk, id = +k.slice(1);
-  if (k[0] === 'e') return sk.ents.has(id) && sk.entVisible(id);
+  if (k[0] === 'e') { const p = sk.picOf(id); return sk.ents.has(id) && sk.entVisible(id) && !(p && p.locked); }
   if (k[0] === 'c') { const c = sk.cons.get(id); return !!c && sk.conVisible(c) && (!c.dim || app.showDims); }
   if (k[0] === 'n') { const n = sk.notes.get(id); return !!n && noteShown(n) && !noteLocked(n); }
   if (k[0] === 'p') { const p = sk.pictures.get(id); return !!p && !p.hidden && !app.mathView; }
@@ -5330,7 +5537,7 @@ function selectAll() {
   const keys = [];
   for (const e of app.sk.ents.values()) if (!e.origin && !(e.type === 'point' && e.owner) && app.sk.entVisible(e.id)) keys.push(keyE(e.id));
   for (const n of app.sk.notes.values()) if (noteShown(n) && !noteLocked(n)) keys.push(keyN(n.id));
-  for (const p of app.sk.pictures.values()) if (!p.locked && keyAlive('p' + p.id)) keys.push('p' + p.id);
+  for (const p of app.sk.pictures.values()) if (!p.locked) keys.push(...(app.mathView ? K.SIDE_ROLES.map((r) => keyE(p.frame[r])) : ['p' + p.id]).filter(keyAlive));
   setSel(keys);
 }
 
@@ -5362,6 +5569,7 @@ function commit(before) {
     syncTemplateTexts();
     keepSizes();
     fitTexts();
+    K.settlePictures(app.sk);
     tidyStack();
     if (snapshot() === before) { refresh(); return false; }
     app.undo.push(before);
@@ -5450,7 +5658,7 @@ const fitZoom = (b) => clamp(Math.min((app.W - 120) / Math.max(b.x1 - b.x0, 1), 
    passes settle it. */
 function zoomFit() {
   sizeCanvas();
-  const geo = unionBox(app.sk.bbox(), app.mathView ? picturesBox((p) => p.border) : extraWorldBox());
+  const geo = unionBox(app.sk.bbox(), app.mathView ? picturesBox() : extraWorldBox());
   let box = geo, s = geo ? fitZoom(geo) : 6;
   for (let pass = 0; pass < 2; pass++) {
     const nb = notesWorldBox(s);
@@ -5530,11 +5738,12 @@ function drawStack(R, { pictures = true, dims = true, notes = true, back = null 
     if (pictures && !mathOn(R)) drawPictures(R, z);
     if (z < first) continue;
     if (z === first && back) back();
-    if (z === first && pictures && mathOn(R)) drawMathContours(R);
+    // The mathematical view has no pictures, only their frames.
+    if (z === first && pictures && mathOn(R)) for (const p of sk.pictures.values()) drawFrame(R, p);
     atRealSize(R, (Q) => {
       plan = plan || planEntities(Q);
       drawEntities(Q, plan, z);
-      if (!z && dims && app.showDims) drawDims(Q);
+      if (!z && dims && app.showDims) drawDims(Q, pictures);
       if (notes) drawNotes(Q, z);
     });
   }
@@ -6303,7 +6512,11 @@ function dimColor(R, c) {
   if (app.an && (app.an.redundant.has(c.id) || app.an.unsat.has(c.id))) return R.pal.over;
   return c.driven ? R.pal.driven : R.pal.ink;
 }
-function drawDims(R) { for (const c of app.sk.cons.values()) if (c.dim && app.sk.conVisible(c)) drawDim(R, c, false); }
+/* Without the picture it measures, a dimension means nothing in an export. */
+function drawDims(R, pictures = true) {
+  const sk = app.sk, left = (r) => { const p = sk.picOf(r); return p && (!pictures || p.noExp); };
+  for (const c of sk.cons.values()) if (c.dim && sk.conVisible(c) && !(R.exp && c.refs.some(left))) drawDim(R, c, false);
+}
 function drawDim(R, c, preview) {
   if (preview && !R.z && realOn()) { atRealSize(R, (Q) => drawDim(Q, c, true)); return; }
   dimLook = dimSizes(mathOn(R) ? {} : c);
@@ -6681,7 +6894,7 @@ function pick(sx, sy, o = {}) {
   const sk = app.sk;
   const tol = app.touch ? 15 : 7;
   const notes = !o.geomOnly && !o.curvesOnly;
-  if (notes) { const h = pickCopyHandle(sx, sy) || pickNoteHandle(sx, sy) || pickPictureHandle(sx, sy); if (h) return h; }
+  if (notes) { const h = pickCopyHandle(sx, sy) || pickNoteHandle(sx, sy) || (o.add ? null : pickPictureHandle(sx, sy)); if (h) return h; }
   if (!o.geomOnly && !o.curvesOnly) {
     for (const [cid, b] of app.dimBoxes) if (sx >= b.x - 2 && sx <= b.x + b.w + 2 && sy >= b.y - 2 && sy <= b.y + b.h + 2) return { kind: 'c', id: cid, dim: true };
     if (relShown()) for (const g of app.glyphs) if (Math.abs(sx - g.x) <= 8.5 && Math.abs(sy - g.y) <= 8.5) return { kind: 'c', id: g.cid, glyph: true };
@@ -6697,6 +6910,10 @@ function pick(sx, sy, o = {}) {
       if (tx && (notes || o.noText || noteLocked(tx))) continue;
       const p = sk.P(e.id), [px, py] = toS(p.x, p.y);
       const d = hyp(px - sx, py - sy) - (e.owner ? 0 : 0.5) + (tx ? TEXT_YIELD : 0) - (realOn() && !app.mathView && (e.style || !e.owner) ? fat(2 * pointR(e) * app.V.s * realK()) : 0);
+      if (d < bd) { bd = d; best = { kind: 'e', id: e.id }; }
+    }
+    if (!best && (notes || !o.noText)) for (const e of frameParts('point')) {
+      const p = sk.P(e.id), [px, py] = toS(p.x, p.y), d = hyp(px - sx, py - sy);
       if (d < bd) { bd = d; best = { kind: 'e', id: e.id }; }
     }
     if (best) return seen(best);
@@ -6715,6 +6932,11 @@ function pick(sx, sy, o = {}) {
     const d = K.closestOnCurve(K.curveOf(sk, e), wx, wy).d * app.V.s + TEXT_YIELD;
     if (d < bd) { bd = d; best = { kind: 'e', id: e.id }; }
   }
+  // The sides of a picture come after what is drawn over them.
+  if (!best && !o.curvesOnly && !o.noText) for (const e of frameParts('line')) {
+    const d = K.closestOnCurve(K.curveOf(sk, e), wx, wy).d * app.V.s;
+    if (d < bd) { bd = d; best = { kind: 'e', id: e.id }; }
+  }
   if (notes) return best ? seen(best) : pic;
   // Dimensioning a text by clicking its words takes the nearest of its points.
   if (!best && o.geomOnly && !o.noText) best = pickInText(sx, sy);
@@ -6727,7 +6949,7 @@ function updateHover(ev, o) {
   if (app.tool === 'select') {
     let cur = 'default';
     if (h && h.kind === 'c' && h.dim) cur = 'move';
-    else if (h && h.kind === 'e') cur = draggable(h.id) ? 'move' : 'pointer';
+    else if (h && h.kind === 'e') cur = !draggable(h.id) ? 'pointer' : app.sk.picOf(h.id) && app.sk.get(h.id).type === 'point' ? 'nwse-resize' : 'move';
     else if (h && h.kind === 'n') cur = h.handle ? 'grab' : 'move';
     else if (h && h.kind === 'z') cur = { n: 'ns', s: 'ns', e: 'ew', w: 'ew', ne: 'nesw', sw: 'nesw', nw: 'nwse', se: 'nwse' }[h.handle] + '-resize';
     else if (h && h.kind === 'p') cur = h.handle === 'rot' ? 'grab' : h.handle ? 'nwse-resize' : 'move';
@@ -6751,7 +6973,8 @@ function inferAt(sx, sy, o = {}) {
   const ex = new Set(o.exclude || EMPTY);
   for (const e of sk.ents.values()) if (!sk.entVisible(e.id)) ex.add(e.id);
   let best = null, bd = tol;
-  for (const e of sk.ents.values()) {
+  const ends = frameParts('point');
+  for (const e of [...sk.ents.values(), ...ends]) {
     if (e.type !== 'point' || ex.has(e.id) || (o.onlyPoint && !o.onlyPoint(e))) continue;
     const tx = sk.textOf(e.id);
     if (tx && noteLocked(tx)) continue;
@@ -6759,7 +6982,7 @@ function inferAt(sx, sy, o = {}) {
     if (d < bd) { bd = d; best = { kind: 'point', id: e.id, x: p.x, y: p.y }; }
   }
   if (best || o.onlyPoint) { if (best) { res.x = best.x; res.y = best.y; res.snap = best; } return res; }
-  const sides = o.noMid && o.noCurve ? [] : textSides();
+  const sides = o.noMid && o.noCurve ? [] : textSides().concat(frameParts('line'));
   if (!o.noMid) {
     for (const e of [...sk.ents.values(), ...sides]) {
       if (e.type !== 'line' || ex.has(e.id)) continue;
@@ -6779,7 +7002,7 @@ function inferAt(sx, sy, o = {}) {
     if (bc) { res.x = bc.x; res.y = bc.y; res.snap = bc; return res; }
   }
   let gx = null, gy = null, dgx = 7, dgy = 7;
-  for (const e of sk.ents.values()) {
+  for (const e of [...sk.ents.values(), ...ends]) {
     if (e.type !== 'point' || ex.has(e.id) || (!o.textGuides && sk.textOf(e.id))) continue;
     const p = sk.P(e.id), [px, py] = toS(p.x, p.y);
     if (hyp(px - sx, py - sy) > 420) continue;
@@ -7460,7 +7683,7 @@ function dimCombo(ids) {
   const [a, b] = E;
   if (a.id === b.id) return false;
   const pt = a.type === 'point' ? a : b.type === 'point' ? b : null, other = pt === a ? b : a;
-  if (pt && other.type !== 'point' && pt.owner === other.id) return false;
+  if (pt && other.type !== 'point' && (pt.owner === other.id || [other.p1, other.p2].includes(pt.id))) return false;
   if (sk.textOf(a.id) && a.owner === b.owner) return false; // the size of a text is not a dimension
   return true;
 }
@@ -7580,6 +7803,7 @@ function startEntityDrag(g) {
     });
     return true;
   }
+  if (e.type === 'point' && sk.picOf(e.id)) return startPictureDrag(g);
   const det = app.an ? app.an.determined : new Set();
   const fixed = K.fixedParams(sk);
   let params;
@@ -7610,7 +7834,7 @@ function dragSnap(e, ev) {
   const sk = app.sk, tol = app.touch ? 16 : 9;
   const group = coincidentGroup(e.id);
   let best = null, bd = tol;
-  for (const q of sk.ents.values()) {
+  for (const q of [...sk.ents.values(), ...frameParts('point')]) {
     if (q.type !== 'point' || group.has(q.id) || !sk.entVisible(q.id)) continue;
     if (e.owner && q.owner === e.owner) continue;
     if (q.owner === e.id) continue;
@@ -7703,15 +7927,15 @@ function endEntityDrag(g) {
   commit(g.before);
 }
 /* ---------- dragging a selection of several items ----------
-   Each entity keeps its shape and its size (K.moveBodies); notes and
-   pictures go along. Entities merged together make one body. */
+   Each entity and each picture keeps its shape and its size (K.moveBodies);
+   notes go along. Entities merged together make one body. */
 function dragSet(keys) {
-  const sk = app.sk, ents = new Set(), notes = new Set(), pics = [];
+  const sk = app.sk, ents = new Set(), notes = new Set(), pics = [], addPic = (p) => { if (p && !p.locked && !pics.includes(p.id)) pics.push(p.id); };
   for (const k of keys) {
     const id = +k.slice(1);
-    if (k[0] === 'e') { const e = sk.get(id), n = e && sk.textOf(id); if (n) notes.add(n.id); else if (e && !e.origin) ents.add(id); }
+    if (k[0] === 'e') { const e = sk.get(id), n = e && sk.textOf(id); if (n) notes.add(n.id); else if (e && sk.picOf(id)) addPic(sk.picOf(id)); else if (e && !e.origin) ents.add(id); }
     else if (k[0] === 'n') { if (sk.notes.has(id)) notes.add(id); }
-    else if (k[0] === 'p') { const p = sk.pictures.get(id); if (p && !p.locked) pics.push(id); }
+    else if (k[0] === 'p') addPic(sk.pictures.get(id));
   }
   for (const id of notes) if (noteLocked(sk.notes.get(id))) notes.delete(id);
   // The end of a selected line is moved by the line.
@@ -7722,6 +7946,7 @@ function dragSet(keys) {
     for (const p of b) body.set(p, b);
     if (e.type === 'circle') hold.push(e.r);
   }
+  for (const id of pics) { const f = sk.pictures.get(id).frame, b = new Set(K.FRAME_ROLES.map((r) => f[r])); for (const p of b) body.set(p, b); }
   for (const c of sk.cons.values()) {
     if (c.type !== 'coincident') continue;
     const a = body.get(c.refs[0]), b = body.get(c.refs[1]);
@@ -7736,7 +7961,8 @@ function dragBodies(S) {
 }
 /* The body of the drag set that holds entity `id`, if any. */
 function bodyOf(S, id) {
-  const e = app.sk.get(id);
+  const e = app.sk.get(id), pic = app.sk.picOf(id) || app.sk.pictures.get(id);
+  if (pic) return S.body.get(pic.frame.tl) || null;
   if (!e) return null;
   if (e.type !== 'point') return S.ents.has(id) ? S.body.get(app.sk.ownedPoints(id)[0]) : null;
   for (const p of coincidentGroup(id)) if (S.body.has(p)) return S.body.get(p);
@@ -7775,11 +8001,10 @@ function startSelDrag(g, S) {
     const a = n.a, hung = a && a.k !== 'free' && !(sk.get(a.id) && bodyOf(S, a.id));
     if (n.box && (hung || tied.has(n))) texts.push({ id, p: sk.P(n.box.mid) });
   }
-  const pics0 = S.pics.map((id) => { const p = sk.pictures.get(id); return { id, x: p.x, y: p.y }; });
-  if (!bodies.length && !free0.length && !texts.length && !pics0.length) return false;
+  if (!bodies.length && !free0.length && !texts.length) return false;
   Object.assign(g, {
-    kind: 'seldrag', before, bodies, hold: S.hold, lead: g.hit.kind === 'e' ? S.bodies.indexOf(bodyOf(S, g.hit.id)) : -1,
-    shift: bodies.map(() => ({ x: 0, y: 0 })), free0, texts, pics0, lastGood: sk.X.slice(),
+    kind: 'seldrag', before, bodies, hold: S.hold, lead: g.hit.kind === 'e' || g.hit.kind === 'p' ? S.bodies.indexOf(bodyOf(S, g.hit.id)) : -1,
+    shift: bodies.map(() => ({ x: 0, y: 0 })), free0, texts, lastGood: sk.X.slice(),
   });
   return true;
 }
@@ -7791,12 +8016,11 @@ function selDragMove(g, ev) {
   if (g.bodies.length) {
     const r = K.moveBodies(sk, g.bodies, g.hold, v.x, v.y);
     if (r.ok) g.shift = r.shift;
-    // Notes and pictures go as far as what is under the pointer, or what went furthest.
+    // Notes go as far as what is under the pointer, or what went furthest.
     const far = (a, b) => (hyp(b.x, b.y) > hyp(a.x, a.y) + 1e-9 ? b : a), own = g.shift[g.lead];
     v = own && hyp(own.x, own.y) > 1e-9 ? own : g.shift.reduce(far, { x: 0, y: 0 });
   }
   for (const f of g.free0) { const n = sk.notes.get(f.id); if (n) n[f.k] = { k: 'free', x: f.x + v.x, y: f.y + v.y }; }
-  for (const q of g.pics0) { const p = sk.pictures.get(q.id); if (p) { p.x = q.x + v.x; p.y = q.y + v.y; } }
   K.syncTexts(sk);
   for (const t of g.texts) { const n = sk.notes.get(t.id); if (n) K.moveText(sk, n, 'mid', t.p.x + v.x, t.p.y + v.y); }
   g.lastGood = sk.X.slice();
@@ -7867,6 +8091,7 @@ function boxSelect(g) {
   }
   // A picture is taken by its edges, so a box drawn within it takes only what lies on it.
   for (const p of sk.pictures.values()) {
+    if (app.mathView) { for (const e of frameParts('line')) if (e.owner === p.id && takes(screenSamples(e))) keys.push(keyE(e.id)); continue; }
     if (p.locked || !keyAlive('p' + p.id)) continue;
     const q = pictureCorners(p);
     if (takes([q.TL, q.TR, q.BR, q.BL, q.TL].map((c) => toS(c.x, c.y)))) keys.push('p' + p.id);
@@ -7897,11 +8122,11 @@ const SelectTool = {
       else if (g.kind === 'dimpress') { g.kind = 'dimdrag'; g.before = snapshot(); }
       else if (g.kind === 'notepress' && !g.add) { if (!startNoteDrag(g)) g.kind = 'none'; }
       else if (g.kind === 'picpress' && !g.add) startPictureDrag(g);
-      else if (g.hit && g.hit.kind === 'e' && !g.add && app.sk.ents.sides.has(g.hit.id)) {
+      else if (g.hit && g.hit.kind === 'e' && !g.add && app.sk.ents.sides.has(g.hit.id) && app.sk.textOf(g.hit.id)) {
         // A side carries its text, as the words do.
         g.hit = { kind: 'n', id: app.sk.topOf(g.hit.id), part: 'label' };
         if (!startNoteDrag(g)) g.kind = 'none';
-      } else if (g.hit && g.hit.kind === 'e' && !g.add) { if (!startEntityDrag(g)) { g.kind = 'none'; toast('This geometry is fully defined, so it cannot be dragged.'); } }
+      } else if (g.hit && g.hit.kind === 'e' && !g.add) { if (!startEntityDrag(g)) { g.kind = 'none'; if (!app.sk.picOf(g.hit.id) || app.sk.get(g.hit.id).type === 'line') toast('This geometry is fully defined, so it cannot be dragged.'); } }
       else if (!g.hit || g.add) g.kind = 'box';
       else g.kind = 'none';
     }
@@ -7933,7 +8158,7 @@ const SelectTool = {
     else if (g.kind === 'instdrag') endInstDrag(g);
     else if (g.kind === 'dimdrag') commit(g.before);
     else if (g.kind === 'notedrag') endNoteDrag(g);
-    else if (g.kind === 'picdrag') { app.hud = null; commit(g.before); }
+    else if (g.kind === 'picdrag') endPictureDrag(g);
     else if (g.kind === 'copydrag') { app.hud = null; endStretch(g.st, g.before); }
     else if (g.kind === 'box') { boxSelect(g); offerRelations(ev, 2); requestRender(); }
   },
@@ -8258,7 +8483,7 @@ function deleteSelection() {
     const id = +k.slice(1);
     if (k[0] === 'c') sk.removeCon(id);
     else if (k[0] === 'n') sk.removeNote(id);
-    else if (k[0] === 'p') sk.pictures.delete(id);
+    else if (k[0] === 'p') sk.removePicture(id);
     else { const e = sk.get(id); if (!e || e.origin) continue; sk.removeEnt(id); }
   }
   dropEmptyInstances();
@@ -8280,13 +8505,13 @@ function clipFragment(keys) {
   const src = app.sk, top = new Set(), noteIds = new Set(), picIds = new Set();
   for (const k of keys || withUnseen(app.sel)) {
     const id = +k.slice(1);
-    if (k[0] === 'e') { if (!src.ents.has(id)) continue; const t = src.topOf(id), e = src.get(t); if (e && !e.origin) top.add(t); else if (src.notes.has(t)) noteIds.add(t); }
+    if (k[0] === 'e') { if (!src.ents.has(id)) continue; const t = src.topOf(id), e = src.get(t); if (e && !e.origin) top.add(t); else if (src.notes.has(t)) noteIds.add(t); else if (src.pictures.has(t)) picIds.add(t); }
     else if (k[0] === 'n') { if (src.notes.has(id)) noteIds.add(id); }
     else if (k[0] === 'p') { if (src.pictures.has(id)) picIds.add(id); }
   }
   if (!top.size && !noteIds.size && !picIds.size) return null;
   const inside = new Set();
-  for (const id of [...top, ...noteIds]) { inside.add(id); for (const p of src.ownedPoints(id)) inside.add(p); }
+  for (const id of [...top, ...noteIds, ...picIds]) { inside.add(id); for (const p of src.ownedPoints(id)) inside.add(p); }
   // Notes attached to geometry that is not copied keep their place, unattached.
   const S = src.clone();
   S._freeNoteRefs(new Set([...S.ents.keys(), ...S.ents.sides.keys()].filter((id) => !inside.has(id))));
@@ -8440,6 +8665,12 @@ function pasteClip(text, at, by) {
     made.push([n, nn]);
     keys.push(keyN(id));
   }
+  // So do the frames of pictures.
+  for (const p of F.pictures.values()) {
+    const q = sk.addPicture(Object.assign({}, p, { id: sk._id(), x: p.x + dx, y: p.y + dy }));
+    for (const r of [...K.FRAME_ROLES, ...K.SIDE_ROLES]) ids.set(p.frame[r], q.frame[r]);
+    keys.push('p' + q.id);
+  }
   for (const [n, o] of made) {
     for (const k of K.NOTE_ANCHORS[n.type] || []) {
       const a = o[k];
@@ -8456,7 +8687,7 @@ function pasteClip(text, at, by) {
     const id = sk.addCon(c.type, refs, { data: Object.assign({}, c.data), implicit: c.implicit, value: c.value, driven: c.driven, label: c.label ? Object.assign({}, c.label) : null, fmt: c.fmt });
     const n = sk.cons.get(id);
     if (c.tk && inInst(sk.itemOf(refs[0]).group)) n.tk = c.tk;
-    if (c.off && n.tk) n.off = true;
+    if (c.off && (n.tk || c.type === 'heading')) n.off = true;
     if (!c.dim) continue;
     if (c.name || !n.off) n.name = sk.nextDimName(); // those out of sight in a built-in shape have none
     if (c.name) names.set(c.name.toLowerCase(), n.name);
@@ -8489,11 +8720,6 @@ function pasteClip(text, at, by) {
     const n = sk.notes.get(id), G = n.group && sk.groups.get(n.group), t = G && G.tpl && sk.templates.get(G.tpl);
     const q = t && n.tk && t.params.find((o) => o.key === n.tk && o.kind === 'text');
     if (q && !q.shared) n.text = nextFreeText(n.text, new Set([id]));
-  }
-  for (const p of F.pictures.values()) {
-    const id = sk._id();
-    sk.pictures.set(id, Object.assign({}, p, { id, x: p.x + dx, y: p.y + dy }));
-    keys.push('p' + id);
   }
   if (F.pictures.size) ensureAssets(sk);
   if (!keys.length) { restoreSnap(before); return false; }
@@ -8633,10 +8859,13 @@ function toggleConstruction() {
   const sk = app.sk;
   const ids = [...new Set(selEnts().map((id) => sk.topOf(id)))]
     .filter((id) => { const e = sk.get(id); return e && !e.origin; });
-  if (!ids.length) { toast('Select sketch entities first, then toggle construction.'); return; }
+  // The frame of a picture is construction geometry, or its contour.
+  const pics = [...new Set(selPictures().concat(selEnts().map((id) => (sk.picOf(id) || {}).id).filter(Boolean)))].map((id) => sk.pictures.get(id));
+  if (!ids.length && !pics.length) { toast('Select sketch entities first, then toggle construction.'); return; }
   const before = snapshot();
-  const all = ids.every((id) => sk.get(id).construction);
+  const all = ids.every((id) => sk.get(id).construction) && pics.every((p) => !p.border);
   for (const id of ids) sk.get(id).construction = !all;
+  for (const p of pics) if (!all) delete p.border; else if (!p.border) p.border = 'ink';
   commit(before);
   if (!all && sk.hideConstruction) toast('Hidden with the rest of the construction geometry. The Construction icon, under Groups in the Browser, shows it again.');
 }
@@ -8849,7 +9078,9 @@ function selectShown(keys) {
   if (n) toast((shown.length ? n + ' more ' + (n === 1 ? 'is' : 'are') : n === 1 ? 'It is' : 'They are') + ' hidden: Shift+H shows everything.');
 }
 function selectFree() {
-  selectShown([...app.sk.ents.values()].filter((e) => !e.owner && !e.origin && app.an.entStatus.get(e.id) === 'under').map((e) => keyE(e.id)));
+  const free = (e) => app.an.entStatus.get(e.id) === 'under', sides = frameParts('line').filter(free);
+  selectShown([...app.sk.ents.values()].filter((e) => !e.owner && !e.origin && free(e)).map((e) => keyE(e.id))
+    .concat(app.mathView ? sides.map((e) => keyE(e.id)) : [...new Set(sides.map((e) => 'p' + e.owner))]));
 }
 function selectConflicts() {
   const ids = conflicts();
@@ -8981,7 +9212,7 @@ function pmActions() {
       flip(locked ? 'i-lock' : 'i-unlock', locked ? 'Locked, so it cannot be picked on the drawing: click to unlock it' : 'Lock it in place, so that it cannot be picked on the drawing', locked, (p) => { p.locked = !locked; }),
       btn('i-hide', 'Hide (H)', hideToggle)];
   }
-  const curves = selEnts().map((id) => app.sk.get(id)).filter((e) => e && !e.origin && !e.owner), cons = selCons();
+  const curves = selEnts().map((id) => app.sk.get(id)).filter((e) => e && !e.origin && (!e.owner || (e.type === 'line' && app.sk.picOf(e.id)))), cons = selCons();
   const hides = app.sel.length > cons.length || cons.some((id) => app.sk.cons.get(id).dim);
   const all = curves.length > 0 && curves.every((e) => e.construction);
   return [curves.length ? btn('i-construct', all ? 'Construction geometry: click to make it solid (X)' : 'Make it construction geometry (X)', toggleConstruction, all) : null,
@@ -9067,6 +9298,7 @@ function pmSelection(out) {
   if (!app.mathView) pmStyle(out, styled);
   if (own.length && !app.mathView) pmLabelOf(out, own);
   if (ents.length === 1 && !sk.ents.sides.has(ents[0])) pmParams(out, sk.get(ents[0]));
+  if (ents.length === total && !pics.length && new Set(ents.map((id) => sk.picOf(id))).size === 1 && sk.picOf(ents[0])) pmFrame(out, sk.picOf(ents[0]));
   pmOrganize(out, curves.map((e) => keyE(e.id)).concat(dims.map(keyC)));
   const e0 = sk.get(ents[0]);
   const icon = { point: 'i-point', line: e0.construction ? 'i-centerline' : 'i-line', circle: 'i-circle', arc: 'i-arc' }[e0.type];
@@ -9309,7 +9541,7 @@ function formatTargets(ids) {
   const sk = app.sk, out = new Set();
   for (const id of ids) {
     const all = sk.get(id) && sk.get(id).type === 'point' ? coincidentGroup(id) : [id];
-    for (const q of all) { const e = sk.get(q); if (e && !e.origin && !sk.textOf(q)) out.add(e); }
+    for (const q of all) { const e = sk.get(q); if (e && !e.origin && !sk.textOf(q) && !sk.picOf(q)) out.add(e); }
   }
   return [...out];
 }
@@ -9718,6 +9950,9 @@ function showCtx(ev) {
     if (hit && hit.kind === 'z') hit = null;
     const tn = hit && hit.kind === 'e' && !isSelE(hit.id) ? app.sk.textOf(hit.id) : null;
     if (tn) hit = { kind: 'n', id: tn.id, part: 'label' };
+    // The edge of a picture that is selected is the picture.
+    const pic = hit && hit.kind === 'e' && !isSelE(hit.id) ? app.sk.picOf(hit.id) : null;
+    if (pic && app.sel.includes('p' + pic.id)) hit = { kind: 'p', id: pic.id };
     if (hit) { const k = hit.kind + hit.id; if (!app.sel.includes(k)) clickSel(k, false); }
     const sk = app.sk, ents = selEnts();
     const dims = selCons().filter((id) => sk.cons.get(id).dim);
@@ -9734,7 +9969,7 @@ function showCtx(ev) {
       canDimension() && ctxRow('i-dim', 'Smart Dimension', 'D', () => setTool('dim')),
       relationGrid(ents, true),
     ], [
-      ents.length && ctxRow('i-construct', 'Construction', 'X', toggleConstruction, { on: tops.length > 0 && tops.every((e) => e.construction) }),
+      ents.length && ctxRow('i-construct', 'Construction', 'X', toggleConstruction, { on: ents.every((id) => { const e = sk.picOf(id) ? sk.get(sk.picOf(id).frame.top) : sk.get(sk.topOf(id)); return !e || e.origin || e.construction; }) && (tops.length > 0 || ents.some((id) => sk.picOf(id))) }),
       cropTarget() && ctxRow('i-crop', 'Crop', '', () => setTool('crop')),
       items && ctxRow('i-turn', 'Turn 90°', 'R', turnSelection),
       ...lockRows(pics, hit ? null : pickPicture(ev.x, ev.y, true)),
@@ -9744,7 +9979,7 @@ function showCtx(ev) {
     ], [
       items && ctxRow('i-copy', 'Copy', 'Ctrl+C', () => { const t = copySelection(false); if (t && navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {}); }),
       items && ctxRow('i-duplicate', 'Duplicate', 'Ctrl+D', duplicateSelection),
-      (ents.length || dims.length) && ctxRow('i-group', 'Group', 'Ctrl+G', () => groupSelection(app.sel.slice())),
+      (ents.some((id) => !sk.picOf(id)) || dims.length) && ctxRow('i-group', 'Group', 'Ctrl+G', () => groupSelection(app.sel.slice())),
       ...(insts.length === 1 ? copyRows(insts[0]) : []),
     ], [
       app.sel.length && ctxRow('i-trash', 'Delete', 'Del', deleteSelection, { danger: true }),
@@ -12712,7 +12947,7 @@ function hideTargets() {
     if (k[0] === 'e') {
       const top = sk.itemOf(id);
       if (!top || top.origin) continue;
-      if (top.group) t.groups.add(sk.groupOver(top.group)); else (sk.notes.has(top.id) ? t.notes : t.ents).add(top.id);
+      if (top.group) t.groups.add(sk.groupOver(top.group)); else (sk.notes.has(top.id) ? t.notes : sk.pictures.has(top.id) ? t.pics : t.ents).add(top.id);
     } else if (k[0] === 'c') {
       const c = sk.cons.get(id);
       if (!c || !c.dim) continue;
@@ -13150,21 +13385,21 @@ function openEquations() {
 /* ---------- R: a quarter turn ----------
    R turns the selection a quarter turn counter-clockwise about its middle
    (a grid point when snapping to the grid), and a copy being placed about
-   the pointer. Points, free notes and pictures turn; horizontal and
+   the pointer. Points, free notes and pictures (by their corners) turn; horizontal and
    vertical relations and dimensions inside the selection swap, so the
    shape keeps its relations. Geometry attached to it (a line merged with
    a corner) follows. Texts stay upright. */
 function turnSet(keys) {
-  const sk = app.sk, top = new Set(), notes = [], pics = [];
+  const sk = app.sk, top = new Set(), notes = [], pics = [], addPic = (p) => { if (p && !p.locked && !pics.includes(p.id)) pics.push(p.id); };
   for (const k of keys) {
     const id = +k.slice(1);
-    if (k[0] === 'e') { if (!sk.ents.has(id)) continue; const t = sk.topOf(id), e = sk.get(t); if (e && !e.origin) top.add(t); else if (sk.notes.has(t) && !notes.includes(t)) notes.push(t); }
+    if (k[0] === 'e') { if (!sk.ents.has(id)) continue; if (sk.picOf(id)) { addPic(sk.picOf(id)); continue; } const t = sk.topOf(id), e = sk.get(t); if (e && !e.origin) top.add(t); else if (sk.notes.has(t) && !notes.includes(t)) notes.push(t); }
     else if (k[0] === 'n') { if (sk.notes.has(id) && !notes.includes(id)) notes.push(id); }
-    else if (k[0] === 'p') { const p = sk.pictures.get(id); if (p && !p.locked) pics.push(id); }
+    else if (k[0] === 'p') addPic(sk.pictures.get(id));
   }
   const inside = new Set();
-  for (const id of top) { inside.add(id); for (const p of sk.ownedPoints(id)) inside.add(p); }
-  const pts = [...inside].filter((id) => sk.get(id).type === 'point');
+  for (const id of [...top, ...pics]) { inside.add(id); for (const p of sk.ownedPoints(id)) inside.add(p); }
+  const pts = [...inside].filter((id) => sk.ents.has(id) && sk.get(id).type === 'point');
   for (const id of notes) for (const p of sk.ownedPoints(id)) inside.add(p);
   return { top, inside, pts, notes, pics };
 }
@@ -13197,6 +13432,7 @@ function turnQuarter(keys, c) {
     con.refs = con.refs.map((r) => { const n = sk.textOf(r); return n ? n.box[BOX_TURN[sk.get(r).role]] : r; });
     if (con.type === 'horizontal') con.type = 'vertical';
     else if (con.type === 'vertical') con.type = 'horizontal';
+    else if (con.type === 'heading') con.data = { a: norm360(con.data.a + 90) };
     else if (con.type === 'hdistance') con.type = 'vdistance';
     else if (con.type === 'vdistance') { con.type = 'hdistance'; con.data = Object.assign({}, con.data, { s: -((con.data && con.data.s) || 1) }); }
   }
@@ -13213,7 +13449,7 @@ function turnQuarter(keys, c) {
       if (n.box) K.putBox(sk, n, m.x, m.y);
     }
   }
-  for (const id of T.pics) { const p = sk.pictures.get(id), q = rot(p.x, p.y); p.x = q.x; p.y = q.y; p.rot = ((p.rot + 90) % 360 + 360) % 360; }
+  K.settlePictures(sk);
   if (!T.pts.length) return !T.notes.some((id) => tied.has(sk.notes.get(id))) || K.solve(sk).ok ? null : 'block';
   // First hold the turned geometry where it is, so what is attached follows it.
   const turned = sk.X.slice(), held = new Set(fixed);
@@ -13226,7 +13462,6 @@ function turnQuarter(keys, c) {
   const mx = d.reduce((s, v) => s + v.x, 0) / d.length, my = d.reduce((s, v) => s + v.y, 0) / d.length;
   if (d.some((v) => hyp(v.x - mx, v.y - my) > 1e-6)) return 'block';
   for (const id of T.notes) { const n = sk.notes.get(id); for (const k of sk.noteAnchors(n)) { const a = n[k]; if (a && a.k === 'free') { a.x += mx; a.y += my; } } }
-  for (const id of T.pics) { const p = sk.pictures.get(id); p.x += mx; p.y += my; }
   return null;
 }
 const snapPt = (p) => {
@@ -15221,7 +15456,7 @@ function scaleSketch(sk, k) {
   for (const c of sk.cons.values()) mul(c.fmt, K.MM_KEYS);
   mul(sk.real, ['k', ...K.REAL_KEYS]);
   if (app.doc && app.doc.textMM > 0) app.doc.textMM *= k;
-  for (const p of sk.pictures.values()) mul(p, ['x', 'y', 'w', 'h', 'round']);
+  for (const p of sk.pictures.values()) mul(p, ['x', 'y', 'w', 'h']);
   mul(sk.sheet, ['cx', 'cy']);
 }
 function firstDimToast(k) {
@@ -15268,12 +15503,17 @@ const extLink = (href, text, icon) => el('a', { href, target: '_blank', rel: 'no
 
 /* ---------- Share dialog ---------- */
 const LONG_LINK = 30000; // characters
+/* The drawing without its pictures, nor what holds them or measures them. */
+function withoutPictures(sk) {
+  if (!sk.pictures.size) return sk.toJSON();
+  const S = sk.clone();
+  for (const id of [...S.pictures.keys()]) S.removePicture(id);
+  return S.toJSON();
+}
 async function openShareDialog() {
   hideMenus();
   if (app.readonly) return;
-  const sj = app.sk.toJSON();
-  const hadPics = !!(sj.pictures && sj.pictures.length);
-  delete sj.pictures;
+  const hadPics = app.sk.pictures.size > 0, sj = withoutPictures(app.sk);
   const data = await encodeShare({ n: app.doc.name, s: sj });
   const base = shareBase();
   const st = { mode: 'view', dims: true, notes: true, theme: 'auto', height: 420, src: '' };
@@ -16432,7 +16672,7 @@ async function insertPictureFile(file, at) {
   const c = at || { x: app.V.cx, y: app.V.cy };
   const before = snapshot(), sk = app.sk, pid = sk._id();
   const name = String(file.name || 'Pasted picture').replace(/\.[^.]+$/, '').slice(0, 80) || 'Picture';
-  sk.pictures.set(pid, { id: pid, asset: id, name, x: c.x, y: c.y, w, h, rot: 0, opacity: 0.5, locked: false, hidden: false });
+  K.holdTurn(sk, sk.addPicture({ id: pid, asset: id, name, x: c.x, y: c.y, w, h, rot: 0, opacity: 0.5, locked: false, hidden: false }));
   commit(before);
   if (app.tool !== 'select') setTool('select');
   setMathView(false);
@@ -16442,40 +16682,37 @@ async function insertPictureFile(file, at) {
   else toast('Picture added at half opacity. Calibrate it to its real size in the panel, lock it, then trace over it.');
 }
 function selPictures() { return app.sel.filter((k) => k[0] === 'p').map((k) => +k.slice(1)).filter((id) => app.sk.pictures.has(id)); }
-/* The outline of a picture, from its corners on the page (TL, TR, BR, BL),
-   with corners rounded by r, as a path. */
-function tracePicture(ctx, q, r) {
-  ctx.beginPath();
-  if (!(r > 0)) { q.forEach((c, i) => (i ? ctx.lineTo(c.x, c.y) : ctx.moveTo(c.x, c.y))); ctx.closePath(); return; }
-  for (const a of cornerArcs(q, r)) ctx.arc(a.x, a.y, r, a.a0, a.a1);
-  ctx.closePath();
+/* The corners or the sides of the pictures that can be used on the drawing. */
+function frameParts(type) {
+  const sk = app.sk;
+  return sk.pictures.size ? [...sk.ents.sides.values()].filter((e) => { const p = e.type === type && sk.picOf(e.id); return p && !p.locked && sk.entVisible(e.id); }) : [];
 }
-function cornerArcs(q, r) {
-  const to = (a, b) => { const L = hyp(b.x - a.x, b.y - a.y) || 1; return { x: (b.x - a.x) / L, y: (b.y - a.y) / L }; };
-  return q.map((c, i) => {
-    const d = to(q[(i + 3) % 4], c), e = to(c, q[(i + 1) % 4]);
-    return { x: c.x + (e.x - d.x) * r, y: c.y + (e.y - d.y) * r, a0: Math.atan2(-e.y, -e.x), a1: Math.atan2(d.y, d.x) };
-  });
-}
-/* The radius of its corners in mm: half of its shorter side at most. */
-const roundOf = (p) => Math.min(p.round || 0, p.w / 2, p.h / 2);
-function drawContour(ctx, q, r, width, color) {
+/* The frame of a picture, drawn as a rectangle of the drawing is: its contour,
+   or else construction lines, which no export shows. Its corners are handles:
+   they show in the mathematical view, under the pointer and when selected. */
+function drawFrame(R, p) {
+  const sk = app.sk, ctx = R.ctx, math = mathOn(R), f = p.frame;
+  if (!sk.entVisible(f.top) || (R.exp && !p.border)) return;
+  const at = (id) => { const w = sk.P(id); return R.toS(w.x, w.y); }, u = realK() * R.s, line = lineDef(R);
+  const own = p.border && (R.exp || (!math && app.colorMode !== 'status')) ? colorOf(p.border, R.dark) || R.pal.ink : null;
+  const w = math ? SYMBOL.line : R.exp ? line * u : Math.max(line * u, 0.6);
+  const path = (ids) => { ctx.beginPath(); ids.forEach((id, i) => { const [x, y] = at(id); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); };
   ctx.save();
-  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.setLineDash([]);
-  tracePicture(ctx, q, r); ctx.stroke();
+  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.lineWidth = w;
+  ctx.setLineDash(p.border ? [] : math ? DASHES.construct.pat : dashPattern('construct', line).map((v) => v * u));
+  if (own) { path(K.FRAME_ROLES.map((r) => f[r])); ctx.closePath(); ctx.strokeStyle = own; ctx.stroke(); }
+  if (R.exp) { ctx.restore(); return; }
+  const lit = (id) => (isSelE(id) ? R.pal.select : app.hot.has(id) ? R.pal.hover : null);
+  for (const r of K.SIDE_ROLES) {
+    const e = sk.get(f[r]), on = lit(e.id);
+    if (own && !on) continue;
+    path([e.p1, e.p2]);
+    ctx.strokeStyle = on || lookColor(R, e, e); ctx.lineWidth = on ? Math.max(w + 1, 2.6) : w; ctx.stroke();
+  }
   ctx.restore();
-}
-/* In the mathematical view, a picture with a contour shows as a rectangle of
-   the drawing does: thin lines and dots, blue when it can move, black when it
-   is locked. The picture itself is left out. */
-function drawMathContours(R) {
-  for (const p of app.sk.pictures.values()) {
-    if (!p.border || p.hidden) continue;
-    const c = pictureCorners(p), q = [c.TL, c.TR, c.BR, c.BL].map((w) => { const [x, y] = R.toS(w.x, w.y); return { x, y }; });
-    const r = roundOf(p) * R.s, color = p.locked ? R.pal.ink : R.pal.under;
-    drawContour(R.ctx, q, r, SYMBOL.line, color);
-    const ends = r > 0 ? cornerArcs(q, r).flatMap((a) => [a.a0, a.a1].map((t) => ({ x: a.x + r * Math.cos(t), y: a.y + r * Math.sin(t) }))) : q;
-    for (const e of ends) drawMarker(R.ctx, e.x, e.y, 2.4, 'dot', color);
+  for (const r of K.FRAME_ROLES) {
+    const id = f[r], on = lit(id), [x, y] = at(id);
+    if (on || math) drawMarker(ctx, x, y, on ? 3.9 : 2.4, 'dot', on || lookColor(R, sk.get(id), sk.get(id)));
   }
 }
 function drawPictures(R, z) {
@@ -16488,10 +16725,13 @@ function drawPictures(R, z) {
     const TL = S(q.TL), TR = S(q.TR), BL = S(q.BL), BR = S(q.BR);
     const a = assetCache.get(p.asset), cropping = !R.exp && app.tool === 'crop' && cropTarget() === p;
     // The background is solid: the opacity is that of the image, which lies on it.
-    const edge = [TL, TR, BR, BL], r = cropping ? 0 : roundOf(p) * R.s, back = colorOf(p.back, R.dark);
+    const back = colorOf(p.back, R.dark);
     if (a && a.img) {
-      if (back) { ctx.save(); ctx.fillStyle = back; tracePicture(ctx, edge, r); ctx.fill(); ctx.restore(); }
-      if (r > 0) { ctx.save(); tracePicture(ctx, edge, r); ctx.clip(); }
+      if (back) {
+        ctx.save(); ctx.fillStyle = back;
+        ctx.beginPath(); [TL, TR, BR, BL].forEach((c, i) => (i ? ctx.lineTo(c.x, c.y) : ctx.moveTo(c.x, c.y))); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
       if (ctx.picture) ctx.picture(imageOf(p), { TL, TR, BL }, p.opacity, back);
       else if (ctx.drawImage) {
         if (cropping && p.crop) drawCutAway(R, p, a);
@@ -16502,8 +16742,6 @@ function drawPictures(R, z) {
         if (p.crop) ctx.drawImage(a.img, k.x, k.y, k.w, k.h, 0, 0, k.w, k.h); else ctx.drawImage(a.img, 0, 0);
         ctx.restore();
       }
-      if (r > 0) ctx.restore();
-      if (p.border && !cropping) { const w = lineDef(R) * realK() * R.s; drawContour(ctx, edge, r, R.exp ? w : Math.max(w, 0.6), colorOf(p.border, R.dark) || R.pal.ink); }
     } else if (!R.exp) {
       ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = R.pal['ink-soft']; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(TL.x, TL.y); ctx.lineTo(TR.x, TR.y); ctx.lineTo(BR.x, BR.y); ctx.lineTo(BL.x, BL.y); ctx.closePath(); ctx.stroke();
@@ -16514,6 +16752,7 @@ function drawPictures(R, z) {
       }
       ctx.restore();
     }
+    if (!cropping && (!R.exp || (a && a.img))) drawFrame(R, p);
     if (R.exp || cropping) continue;
     const sel = app.sel.includes('p' + p.id), hot = app.hover && app.hover.kind === 'p' && app.hover.id === p.id;
     if (sel || hot) {
@@ -16535,7 +16774,7 @@ function drawPictures(R, z) {
    top edge. Takes and gives screen points. */
 function turnHandle(TL, TR, BL) {
   const dx = TL.x - BL.x, dy = TL.y - BL.y, L = hyp(dx, dy) || 1;
-  return { x: (TL.x + TR.x) / 2 + dx / L * 26, y: (TL.y + TR.y) / 2 + dy / L * 26 };
+  return { x: (TL.x + TR.x) / 2 + dx / L * 32, y: (TL.y + TR.y) / 2 + dy / L * 32 };
 }
 function pickPicture(wx, wy, locked = false) {
   if (app.mathView) return null;
@@ -16562,34 +16801,67 @@ function pickPictureHandle(sx, sy) {
   for (const k of Object.keys(at)) if (Math.abs(at[k].x - sx) <= tol && Math.abs(at[k].y - sy) <= tol) return { kind: 'p', id: p.id, handle: k };
   return null;
 }
+/* A press on a picture, on a corner of its frame (an entity) or on a handle. */
 function startPictureDrag(g) {
-  const p = app.sk.pictures.get(g.hit.id);
-  if (!p || p.locked) { g.kind = 'none'; return; }
-  if (!app.sel.includes('p' + p.id)) setSel(['p' + p.id]);
-  g.kind = 'picdrag'; g.before = snapshot(); g.pic = p.id; g.p0 = Object.assign({}, p);
-  if (g.hit.handle === 'rot') { g.a0 = Math.atan2(g.y - p.y, g.x - p.x) / DEG; app.cv.style.cursor = 'grabbing'; }
-  else if (g.hit.handle) {
-    const q = pictureCorners(p), opp = { TL: 'BR', TR: 'BL', BR: 'TL', BL: 'TR' }[g.hit.handle];
-    g.O = q[opp]; g.C0 = q[g.hit.handle];
-  }
+  const sk = app.sk, e = g.hit.kind === 'e' ? sk.get(g.hit.id) : null, p = e ? sk.picOf(e.id) : sk.pictures.get(g.hit.id);
+  if (!p || p.locked) { g.kind = 'none'; return false; }
+  if (!e && !app.sel.includes('p' + p.id)) setSel(['p' + p.id]);
+  const held = K.FRAME_ROLES.every((r) => sk.paramsOf(p.frame[r]).every((i) => app.an.determined.has(i)));
+  if (held) { g.kind = 'none'; toast('This picture is fully defined, so it cannot be dragged.'); return false; }
+  const at = e ? e.role.toUpperCase() : g.hit.handle;
+  Object.assign(g, { kind: 'picdrag', before: snapshot(), pic: p.id, p0: Object.assign({}, p), X0: sk.X.slice(), lastGood: sk.X.slice(), snap: null });
+  if (at === 'rot') { g.a0 = Math.atan2(g.y - p.y, g.x - p.x) / DEG; app.cv.style.cursor = 'grabbing'; }
+  else if (at) {
+    const q = pictureCorners(p);
+    g.e = sk.get(p.frame[at.toLowerCase()]); g.C0 = q[at]; g.O = q[{ TL: 'BR', TR: 'BL', BR: 'TL', BL: 'TR' }[at]];
+    g.off = { x: g.C0.x - g.x, y: g.C0.y - g.y };
+  } else g.bodies = dragBodies(dragSet(['p' + p.id]));
+  return true;
 }
+/* What is tied to the picture follows it, and it goes as far as its relations
+   and its dimensions allow. It is never stretched. */
 function pictureDragMove(g, ev) {
-  const p = app.sk.pictures.get(g.pic);
+  const sk = app.sk, p = sk.pictures.get(g.pic), put = (X) => { for (let i = 0; i < X.length; i++) sk.X[i] = X[i]; };
   if (!p) return;
+  let ok;
   if (g.a0 !== undefined) {
     // Stops at every 15°, unless Ctrl is held: a scan is often a degree or two off.
-    const a = norm360(g.p0.rot + Math.atan2(ev.y - p.y, ev.x - p.x) / DEG - g.a0);
-    p.rot = Math.round((ev.ctrl ? a : snap15(a)) * 10) / 10 % 360;
-    app.hud = fmt(p.rot, 1) + '°';
+    const a = norm360(g.p0.rot + Math.atan2(ev.y - g.p0.y, ev.x - g.p0.x) / DEG - g.a0);
+    put(g.X0);
+    ok = !!K.placePicture(sk, p, { rot: Math.round((ev.ctrl ? a : snap15(a)) * 10) / 10 % 360 });
   } else if (g.O) {
-    const dx = g.C0.x - g.O.x, dy = g.C0.y - g.O.y, L = hyp(dx, dy) || 1;
-    const t = Math.max(((ev.x - g.O.x) * dx + (ev.y - g.O.y) * dy) / (L * L), 0.02);
-    p.w = g.p0.w * t; p.h = g.p0.h * t;
-    p.x = g.O.x + dx * t / 2; p.y = g.O.y + dy * t / 2;
-    app.hud = fmtL(p.w) + ' × ' + fmtL(p.h) + ' ' + unitName();
-  } else { p.x = g.p0.x + ev.x - g.x; p.y = g.p0.y + ev.y - g.y; app.hud = null; }
+    const c = { x: ev.x + g.off.x, y: ev.y + g.off.y }, s = dragSnap(g.e, ev), dx = g.C0.x - g.O.x, dy = g.C0.y - g.O.y, L = hyp(dx, dy) || 1;
+    const t = Math.max(((c.x - g.O.x) * dx + (c.y - g.O.y) * dy) / (L * L), 0.02), q = s || { x: g.O.x + dx * t, y: g.O.y + dy * t };
+    g.snap = s;
+    app.inf = s ? { x: s.x, y: s.y, snap: s, guides: [], badges: [] } : null;
+    put(g.X0);
+    // About the opposite corner; or else the corner goes alone to the pointer, and the rest as it can.
+    ok = !s && K.placePicture(sk, p, { w: g.p0.w * t, h: g.p0.h * t, x: g.O.x + dx * t / 2, y: g.O.y + dy * t / 2 }, true) === 'there';
+    if (!ok) { put(g.X0); ok = K.dragTo(sk, [[g.e.x, q.x], [g.e.y, q.y]], null, null, true).ok; }
+  } else { put(g.lastGood); ok = K.moveBodies(sk, g.bodies, [], ev.x - g.x, ev.y - g.y).ok; }
+  if (ok) g.lastGood = sk.X.slice(); else put(g.lastGood);
+  app.hud = g.a0 !== undefined ? fmt(p.rot, 1) + '°' : g.O ? fmtL(p.w) + ' × ' + fmtL(p.h) + ' ' + unitName() : null;
   requestRender();
   schedulePMValues();
+}
+function endPictureDrag(g) {
+  const sk = app.sk;
+  app.hud = null; app.inf = null;
+  if (!g.snap || !sk.ents.has(g.snap.id) || K.addRelation(sk, 'coincident', [g.e.id, g.snap.id], { implicit: true }).status !== 'ok') K.solve(sk);
+  if (!commit(g.before)) toast('Relations or dimensions hold this picture in place.');
+}
+/* Changes the place, the size or the rotation of a picture: `to` has some of
+   x, y, w, h and rot. Refused when what holds it does not let it get there. */
+function movePicture(p, to) {
+  const sk = app.sk, before = snapshot(), id = p.id;
+  const there = (k) => (k === 'rot' ? Math.abs(K.wrapPi((p.rot - to.rot) * DEG)) < 1e-6 : Math.abs(p[k] - to[k]) < 1e-6 * Math.max(1, Math.abs(to[k])));
+  if (!K.placePicture(sk, p, to) || !Object.keys(to).every(there)) {
+    restoreSnap(before); refresh();
+    toast(app.sk.pictures.get(id).locked ? 'This picture is locked. Unlock it first.' : 'Other relations or dimensions hold this value in place.', 'err');
+    return false;
+  }
+  commit(before);
+  return true;
 }
 function patchPictures(ids, fn) {
   const before = snapshot();
@@ -16605,12 +16877,11 @@ function picField(id, title, value, unit, disabled, set, letter) {
   if (inp.value.length > (letter ? 6 : 7)) f.classList.add('full');
   return f;
 }
-/* The picture as it is in the drawing, with its contour, its corners and its
-   background, between the dimensions of its sides. */
+/* The picture as it is in the drawing, with its contour and its background, between the dimensions of its sides. */
 function pictureView(p, width, height) {
   const k = Math.min(132 / p.w, 88 / p.h), w = Math.max(16, Math.round(p.w * k)), h = Math.max(16, Math.round(p.h * k));
   const a = assetCache.get(p.asset), edge = colorOf(p.border, DARK);
-  const pic = el('div', { class: 'pic', style: 'width:' + w + 'px;height:' + h + 'px;border-radius:' + roundOf(p) * k + 'px;background:' + (colorOf(p.back, DARK) || PAL.sheet)
+  const pic = el('div', { class: 'pic', style: 'width:' + w + 'px;height:' + h + 'px;background:' + (colorOf(p.back, DARK) || PAL.sheet)
     + (edge ? ';border:' + clamp(toMm(symPx('line')) * k, 2, 4) + 'px solid ' + edge : ''),
     title: p.locked ? 'Unlock the picture to move, resize or turn it' : 'On the drawing, drag a corner to resize the picture, or the round handle to turn it (Ctrl for any angle)' });
   if (a && a.img) {
@@ -16626,6 +16897,21 @@ function pictureView(p, width, height) {
   const up = side(9, h, 'M0 .5h9M0 ' + (h - 0.5) + 'h9M4.5 1V' + (h - 1) + 'M2 6.5L4.5 1 7 6.5M2 ' + (h - 6.5) + 'L4.5 ' + (h - 1) + ' 7 ' + (h - 6.5));
   return el('div', { class: 'pic-view' + (w < 92 ? ' slim' : '') }, pic, up, height, across, el('i'), el('i'), width, el('i'));
 }
+/* The width and the height of a picture, which keeps its proportions. */
+function sizeFields(p) {
+  const asp = p.w / p.h, side = (name, to) => (v) => { if (v > 0) movePicture(p, to(v)); else { toast('The ' + name + ' must be above zero.', 'err'); renderPM(); } };
+  return [picField('pmPicW', 'Width', p.w, 'mm', p.locked, side('width', (v) => ({ w: v, h: v / asp }))), picField('pmPicH', 'Height', p.h, 'mm', p.locked, side('height', (v) => ({ h: v, w: v * asp })))];
+}
+/* Without a color, the contour is a construction line, left out of the exports. */
+function contourBtn(pics) {
+  const c = pics[0].border || null;
+  return colorBtn(c, 'Contour: ' + (c ? colorName(c) : 'construction line, not exported'), 'none', (v) => patchPictures(pics.map((p) => p.id), (q) => { if (v) q.border = v; else delete q.border; }));
+}
+/* The picture of the corners or sides selected. */
+function pmFrame(out, p) {
+  const said = (text) => el('span', { class: 'said', text }), [width, height] = sizeFields(p);
+  out.push(sec('Picture', fmtRow(width, said('×'), height), app.mathView ? null : el('div', { class: 'fmt-row pic-look' }, el('span', {}, el('span', { class: 'said', text: 'Contour' }), contourBtn([p])))));
+}
 function pmPictures(out, ids) {
   const sk = app.sk, pics = ids.map((id) => sk.pictures.get(id)).filter(Boolean);
   if (pics.length > 1) {
@@ -16635,9 +16921,7 @@ function pmPictures(out, ids) {
   const p = pics[0], a = assetCache.get(p.asset), asp = p.w / p.h, off = p.locked;
   if (isLost(p)) out.push(missingPicture(p));
   const set = (fn) => patchPictures([p.id], fn);
-  const side = (name, fn) => (v) => { if (v > 0) set((q) => fn(q, v)); else { toast('The ' + name + ' must be above zero.', 'err'); renderPM(); } };
-  const width = picField('pmPicW', 'Width', p.w, 'mm', off, side('width', (q, v) => { q.w = v; q.h = v / asp; }));
-  const height = picField('pmPicH', 'Height', p.h, 'mm', off, side('height', (q, v) => { q.h = v; q.w = v * asp; }));
+  const [width, height] = sizeFields(p);
   const view = pictureView(p, width, height);
   view.append(el('button', { class: 'btn', type: 'button', disabled: off, text: 'Calibrate…', title: 'Gives the picture its real size: click two points on it, then type the distance between them', onclick: () => { app.calibrate = p.id; setTool('calibrate'); } }));
   // Only for a picture that is stretched.
@@ -16645,23 +16929,19 @@ function pmPictures(out, ids) {
   if (Math.abs(own / asp - 1) > 0.005) {
     const box = el('div', { class: 'tall' });
     height.replaceWith(box);
-    box.append(height, el('button', { class: 'reset', type: 'button', disabled: off, text: 'Original proportions', title: 'The picture is stretched: this changes its height', onclick: () => set((q) => { q.h = q.w / own; }) }));
+    box.append(height, el('button', { class: 'reset', type: 'button', disabled: off, text: 'Original proportions', title: 'The picture is stretched: this changes its height', onclick: () => movePicture(p, { h: p.w / own }) }));
   }
   const place = fmtRow(
-    picField('pmPicX', 'Center X', p.x, 'mm', off, (v) => set((q) => { q.x = v; }), 'X'),
-    picField('pmPicY', 'Center Y', p.y, 'mm', off, (v) => set((q) => { q.y = v; }), 'Y'),
-    unitIn(numField('pmPicR', 'Rotation', p.rot, '°', off, (v) => set((q) => { q.rot = norm360(v); }))),
+    picField('pmPicX', 'Center X', p.x, 'mm', off, (v) => movePicture(p, { x: v }), 'X'),
+    picField('pmPicY', 'Center Y', p.y, 'mm', off, (v) => movePicture(p, { y: v }), 'Y'),
+    unitIn(numField('pmPicR', 'Rotation', p.rot, '°', off, (v) => movePicture(p, { rot: norm360(v) }))),
     opacityField('pmPicOp', 'Opacity of the image', [p.opacity], (v) => set((q) => { q.opacity = v; })));
-  const paint = (key, title) => colorBtn(p[key] || null, title + ': ' + (p[key] ? colorName(p[key]) : 'none'), 'none', (v) => set((q) => { if (v) q[key] = v; else delete q[key]; }));
-  const most = Math.min(p.w, p.h) / 2;
-  const round = unitIn(numField('pmPicRound', 'Radius of the corners', p.round || 0, 'mm', false, (v) => {
-    if (v > most) toast('The corners are fully round at ' + fmtL(most) + ' ' + unitName() + '.');
-    set((q) => { if (v > 0) q.round = Math.min(v, most); else delete q.round; });
-  }, 5));
-  const said = (text, id) => el('label', { class: 'said', for: id, text });
-  const look = el('div', { class: 'fmt-row pic-look' }, el('span', {}, said('Contour'), paint('border', 'Contour')), el('span', {}, said('Corners', 'pmPicRound'), round),
-    el('span', {}, said('Background'), paint('back', 'Background')));
+  const look = el('div', { class: 'fmt-row pic-look' }, el('span', {}, el('span', { class: 'said', text: 'Contour' }), contourBtn([p])),
+    el('span', {}, el('span', { class: 'said', text: 'Background' }), colorBtn(p.back || null, 'Background: ' + (p.back ? colorName(p.back) : 'none'), 'none', (v) => set((q) => { if (v) q.back = v; else delete q.back; }))));
+  // What ties it to the rest, as for the copy of a shape.
+  const ties = relationsFor([p.id]).filter((c) => !c.refs.every((r) => sk.picOf(r) === p));
   out.push(sec(null, view), sec(null, place, look));
+  if (ties.length) out.push(sec('Attached by', relTags(ties)));
   const name = inputField('pmPicName', p.name, { text: true, label: 'Picture name', onCommit: (v) => set((q) => { q.name = (v || 'Picture').slice(0, 80); }) });
   name.title = p.name + ': click to rename it';
   return { title: p.name, icon: 'i-picture', field: name };
@@ -16683,7 +16963,7 @@ const CalibrateTool = {
     const real = await promptBox('Real distance', 'These two points are ' + fmtL(meas) + ' ' + unitName() + ' apart on the picture. What is the real distance between them?', fmtL(meas, 4), 'mm');
     if (!real) { requestRender(); return; }
     const f = real / meas;
-    patchPictures([p.id], (q) => { q.w *= f; q.h *= f; if (q.round) q.round *= f; q.x = a.x + (q.x - a.x) * f; q.y = a.y + (q.y - a.y) * f; });
+    if (!movePicture(p, { w: p.w * f, h: p.h * f, x: a.x + (p.x - a.x) * f, y: a.y + (p.y - a.y) * f })) { setTool('select'); return; }
     setTool('select');
     setSel(['p' + p.id]);
     zoomFit();
@@ -16788,6 +17068,16 @@ function cropCursor(p, part) {
   const a = Math.atan2(part.hy, part.hx) / DEG - p.rot; // on the screen, where y goes down
   return ['ew', 'nwse', 'ns', 'nesw'][Math.round(norm360(a) / 45) % 4] + '-resize';
 }
+/* After a crop, the dimensions of the picture take its new size, and what is
+   tied to an edge follows it. When that cannot be, the crop is taken back. */
+function keepCrop(p, before) {
+  const sk = app.sk, { w, h } = p;
+  for (const c of sk.cons.values()) if (c.dim && !c.driven && !c.expr && c.refs.every((r) => sk.picOf(r) === p)) c.value = K.measureDim(sk, c);
+  if (!K.placePicture(sk, p, { w, h })) {
+    restoreSnap(before); refresh();
+    toast('Relations or dimensions hold this edge of the picture, so it was not cropped.', 'err');
+  } else commit(before);
+}
 const CropTool = {
   name: 'crop',
   init: () => ({}),
@@ -16824,7 +17114,7 @@ const CropTool = {
     if (!g.moved) { app.gesture = null; if (g.out && !g.part) setTool('select'); return; }
     if (!p || !g.part || (p.crop || WHOLE).every((n, i) => n === g.c0[i])) { cancelGesture(); return; }
     app.gesture = null; app.hud = null;
-    commit(g.before);
+    keepCrop(p, g.before);
   },
   dbl() { setTool('select'); },
   preview(R) {
@@ -16854,7 +17144,7 @@ function pmCrop(out) {
   if (!p) return;
   out.push(sec(null, el('div', { class: 'btn-row' }, el('button', {
     class: 'btn', type: 'button', disabled: !p.crop, text: 'Show the whole picture', title: 'Brings back all that was cut off',
-    onclick: () => patchPictures([p.id], (q) => setCrop(q, wholePicture(q), WHOLE)),
+    onclick: () => { const before = snapshot(); setCrop(p, wholePicture(p), WHOLE); keepCrop(p, before); },
   }))));
 }
 Object.assign(TOOLS, { offset: OffsetTool, sheet: SheetTool, calibrate: CalibrateTool, crop: CropTool });
@@ -17508,8 +17798,7 @@ function headlessApi() {
       return false;
     },
     async link(mode) {
-      const sj = app.sk.toJSON();
-      delete sj.pictures;
+      const sj = withoutPictures(app.sk);
       return APP_URL + '#' + (mode || 'view') + '=' + await encodeShare({ n: app.doc.name, s: sj });
     },
   };
