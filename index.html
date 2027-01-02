@@ -6703,11 +6703,17 @@ function glyphAnchor(R, id) {
   }
   return null;
 }
+/* Horizontal or Vertical on a picture whose frame does not show: its badge
+   would be on nothing. */
+function onUnseenFrame(c) {
+  const p = app.mathView || !['horizontal', 'vertical'].includes(c.type) ? null : app.sk.picOf(c.refs[0]);
+  return !!p && !p.border && c.refs.every((r) => app.sk.picOf(r) === p);
+}
 function layoutGlyphs(R) {
   const out = [], count = new Map();
   for (const c of app.sk.cons.values()) {
     const info = K.REL_INFO[c.type];
-    if (c.dim || !info || !info.glyph || !app.sk.conVisible(c)) continue;
+    if (c.dim || !info || !info.glyph || !app.sk.conVisible(c) || onUnseenFrame(c)) continue;
     for (const id of glyphHosts(c)) {
       const a = glyphAnchor(R, id);
       if (!a) continue;
@@ -16687,15 +16693,16 @@ function frameParts(type) {
   const sk = app.sk;
   return sk.pictures.size ? [...sk.ents.sides.values()].filter((e) => { const p = e.type === type && sk.picOf(e.id); return p && !p.locked && sk.entVisible(e.id); }) : [];
 }
-/* The frame of a picture, drawn as a rectangle of the drawing is: its contour,
-   or else construction lines, which no export shows. Its corners are handles:
-   they show in the mathematical view, under the pointer and when selected. */
+/* The frame of a picture. The mathematical view always shows it, as a rectangle
+   of the drawing: in construction lines, or solid once it has a contour.
+   Elsewhere only the contour shows, and a side or a corner under the pointer or
+   selected. */
 function drawFrame(R, p) {
   const sk = app.sk, ctx = R.ctx, math = mathOn(R), f = p.frame;
   if (!sk.entVisible(f.top) || (R.exp && !p.border)) return;
   const at = (id) => { const w = sk.P(id); return R.toS(w.x, w.y); }, u = realK() * R.s, line = lineDef(R);
   const own = p.border && (R.exp || (!math && app.colorMode !== 'status')) ? colorOf(p.border, R.dark) || R.pal.ink : null;
-  const w = math ? SYMBOL.line : R.exp ? line * u : Math.max(line * u, 0.6);
+  const w = math ? SYMBOL.line : R.exp ? line * u : Math.max(line * u, 0.6), plain = math || (p.border && !own);
   const path = (ids) => { ctx.beginPath(); ids.forEach((id, i) => { const [x, y] = at(id); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); };
   ctx.save();
   ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.lineWidth = w;
@@ -16705,7 +16712,7 @@ function drawFrame(R, p) {
   const lit = (id) => (isSelE(id) ? R.pal.select : app.hot.has(id) ? R.pal.hover : null);
   for (const r of K.SIDE_ROLES) {
     const e = sk.get(f[r]), on = lit(e.id);
-    if (own && !on) continue;
+    if (!plain && !on) continue;
     path([e.p1, e.p2]);
     ctx.strokeStyle = on || lookColor(R, e, e); ctx.lineWidth = on ? Math.max(w + 1, 2.6) : w; ctx.stroke();
   }
@@ -16902,10 +16909,10 @@ function sizeFields(p) {
   const asp = p.w / p.h, side = (name, to) => (v) => { if (v > 0) movePicture(p, to(v)); else { toast('The ' + name + ' must be above zero.', 'err'); renderPM(); } };
   return [picField('pmPicW', 'Width', p.w, 'mm', p.locked, side('width', (v) => ({ w: v, h: v / asp }))), picField('pmPicH', 'Height', p.h, 'mm', p.locked, side('height', (v) => ({ h: v, w: v * asp })))];
 }
-/* Without a color, the contour is a construction line, left out of the exports. */
+/* Without a color, only the mathematical view shows the frame, in construction lines. */
 function contourBtn(pics) {
   const c = pics[0].border || null;
-  return colorBtn(c, 'Contour: ' + (c ? colorName(c) : 'construction line, not exported'), 'none', (v) => patchPictures(pics.map((p) => p.id), (q) => { if (v) q.border = v; else delete q.border; }));
+  return colorBtn(c, 'Contour: ' + (c ? colorName(c) : 'none (the mathematical view shows a construction line)'), 'none', (v) => patchPictures(pics.map((p) => p.id), (q) => { if (v) q.border = v; else delete q.border; }));
 }
 /* The picture of the corners or sides selected. */
 function pmFrame(out, p) {
